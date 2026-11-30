@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { inject } from './support/inject'
 
 // End-to-end coverage for the declarative validation vocabulary as it flows
-// through the rendered <Form> submit path (buildSchema -> applyDeclarativeRules):
+// through the rendered <Form> submit path (buildSchema -> withCrossFieldRules):
 // requiredWhen and pattern, at the top level and in a list's rows. List length
 // is covered headlessly (unit).
 test.describe('Declarative validation', { tag: ['@e2e'] }, () => {
