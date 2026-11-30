@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796050292639,
+  "lastUpdate": 1796050342635,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "distinct": true,
-          "id": "79ecc7724af7574db60e661abe8cfc7f57206efe",
-          "message": "upgrade dependencies",
-          "timestamp": "2026-10-05T13:12:58-05:00",
-          "tree_id": "02e2f4f9e09b0734fb6a7dba51b7973f3834bfb3",
-          "url": "https://github.com/jonattanva/luna-form/commit/79ecc7724af7574db60e661abe8cfc7f57206efe"
-        },
-        "date": 1791224048449,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 230,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 152,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan",
             "username": "jonattanva"
           },
@@ -8926,6 +8892,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 57.1,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a3bf8b43967c13187d0acef579562db9ff00959e",
+          "message": "Merge pull request #218 from jonattanva/claude/luna-form-cross-field-validation-456691\n\nfix(core): run cross-field rules when another field fails its own type",
+          "timestamp": "2026-11-30T09:50:47-05:00",
+          "tree_id": "2e0649f7f520ad9b5c0603588402d71644e8b737",
+          "url": "https://github.com/jonattanva/luna-form/commit/a3bf8b43967c13187d0acef579562db9ff00959e"
+        },
+        "date": 1796050342524,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 40.6,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 15.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 42.5,
             "unit": "ms"
           }
         ]
