@@ -98,8 +98,10 @@ export function buildSchema(
   if (fields.length === 0) {
     return object
   }
-  const withCustom = applyCustomValidation(object, fields, translations)
-  return applyDeclarativeRules(withCustom, fields, translations)
+  return withCrossFieldRules(object, [
+    customRules(fields, translations),
+    declarativeRules(fields, translations),
+  ])
 }
 
 export function flatten(error: z.ZodError<Record<string, unknown>>) {
@@ -637,25 +639,71 @@ export function applyCustomValidation(
   fields: Field[] = [],
   translations?: Record<string, string>
 ) {
-  const rules = getRules(fields)
-  if (rules.length === 0) {
+  return withCrossFieldRules(schema, [customRules(fields, translations)])
+}
+
+// What a rule that reads the rest of the form finds wrong with the data.
+type CrossFieldRules = (data: Record<string, unknown>) => RuleIssue[]
+
+// The rules that compare a field to the rest of the form: `custom`,
+// `requiredWhen`, `pattern` and `rules`. They run whenever the data is an
+// object, even when a field has already failed its own type: a failed parse
+// lists everything wrong with the data at once, so a rule a consumer reads,
+// such as which fields the data asks for, is never lost to an unrelated
+// field. The value of a field that failed is read as it came. A field that
+// failed its own check says no more: its rules would only repeat it.
+function withCrossFieldRules<T extends z.ZodType>(
+  schema: T,
+  rules: Array<CrossFieldRules | undefined>
+): T {
+  const present = rules.filter((rule) => rule !== undefined)
+  if (present.length === 0) {
     return schema
   }
 
-  return schema.superRefine((data, context) => {
-    for (const { name, rule } of rules) {
-      if (!evaluate(data, name, rule)) {
-        const message = rule.message
-          ? translate(rule.message, translations)
-          : builtInMessage('Invalid value', translations)
-        context.addIssue({
-          code: 'custom',
-          message,
-          path: [name],
-        })
+  return schema.superRefine(
+    (value, context) => {
+      const data = value as Record<string, unknown>
+      const failed = new Set(context.issues.map((issue) => pathOf(issue.path)))
+      for (const rule of present) {
+        for (const issue of rule(data)) {
+          if (!failed.has(pathOf(issue.path))) {
+            context.addIssue({
+              code: 'custom',
+              path: issue.path,
+              message: issue.message,
+            })
+          }
+        }
       }
-    }
-  })
+    },
+    { when: (payload) => isObject(payload.value) }
+  )
+}
+
+// A field's dotted name, whether the data is flat (`a.b` as one key) or nested.
+function pathOf(path: ReadonlyArray<PropertyKey> = []): string {
+  return path.map(String).join('.')
+}
+
+function customRules(
+  fields: Field[],
+  translations?: Record<string, string>
+): CrossFieldRules | undefined {
+  const rules = getRules(fields)
+  if (rules.length === 0) {
+    return undefined
+  }
+
+  return (data) =>
+    rules
+      .filter(({ name, rule }) => !evaluate(data, name, rule))
+      .map(({ name, rule }) => ({
+        path: [name],
+        message: rule.message
+          ? translate(rule.message, translations)
+          : builtInMessage('Invalid value', translations),
+      }))
 }
 
 function evaluate(
@@ -1078,34 +1126,21 @@ export function collectIssues(
 
 type RuleIssue = { path: Array<string | number>; message?: string }
 
-// Generic over the schema type so it preserves ZodObject (Zod v4 `.superRefine`
-// keeps the type), letting `buildSchema` stay ZodObject-typed for the runtime.
-function applyDeclarativeRules<T extends z.ZodType>(
-  schema: T,
-  fields: Field[] = [],
+function declarativeRules(
+  fields: Field[],
   translations?: Record<string, string>
-): T {
+): CrossFieldRules | undefined {
   const relevant = fields.filter(hasDeclarativeRules)
   if (relevant.length === 0) {
-    return schema
+    return undefined
   }
 
-  return schema.superRefine((value, ctx) => {
-    const data = (isObject(value) ? value : {}) as Record<string, unknown>
-    for (const field of relevant) {
-      for (const issue of fieldIssues(data, field, translations)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: issue.path,
-          message: issue.message,
-        })
-      }
-    }
-  })
+  return (data) =>
+    relevant.flatMap((field) => fieldIssues(data, field, translations))
 }
 
 // The rules of `validation` the submit checks and the field does not: they
-// read the rest of the form's data. See `applyDeclarativeRules`.
+// read the rest of the form's data. See `withCrossFieldRules`.
 const DECLARATIVE = ['requiredWhen', 'pattern', 'rules'] as const
 
 function hasDeclarativeRules(field: Field): boolean {

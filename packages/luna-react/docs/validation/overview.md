@@ -312,6 +312,14 @@ A field whose `name` contains a dot — e.g. `basicAuth.username` — is grouped
 
 `buildFormSchema` treats a `hidden: true` field as **not structurally required**, even if it declares `required: true`. A hidden field is only shown once an event reveals it, so its requirement is conditional by nature — express it with [`requiredWhen`](#requiredwhen) (typically keyed on the same condition that reveals it). This keeps the headless schema from over-requiring fields the rendered form never mounts. `pattern`/format rules on a hidden field still fire when it holds a value.
 
+### When a field fails its own check
+
+`custom`, `requiredWhen`, `pattern` and `rules` run whenever the data is an object, even when another field fails its own check, such as a list given text or a number given `"abc"`. A failed parse lists everything wrong with the data at once, on the rendered `<Form>` submit and in `buildFormSchema` alike, so fixing one error never reveals another that was already there.
+
+- A field that fails its own check reports only that error: its `pattern`, `rules` and `custom` are not added on top of it.
+- A condition that names a field which failed reads that field's value as it came. `{ "field": "count", "operator": "exists" }` holds for a `count` of `"abc"`, so the field it gates is still required.
+- Data that is not an object reports only that, and no rule runs.
+
 ---
 
 ## Complete example

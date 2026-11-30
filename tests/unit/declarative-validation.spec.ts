@@ -4,6 +4,7 @@ import {
   buildSchema,
   collectIssues,
   flatten,
+  getSchema,
   inRow,
 } from '@/packages/luna-core/src/util/schema'
 import {
@@ -18,6 +19,8 @@ import {
 import type {
   AssertRule,
   Field,
+  Fields,
+  List,
   Sections,
   Validation,
   WhenClause,
@@ -761,5 +764,187 @@ describe('declarative validation vocabulary', () => {
         issuesFor('input/number', gated({ any: [premium, other] }), 2)
       ).toEqual([])
     })
+  })
+})
+
+describe('cross-field rules when another field fails its own type', () => {
+  // A value of the wrong type for one field: a list given text.
+  const broken: List = {
+    name: 'items',
+    type: 'list',
+    fields: [{ name: 'name', type: 'input/text' }],
+  }
+  const mode: Field = { name: 'mode', type: 'input/text' }
+
+  const pathsOf = (fields: Fields, value: Record<string, unknown>) => {
+    const result = buildFormSchema([{ fields }]).safeParse(value)
+    return result.success ? [] : collectIssues(result.error).map((i) => i.path)
+  }
+
+  test('requiredWhen should still report its field', () => {
+    const secret: Field = {
+      name: 'secret',
+      type: 'input/text',
+      validation: {
+        requiredWhen: { field: 'mode', value: 'locked', message: 'Need it' },
+      },
+    }
+
+    expect(
+      pathsOf([broken, mode, secret], { items: 'not-a-list', mode: 'locked' })
+    ).toEqual(expect.arrayContaining(['items', 'secret']))
+  })
+
+  test('pattern should still report its field', () => {
+    const code: Field = {
+      name: 'code',
+      type: 'input/text',
+      validation: { pattern: { regex: '^[0-9]+$', message: 'Digits only' } },
+    }
+
+    expect(
+      pathsOf([broken, code], { items: 'not-a-list', code: 'abc' })
+    ).toEqual(expect.arrayContaining(['items', 'code']))
+  })
+
+  test('rules should still report their field', () => {
+    const code: Field = {
+      name: 'code',
+      type: 'input/text',
+      validation: {
+        rules: [{ assert: 'min', value: 5, message: 'Too short' }],
+      },
+    }
+
+    expect(
+      pathsOf([broken, code], { items: 'not-a-list', code: 'ab' })
+    ).toEqual(expect.arrayContaining(['items', 'code']))
+  })
+
+  test('custom should still report its field', () => {
+    const confirm: Field = {
+      name: 'confirm',
+      type: 'input/text',
+      validation: { custom: { field: 'mode', message: 'Does not match' } },
+    }
+
+    expect(
+      pathsOf([broken, mode, confirm], {
+        items: 'not-a-list',
+        mode: 'a',
+        confirm: 'b',
+      })
+    ).toEqual(expect.arrayContaining(['items', 'confirm']))
+  })
+
+  test('a wrong type inside a list row should not hide the form rules', () => {
+    const rows: List = {
+      name: 'items',
+      type: 'list',
+      fields: [{ name: 'age', type: 'input/number' }],
+    }
+    const secret: Field = {
+      name: 'secret',
+      type: 'input/text',
+      validation: { requiredWhen: { field: 'mode', value: 'locked' } },
+    }
+
+    expect(
+      pathsOf([rows, mode, secret], {
+        items: [{ age: 'abc' }],
+        mode: 'locked',
+      })
+    ).toEqual(expect.arrayContaining(['items.0.age', 'secret']))
+  })
+
+  test('a field that failed its own type should not repeat it with its rules', () => {
+    const age: Field = {
+      name: 'age',
+      type: 'input/number',
+      validation: { rules: [{ assert: 'min', value: 18, message: 'Adults' }] },
+    }
+
+    const result = buildFormSchema([{ fields: [age] }]).safeParse({
+      age: 'abc',
+    })
+
+    expect(result.success).toBe(false)
+    expect(collectIssues(result.error!).map((i) => i.path)).toEqual(['age'])
+  })
+
+  test('a custom and a declarative rule on one field should both report', () => {
+    const confirm: Field = {
+      name: 'confirm',
+      type: 'input/text',
+      validation: {
+        custom: { field: 'mode', message: 'Does not match' },
+        pattern: { regex: '^[0-9]+$', message: 'Digits only' },
+      },
+    }
+
+    const result = buildFormSchema([{ fields: [mode, confirm] }]).safeParse({
+      mode: '1',
+      confirm: 'b',
+    })
+
+    expect(result.success).toBe(false)
+    expect(collectIssues(result.error!)).toEqual([
+      { path: 'confirm', message: 'Does not match' },
+      { path: 'confirm', message: 'Digits only' },
+    ])
+  })
+
+  test('a condition on a field that failed should read the value as it came', () => {
+    const count: Field = { name: 'count', type: 'input/number' }
+    const secret: Field = {
+      name: 'secret',
+      type: 'input/text',
+      validation: { requiredWhen: { field: 'count', operator: 'exists' } },
+    }
+
+    expect(pathsOf([count, secret], { count: 'abc' })).toEqual([
+      'count',
+      'secret',
+    ])
+  })
+
+  test('data that is not an object should report only its type', () => {
+    const secret: Field = {
+      name: 'secret',
+      type: 'input/text',
+      validation: { requiredWhen: { field: 'mode', value: 'locked' } },
+    }
+
+    const result = buildFormSchema([{ fields: [mode, secret] }]).safeParse(
+      'nope'
+    )
+
+    expect(result.success).toBe(false)
+    expect(result.error!.issues.map((issue) => issue.code)).toEqual([
+      'invalid_type',
+    ])
+  })
+
+  test('the submit of a rendered form should report both at once', () => {
+    const age: Field = { name: 'age', type: 'input/number' }
+    const secret: Field = {
+      name: 'secret',
+      type: 'input/text',
+      validation: { requiredWhen: { field: 'mode', value: 'locked' } },
+    }
+    const fields = [mode, age, secret]
+    const schemas = Object.fromEntries(
+      fields.map((field) => [field.name, getSchema(field)])
+    )
+
+    const result = buildSchema(schemas, fields).safeParse({
+      mode: 'locked',
+      age: 'abc',
+    })
+
+    expect(result.success).toBe(false)
+    expect(Object.keys(flatten(result.error!))).toEqual(
+      expect.arrayContaining(['age', 'secret'])
+    )
   })
 })
