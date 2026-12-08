@@ -113,6 +113,8 @@ function isFieldFocused(
 export function useInputCore(
   props: InputCoreProps,
   deps: Readonly<{
+    // Told of every value the field reports to the host. See `useValue`.
+    noteReported: (value: unknown) => void
     setSource: (target: string, source?: DataSource) => void
     setValue: (value: unknown) => void
     value: unknown
@@ -130,7 +132,7 @@ export function useInputCore(
   // name the control carries has to change with them.
   const translateListPath = use(ListPathContext)
 
-  const { setValue, value, setSource } = deps
+  const { noteReported, setValue, value, setSource } = deps
 
   const valueRef = useLatest(value)
   const translations = props.localization?.translations
@@ -470,6 +472,7 @@ export function useInputCore(
 
       setValue(newValue)
       if (props.onValueChange) {
+        noteReported(newValue)
         props.onValueChange({
           name: translateListPath(props.field.name),
           source,

@@ -14,13 +14,16 @@ import {
 import { action } from '@/app/action'
 import { useDefinition } from '@/lib/store'
 import { convertCodeToForm } from '@/lib/convert-code'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 declare global {
   interface Window {
     // What a test asks before the preview's tools fill or submit it, and
     // what it is told of each call they answered.
     __lunaAllow?: AgentOptions['allow']
+    // With `host.holdEcho`, hands the form the oldest report the page is
+    // holding back, and says how many are still held.
+    __lunaEcho?: () => number
     __lunaOnCall?: AgentOptions['onCall']
     // Sets the shape of what the preview's action returns and nothing else:
     // the definition, and the sections the form is handed, keep their
@@ -30,6 +33,8 @@ declare global {
     // sections the form is handed, keep their identity.
     __lunaRetitle?: (title: string) => void
     __lunaTools?: Readonly<{ call: typeof callTool; list: typeof listTools }>
+    // The host writing values of its own, by code: merged over what it holds.
+    __lunaWrite?: (values: Record<string, unknown>) => void
   }
 }
 
@@ -171,7 +176,9 @@ export function ReactiveFormPreview() {
   // and `host.clearOnSuccess` empties it after a successful submit, as a host
   // that wants the form to start blank does. `host.fail` stands in for a host
   // whose action does not accept what it is sent: `"answer"` answers a failure
-  // and `"throw"` throws.
+  // and `"throw"` throws. `host.holdEcho` keeps each report back until a test
+  // releases it through `window.__lunaEcho`, as a host whose store hands the
+  // value back a task later does.
   const { agent: offered, host, ...formProps } = form
 
   // A host whose form edits whichever item is open, as a settings panel does
@@ -241,6 +248,7 @@ export function ReactiveFormPreview() {
   const nested = host?.nested === true
   const declared = host?.declared === true
   const clearOnSuccess = host?.clearOnSuccess === true
+  const holdEcho = host?.holdEcho === true
 
   const formAction =
     host?.fail === 'throw'
@@ -270,14 +278,49 @@ export function ReactiveFormPreview() {
     }
   }, [])
 
-  function handleValueChange(input: ValueChange) {
-    console.log('Form values changed:', input)
+  // The reports `host.holdEcho` keeps back, oldest first.
+  const heldRef = useRef<ValueChange[]>([])
+
+  function record(input: ValueChange) {
     setValues((prev) =>
       nested
         ? writeNested(prev, input.name, input.value)
         : { ...prev, [input.name]: input.value }
     )
   }
+
+  function handleValueChange(input: ValueChange) {
+    console.log('Form values changed:', input)
+    if (holdEcho) {
+      heldRef.current.push(input)
+      return
+    }
+    record(input)
+  }
+
+  // Both set in an effect, so they always write through the latest `record`.
+  useEffect(() => {
+    const echo = () => {
+      const next = heldRef.current.shift()
+      if (next) {
+        record(next)
+      }
+      return heldRef.current.length
+    }
+    const write = (written: Record<string, unknown>) => {
+      setValues((prev) => ({ ...prev, ...written }))
+    }
+    window.__lunaEcho = echo
+    window.__lunaWrite = write
+    return () => {
+      if (window.__lunaEcho === echo) {
+        delete window.__lunaEcho
+      }
+      if (window.__lunaWrite === write) {
+        delete window.__lunaWrite
+      }
+    }
+  })
 
   // A host putting its own state back the way it was, which is the one thing
   // this page could not do before: everything else here only ever adds to
