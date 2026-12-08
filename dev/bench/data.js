@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796706792091,
+  "lastUpdate": 1796706823205,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "fb4fc607c3f0aae99d2e43ce230e316c071685c6",
-          "message": "Merge pull request #124 from jonattanva/fix/column-all-hidden\n\nfix(column): no room for a column whose fields are all hidden",
-          "timestamp": "2026-10-20T15:10:29-05:00",
-          "tree_id": "b72d327ac6bc0eee14fbf1f624c82995bfc737bf",
-          "url": "https://github.com/jonattanva/luna-form/commit/fb4fc607c3f0aae99d2e43ce230e316c071685c6"
-        },
-        "date": 1792527091991,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 197,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 111,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "13a0a696a5797c394bcaeac7604c72ca40c37abd",
           "message": "Merge pull request #123 from jonattanva/claude/jotai-v2-v3-migration-7e91a9\n\nchore(deps): migrate jotai from v2 to v3",
           "timestamp": "2026-10-20T15:12:06-05:00",
@@ -8951,6 +8917,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 42.3,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "02fbd77e89b134a85b8d386b3cf94970730dc146",
+          "message": "Merge pull request #222 from jonattanva/claude/zealous-ardinghelli-4af803\n\nfix(react): pass over a late echo of a value the field already moved past",
+          "timestamp": "2026-12-08T00:12:32-05:00",
+          "tree_id": "0ba90f7ea8d3aea81a3807ac2118419c6e70ebfa",
+          "url": "https://github.com/jonattanva/luna-form/commit/02fbd77e89b134a85b8d386b3cf94970730dc146"
+        },
+        "date": 1796706823166,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 37.3,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 12.7,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 30,
             "unit": "ms"
           }
         ]
