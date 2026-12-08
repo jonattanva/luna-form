@@ -323,7 +323,8 @@ function createFormHost(
       (name === undefined ? undefined : getHandles().get(name)?.options()) ??
       declaredOptions(fields.get(path), read()),
 
-    // A field hidden is not mounted, and has no handle to ask.
+    // A field hidden has no handle to ask: it is unmounted, or put away with
+    // its effects torn down, and the effect is what registers the handle.
     getStatus: (name) => {
       const handle = getHandles().get(name)
       if (handle) {

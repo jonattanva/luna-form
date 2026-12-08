@@ -97,6 +97,10 @@ const chip = (page: Page, name: string) =>
 const labels = (page: Page) =>
   page.locator('input[name^="field.0.inner."][name$=".label"]')
 
+// The rows on screen. A list that keeps its value is put away when it is
+// hidden, so its rows are still in the page, hidden, rather than gone.
+const shownLabels = (page: Page) => labels(page).filter({ visible: true })
+
 const addInner = (page: Page) =>
   page.getByRole('button', { name: 'Add a field' })
 
@@ -129,7 +133,7 @@ for (const [form, path] of [
       await groupWithRows(page, path)
 
       await chip(page, 'List').click()
-      await expect(labels(page)).toHaveCount(0)
+      await expect(shownLabels(page)).toHaveCount(0)
 
       await chip(page, 'Detailed').click()
       await expect(labels(page)).toHaveCount(2)
@@ -143,7 +147,7 @@ for (const [form, path] of [
       await groupWithRows(page, path)
 
       await chip(page, 'Text').click()
-      await expect(labels(page)).toHaveCount(0)
+      await expect(shownLabels(page)).toHaveCount(0)
 
       await chip(page, 'Group').click()
       await expect(labels(page)).toHaveCount(2)

@@ -7,6 +7,7 @@ import { DayOfWeekWrapper } from './components/ui/wrapper/day-of-week'
 import { Expression } from './components/ui/wrapper/expression'
 import { Input } from './components/ui/input'
 import { Radio } from './components/ui/wrapper/radio'
+import { Resource } from './components/ui/wrapper/resource'
 import { Select } from './components/ui/wrapper/select'
 import { Switch } from './components/ui/wrapper/switch'
 import { Textarea } from './components/ui/textarea'
@@ -44,6 +45,7 @@ export default defineConfig({
     defineCustomInput('checkbox/switch', Switch),
     defineCustomInput('chips/day', DayOfWeekWrapper),
     defineCustomInput('input/expression', Expression),
+    defineCustomInput('input/resource', Resource),
     defineCustomInput('input/date', DatePickerInput),
     defineCustomInput('select/timezone', ComboboxWithGroup),
 

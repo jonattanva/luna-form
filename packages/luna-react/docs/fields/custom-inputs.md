@@ -173,6 +173,56 @@ The same registered component is used by both render paths. If your custom
 input needs browser APIs, state or effects, mark it `'use client'` as you would
 any other component — the library does not do it for you.
 
+## A field that is put away
+
+A field that declares `advanced.keepValue: true` is put away rather than
+unmounted when a `state` event hides it (see
+[Keeping a value through a hide](../events/change.md#keeping-a-value-through-a-hide)).
+Your component stays mounted with its own state, and its effects are torn down
+while it is hidden and run again when it is shown. There is no prop that says
+it is hidden: an effect that is not running is the signal, and it is the one
+React gives every component inside an
+[`Activity`](https://react.dev/reference/react/Activity).
+
+Two things follow for a component that does work of its own:
+
+- **Start work in an effect, not while rendering.** A component put away is
+  still rendered when what it reads changes, but none of its effects run, so
+  work started in an effect never runs while the field is hidden -- including
+  for a field that starts out hidden, which is not mounted until it is first
+  shown.
+- **Do not do the work again if the state already holds it.** An effect runs
+  again every time the field is shown, with the state it kept. A component that
+  creates a record on mount checks for the one it already has:
+
+```tsx
+function Address({
+  onChange,
+}: {
+  onChange?: (event: { target: { value: string } }) => void
+}) {
+  const [address, setAddress] = useState('')
+
+  useEffect(() => {
+    if (address) {
+      return // shown again: the record is already here
+    }
+    const controller = new AbortController()
+    createAddress(controller.signal).then((created) => {
+      setAddress(created)
+      onChange?.({ target: { value: created } })
+    })
+    // Hidden before the request came back: let it go.
+    return () => controller.abort()
+  }, [])
+
+  return <input readOnly value={address} />
+}
+```
+
+The cleanup runs when the field is hidden, as it would on an unmount, so a
+request still in flight when the person swaps to the other view is let go.
+
 ## Date components
 
 A component registered for `input/date` gets the field's day and its rules as
@@ -323,6 +373,9 @@ Before shipping a custom input:
 - If it renders several controls, the `aria-labelledby` it receives reaches
   the element that holds them, which has a role such as `group`
 - It forwards or calls the `onChange` and `onBlur` it receives
+- If it does work of its own, it starts it in an effect and does not start it
+  again when its state already holds the result, so a field put away neither
+  works while hidden nor repeats itself when shown
 - If it is a select variant, it does not rely on `''` to clear
 - If it renders `input/date`, it reads and emits `yyyy-MM-dd`, or `[from, to]`
   for a range, offers no day outside `min` and `max` nor any in `reserved`, and

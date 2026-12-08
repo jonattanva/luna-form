@@ -4,6 +4,7 @@ import {
   cachedAtoms,
   countPerKeystroke,
   flat,
+  keptBehindToggle,
   nestedGroups,
   nestedPreviewList,
   openScenario,
@@ -173,6 +174,65 @@ const BUDGETS: Budget[] = [
       // Wait for the last section to go, so the one render counted is the one
       // that hides it rather than a count taken before anything happened.
       await page.locator('input[name="f20"]').waitFor({ state: 'detached' })
+      await settle(page)
+      return readCounters(page)
+    },
+  },
+  {
+    id: 'KEEP-1',
+    title: 'a kept field that was never shown costs nothing on mount',
+    // Fifty textareas that keep their value, hidden from the start. Nothing is
+    // put away until it has been shown -- there is no state to keep -- so the
+    // form mounts the checkbox and nothing else, as if they did not keep it.
+    counts: { render: 1, schema: 1 },
+    target: { render: 1, schema: 1 },
+    measure: async (page) => {
+      await openScenario(page, keptBehindToggle(50), '/')
+      return readCounters(page)
+    },
+  },
+  {
+    id: 'KEEP-2',
+    title: 'putting a kept field away renders none of it',
+    // Hidden, a kept field is only wrapped differently: what it renders is the
+    // same element it rendered on screen, so none of the fifty renders again.
+    counts: { render: 0, schema: 0 },
+    target: { render: 0, schema: 0 },
+    measure: async (page) => {
+      await openScenario(page, keptBehindToggle(50), '/')
+      const toggle = page.getByRole('checkbox', { name: /Toggle/ })
+      await toggle.click()
+      await page.locator('textarea[name="kept_50"]').waitFor()
+      await settle(page)
+      await resetCounters(page)
+      await toggle.click()
+      await page
+        .locator('textarea[name="kept_50"]')
+        .waitFor({ state: 'hidden' })
+      await settle(page)
+      return readCounters(page)
+    },
+  },
+  {
+    id: 'KEEP-3',
+    title: 'showing a kept field again renders none of it',
+    // Mounted all along: its schema, its state and its element are the ones
+    // it had, so showing it is a change of style and not a render.
+    counts: { render: 0, schema: 0 },
+    target: { render: 0, schema: 0 },
+    measure: async (page) => {
+      await openScenario(page, keptBehindToggle(50), '/')
+      const toggle = page.getByRole('checkbox', { name: /Toggle/ })
+      await toggle.click()
+      await page.locator('textarea[name="kept_50"]').waitFor()
+      await toggle.click()
+      await page
+        .locator('textarea[name="kept_50"]')
+        .waitFor({ state: 'hidden' })
+      await settle(page)
+      await resetCounters(page)
+      await toggle.click()
+      await page.locator('textarea[name="kept_50"]').waitFor()
       await settle(page)
       return readCounters(page)
     },
