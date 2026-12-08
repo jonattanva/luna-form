@@ -192,6 +192,29 @@ interactive.
 | `advanced.step` | numbers the [sections](structure/sections.md#advancedstep-numbers-the-sections)                                         |
 | `children`      | the form's control area — see [forms/submit.md](forms/submit.md#nothing-submits-without-a-control)                      |
 
+#### A host that hands values back late
+
+A host that passes what `onValueChange` reports back through `value` hands each
+field its own value back: an echo. It does not have to do it at once. A host
+whose store answers a task later can hand back `a` after the user has typed
+`ab`, and the form does not take that `a` as the host's word, or the `b` would
+be lost and every later letter typed into the shortened text.
+
+Each field remembers, in order, the values it reported that the host has not
+handed back yet, and reads what the host hands it against them:
+
+- **The latest one it reported**: the host has caught up. Nothing changes.
+- **An older one it reported, not handed back yet**: a late echo. It is passed
+  over, along with every report before it.
+- **Anything else**: the host's own value — one written by code, a reset, or an
+  undo to a value the field held before the host last caught up. The field
+  takes it, as it always has.
+
+So an undo works once the host has handed back the field's latest value. One
+sent before that, to a value still waiting to be handed back, reads as a late
+echo. Only what a field reports itself is remembered: a value another field's
+[`value` action](events/change.md) writes into it is not.
+
 ### `Form` from `react-luna-form/server`
 
 The same descriptors rendered without client state. It accepts the same props

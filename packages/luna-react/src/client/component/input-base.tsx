@@ -47,6 +47,7 @@ export function InputBase(
   const {
     hostFound,
     hostValue,
+    noteReported,
     setValue,
     shouldSkipOnChange,
     takeHostChange,
@@ -70,7 +71,7 @@ export function InputBase(
     setTimeoutRef,
     validated,
     valueRef,
-  } = useInputCore(props, { setValue, value, setSource })
+  } = useInputCore(props, { noteReported, setValue, value, setSource })
 
   const { getField } = props
   const store = useStore()
