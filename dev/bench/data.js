@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796699239616,
+  "lastUpdate": 1796699297123,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "jonattanva"
           },
           "distinct": true,
-          "id": "b15e15f4a49c7c29df637fc4fc3be8abbaa83c8f",
-          "message": "upgrade dependencies",
-          "timestamp": "2026-10-05T19:51:37-05:00",
-          "tree_id": "3b21366fba9dfc02530c82b88825ed7a35b38442",
-          "url": "https://github.com/jonattanva/luna-form/commit/b15e15f4a49c7c29df637fc4fc3be8abbaa83c8f"
-        },
-        "date": 1791247970489,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 269,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 170,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "distinct": true,
           "id": "045eb22286fef22f030a6aae7a3d77326ce957d4",
           "message": "upgrade dependencies",
           "timestamp": "2026-10-06T10:45:20-05:00",
@@ -8936,6 +8902,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 37.1,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6162ef82bb76973865b9c93f51c741b32173e715",
+          "message": "Merge pull request #220 from jonattanva/dependabot/npm_and_yarn/minimatch-11.0.10\n\nbuild(deps): bump minimatch from 11.0.9 to 11.0.10",
+          "timestamp": "2026-12-07T22:06:28-05:00",
+          "tree_id": "94c8c451e66d2e21bbb0e4e92f037f5e61a1be77",
+          "url": "https://github.com/jonattanva/luna-form/commit/6162ef82bb76973865b9c93f51c741b32173e715"
+        },
+        "date": 1796699297090,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 47.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 16.6,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 40.4,
             "unit": "ms"
           }
         ]
