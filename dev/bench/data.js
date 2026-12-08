@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796705950237,
+  "lastUpdate": 1796705986937,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "df1df49e75c7e322d459947d44e35628e3b91407",
-          "message": "Merge pull request #122 from jonattanva/feat/list-fixed-and-parent-preview\n\nfeat(list): fixed lists, previews of the row above, and a badge that stays in",
-          "timestamp": "2026-10-20T11:23:21-05:00",
-          "tree_id": "7ea745167f4626b788e8a8e5351e71d898f97161",
-          "url": "https://github.com/jonattanva/luna-form/commit/df1df49e75c7e322d459947d44e35628e3b91407"
-        },
-        "date": 1792513487492,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 304,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 565,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "fb4fc607c3f0aae99d2e43ce230e316c071685c6",
           "message": "Merge pull request #124 from jonattanva/fix/column-all-hidden\n\nfix(column): no room for a column whose fields are all hidden",
           "timestamp": "2026-10-20T15:10:29-05:00",
@@ -8946,6 +8912,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 41.6,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "98c10b528c1d8ec3bb9580d0c3d687559ea7ab13",
+          "message": "Merge pull request #223 from jonattanva/dependabot/npm_and_yarn/cross-spawn-7.1.2\n\nbuild(deps): bump cross-spawn from 7.0.6 to 7.1.2",
+          "timestamp": "2026-12-07T23:58:31-05:00",
+          "tree_id": "e337790b7f450ff0601ea3f93de9408da3c5df82",
+          "url": "https://github.com/jonattanva/luna-form/commit/98c10b528c1d8ec3bb9580d0c3d687559ea7ab13"
+        },
+        "date": 1796705986774,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 55.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 15.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 42.3,
             "unit": "ms"
           }
         ]
