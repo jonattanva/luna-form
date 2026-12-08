@@ -31,6 +31,7 @@ import type {
   Column,
   Date as DateField,
   Field,
+  Fields,
   Input,
   List,
   Nullable,
@@ -127,6 +128,22 @@ export function isTextable(field: Field): boolean {
  */
 export function keepsValue(slot: Field | List): boolean {
   return slot.advanced?.keepValue === true
+}
+
+/**
+ * Whether anything a container lays out keeps its value through a hide: a
+ * field or a list of its own, or one in a column. A container that answers
+ * yes is put away when it is hidden rather than dropped, so what it holds
+ * keeps its state as well as its value.
+ *
+ * A list's rows are not walked: a list that does not keep its values drops its
+ * rows when it is hidden, and a leaf that kept its own would come back into a
+ * row that is no longer there.
+ */
+export function keepsAnyValue(fields: Fields): boolean {
+  return fields.some((slot) =>
+    isColumn(slot) ? keepsAnyValue(slot.fields) : keepsValue(slot)
+  )
 }
 
 export function isValidValue<T>(value?: Nullable<T>): boolean {

@@ -1,8 +1,15 @@
 import { atom, useAtomValue } from 'jotai'
 import { fieldStateAtom } from '../../lib/state-store'
 import { isGuardHidden } from '../../../lib/visibility'
+import {
+  keepsAnyValue,
+  type Field,
+  type Fields,
+  type List,
+} from '@luna-form/core'
+import { PutAway } from './put-away'
+import { usePutAway } from '../../hook/use-put-away'
 import { useMemo } from 'react'
-import type { Field, Fields, List } from '@luna-form/core'
 
 export function VisibilityGuard(
   props: Readonly<{
@@ -26,6 +33,25 @@ export function VisibilityGuard(
       ),
     [props.container, props.fields]
   )
+  const hidden = useAtomValue(hiddenAtom)
 
-  return useAtomValue(hiddenAtom) ? null : props.children
+  // What is inside is put away rather than dropped when something in it keeps
+  // its value by its own declaration: a list that does, or a section that lays
+  // out a field or a list that does. Dropping the container would unmount the
+  // field it holds and lose the state `PutAway` keeps. The declaration and not
+  // what a collapsible around it lends, for the reason `Field` gives.
+  const keepValue = useMemo(
+    () => keepsAnyValue(props.container ? [props.container] : props.fields),
+    [props.container, props.fields]
+  )
+
+  if (!usePutAway(hidden, keepValue)) {
+    return null
+  }
+
+  return keepValue ? (
+    <PutAway hidden={hidden}>{props.children}</PutAway>
+  ) : (
+    props.children
+  )
 }

@@ -15,9 +15,9 @@ dependency, so your application resolves one copy of React, Zod and the rest.
 
 | Peer                 | Version   | Used for                                    |
 | -------------------- | --------- | ------------------------------------------- |
-| `react`, `react-dom` | `^19.0.0` | rendering, and `useActionState` on submit   |
+| `react`, `react-dom` | `^19.2.0` | rendering, and `useActionState` on submit   |
 | `zod`                | `^4.0.6`  | the schema derived from `sections`          |
-| `jotai`              | `^3.0.0`  | the value, error and source stores          |
+| `jotai`              | `^3.1.0`  | the value, error and source stores          |
 | `swr`                | `^2.0.0`  | fetching a field's remote `source`          |
 | `date-fns`           | `^4.0.0`  | date and time formatting, `duration` filter |
 | `fast-equals`        | `^6.0.0`  | change detection in the stores              |
@@ -28,6 +28,13 @@ peers automatically (npm 7+, or pnpm with `auto-install-peers=true`) brings
 them in for you; anywhere else, install them alongside the library. A missing
 peer surfaces as a module resolution error at import time, not as a form that
 renders badly.
+
+React has to be 19.2 or later and jotai 3.1 or later. A field that keeps its
+value through a hide is put away with React's `Activity` rather than unmounted
+(see [Keeping a value through a hide](./events/change.md#keeping-a-value-through-a-hide)),
+which 19.2 introduced; and jotai before 3.1 could leave such a field showing a
+value from before it was put away when the value it holds went back to the one
+it first rendered.
 
 Zod has to be 4.0.6 or later. An earlier 4.0 reports a value that an optional
 text or email field holds back as `Invalid input`, instead of with the field's

@@ -1,11 +1,14 @@
 import { Field as Component } from '../../../component/field/field'
 import { FieldError } from '../../../component/field/field-error'
+import { keepsValue } from '@luna-form/core'
 import { memo, use, useMemo } from 'react'
 import { fieldStateAtom } from '../../lib/state-store'
 import { inputErrorAtom } from '../../lib/error-store'
 import { useEntryAtom } from '../../hook/use-entry-atom'
 import { useAtomValue } from 'jotai'
 import { ListPathContext } from '../../context/list-path-context'
+import { PutAway } from '../guard/put-away'
+import { usePutAway } from '../../hook/use-put-away'
 import type { FieldProps } from '../../../component/field/field'
 
 /**
@@ -45,19 +48,40 @@ function FieldWithMeta(props: FieldProps) {
     [disabled, props.field]
   )
 
-  if (state?.hidden ?? props.field.hidden ?? false) {
+  // The element, kept across renders. A field that is put away and shown again
+  // is the same field with the same props, and what changed is only whether
+  // it is on screen -- which is `PutAway`'s to draw. Built afresh, the element
+  // rendered every kept field again on each hide and each show, fifty renders
+  // for fifty fields, to produce what was already there.
+  const shown = translateListPath(props.field.name)
+  const content = useMemo(
+    () => (
+      <Component
+        {...props}
+        error={FieldError}
+        errors={errors}
+        field={field}
+        shown={shown}
+      />
+    ),
+    [errors, field, props, shown]
+  )
+
+  // A field that keeps its value through a hide is put away, mounted, rather
+  // than dropped, once it has been shown. See `PutAway` and `usePutAway`.
+  //
+  // Its OWN declaration, which is what the clear a hide sets off reads, and not
+  // `useKeepsValue`: that one also answers for a field inside a collapsible --
+  // every row of a list is one -- whose value is kept when the CONTAINER folds
+  // away, not when a rule hides the field. Putting such a field away would keep
+  // on screen, once it is shown again, what the hide has just cleared.
+  const keepValue = keepsValue(props.field)
+  const hidden = state?.hidden ?? props.field.hidden ?? false
+  if (!usePutAway(hidden, keepValue)) {
     return null
   }
 
-  return (
-    <Component
-      {...props}
-      error={FieldError}
-      errors={errors}
-      field={field}
-      shown={translateListPath(props.field.name)}
-    />
-  )
+  return keepValue ? <PutAway hidden={hidden}>{content}</PutAway> : content
 }
 
 /**

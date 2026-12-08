@@ -133,7 +133,14 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
     await expect(item(page)).toHaveValue(ITEM)
 
     await choose(page, 'Hide')
-    await expect(note(page)).toHaveCount(0)
+    // A field that keeps its value is put away, still mounted and hidden; one
+    // that does not is dropped. Either way nothing is left on screen.
+    if (keep) {
+      await expect(note(page)).toHaveCount(1)
+      await expect(note(page)).toBeHidden()
+    } else {
+      await expect(note(page)).toHaveCount(0)
+    }
 
     await choose(page, 'Show')
     await expect(note(page)).toBeVisible()

@@ -277,7 +277,40 @@ it too, and then it covers every value its rows hold.
 Reach for it where two fields are two views of the same thing and the form
 swaps between them -- there, hiding one is a change of scenery, not a change of
 mind. Leave it off everywhere else: a value the user cannot see and cannot
-correct is one that still gets submitted.
+correct is one the form goes on holding for as long as the field stays
+hidden.
+
+##### What putting a field away means
+
+A field that does not keep its value is unmounted when it is hidden. One that
+does, once it has been shown, stays mounted, inside React's
+[`Activity`](https://react.dev/reference/react/Activity) in its hidden mode,
+so the component keeps its own state -- what it fetched, what is open in it,
+where its caret was -- and shows it again the moment the field is shown. A
+list that keeps its value is put away the same way, rows and all, and so is a
+section whose only fields left are put away.
+
+Put away, the field is in the page and nowhere else:
+
+- It is not on screen and not in the accessibility tree: the element around it
+  carries the `hidden` attribute and `display: none`.
+- It is not submitted. Its controls are taken out of what the form sends,
+  whether the form checks what it sends or hands the action `FormData` as it
+  is.
+- It is not validated. A `required`, a `requiredWhen` or a rule of its own does
+  not hold the submit back, and errors it showed are gone. Showing it again
+  checks it as before.
+- An [agent](../agents/tools.md) reads it as hidden and does not read its value.
+- A [`column`](../structure/layout.md) whose fields are all put away leaves the
+  layout, as one whose fields are all dropped does.
+
+The component's effects do not run while the field is put away: they are torn
+down when it is hidden, and run again when it is shown, with the state it kept.
+A field that starts out hidden is not mounted at all until it is first shown:
+it has nothing to keep yet, and costs nothing. That is how a
+[custom input](../fields/custom-inputs.md#a-field-that-is-put-away) knows it
+is hidden, and why work it starts in an effect never runs while nobody can see
+the field.
 
 #### What `when` compares against for a `chips` field
 

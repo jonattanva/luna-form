@@ -1,6 +1,7 @@
 import { useSetAtom, useStore } from 'jotai'
 import { reportErrorAtom } from '../lib/error-store'
 import { valueAtom } from '../lib/value-store'
+import { isPutAway } from '../lib/put-away'
 import {
   mountedListsAtom,
   translateRows,
@@ -169,7 +170,7 @@ export function useFormState<T, F = Record<string, unknown>>(
       event.preventDefault()
       const form = event.currentTarget
       const submitter = (event.nativeEvent as SubmitEvent).submitter
-      const formData = new FormData(form, submitter)
+      const formData = withoutPutAway(new FormData(form, submitter), form)
       startTransition(() => {
         formAction(formData)
       })
@@ -178,6 +179,24 @@ export function useFormState<T, F = Record<string, unknown>>(
   )
 
   return [formAction, state, isPending, onSubmit] as const
+}
+
+// What the page sends, less the fields that are put away.
+//
+// A field that keeps its value through a hide stays mounted, and so do its
+// controls: the browser puts them in `FormData` like any other. Hidden, a field
+// is not part of the form -- before it stayed mounted it was not in the page at
+// all -- so it is taken out here, once, for both the submit that checks what it
+// sends and the one that hands `FormData` to the action as it is. The schema
+// would drop it from the first anyway; nothing would from the second.
+function withoutPutAway(formData: FormData, form: HTMLFormElement): FormData {
+  for (const element of form.elements) {
+    const name = element.getAttribute('name')
+    if (name && isPutAway(element)) {
+      formData.delete(name)
+    }
+  }
+  return formData
 }
 
 // What the form sends, under the names the store and the schema know it by.

@@ -272,6 +272,45 @@ export function sectionsWithToggle(count: number) {
   }
 }
 
+/**
+ * A checkbox that shows `count` textareas which keep their value through a
+ * hide, all of them hidden until it is checked: the fields `PutAway` keeps
+ * mounted once they have been shown.
+ */
+export function keptBehindToggle(count: number) {
+  const names = Array.from({ length: count }, (_, i) => `kept_${i + 1}`)
+  return {
+    sections: [
+      {
+        fields: [
+          {
+            name: 'toggle',
+            label: 'Toggle',
+            type: 'checkbox',
+            event: {
+              change: [
+                {
+                  action: 'state',
+                  target: names,
+                  state: { hidden: false },
+                  when: true,
+                },
+              ],
+            },
+          },
+          ...names.map((name) => ({
+            name,
+            label: name,
+            type: 'textarea',
+            hidden: true,
+            advanced: { keepValue: true },
+          })),
+        ],
+      },
+    ],
+  }
+}
+
 /** A checkbox that disables a `select/timezone`, which re-renders the field. */
 export const timezoneToggle = {
   sections: [
