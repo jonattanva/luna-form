@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796699338465,
+  "lastUpdate": 1796699371698,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "distinct": true,
-          "id": "045eb22286fef22f030a6aae7a3d77326ce957d4",
-          "message": "upgrade dependencies",
-          "timestamp": "2026-10-06T10:45:20-05:00",
-          "tree_id": "1e35390ed3b2dd4e48f9f5a3defa1e7965bc0cd4",
-          "url": "https://github.com/jonattanva/luna-form/commit/045eb22286fef22f030a6aae7a3d77326ce957d4"
-        },
-        "date": 1791302126736,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 318,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 218,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan",
             "username": "jonattanva"
           },
@@ -8941,6 +8907,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 40.4,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "44318ff5a0073109496259405841eac23a58436c",
+          "message": "Merge pull request #221 from jonattanva/claude/luna-form-keepvalue-state-24039d\n\nfix(react): keep the state of a field that keeps its value through a hide",
+          "timestamp": "2026-12-07T22:08:16-05:00",
+          "tree_id": "65c8a7e13fe155075b374fc35ec4619f722d3cd5",
+          "url": "https://github.com/jonattanva/luna-form/commit/44318ff5a0073109496259405841eac23a58436c"
+        },
+        "date": 1796699371650,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 48.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 16.7,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 41.6,
             "unit": "ms"
           }
         ]
