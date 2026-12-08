@@ -18,8 +18,8 @@
     "clsx": "2.1.1",
     "date-fns": "4.4.0",
     "jotai": "3.1.0",
-    "lucide-react": "1.61.0",
-    "next": "16.4.6",
+    "lucide-react": "1.88.0",
+    "next": "16.5.0",
     "next-themes": "0.4.6",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
@@ -27,7 +27,7 @@
     "react-dom": "19.3.1",
     "react-luna-form": "workspace:*",
     "sonner": "2.0.8",
-    "tailwind-merge": "3.7.0"
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
