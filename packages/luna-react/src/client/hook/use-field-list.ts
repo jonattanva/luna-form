@@ -1,17 +1,19 @@
 import { deepEqual } from 'fast-equals'
 import {
+  getAssignedCount,
   getInitialList,
   getListBounds,
   getListLeaves,
   holdValue,
   isList,
+  isRows,
   isValidValue,
   keepsValue,
   normalizeListRows,
   type List,
   type Nullable,
 } from '@luna-form/core'
-import { useAtom, useSetAtom, useStore } from 'jotai'
+import { atom, useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import {
   use,
   useCallback,
@@ -38,12 +40,17 @@ import {
   type PendingRows,
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
+import { hostEntryAtom, readHostEntry } from '../lib/host-value-store'
 import { resolveValue } from '../lib/resolve-value'
 import { useEntryAtom } from './use-entry-atom'
 import { useLatest } from './use-latest'
 import { touchAtom, valueAtom } from '../lib/value-store'
 import { omitUnder } from '../lib/store-helper'
 import type { ValueChange, ValueSource } from '../../type'
+
+// How many row counts a list remembers while the host has not handed any back.
+// The same bound a field keeps on the values it reported. See `useValue`.
+const MAX_UNECHOED = 64
 
 export function useFieldList(
   field: List,
@@ -273,6 +280,28 @@ export function useFieldList(
     [emitChange, field.name, onValueChangeRef, translatePathRef]
   )
 
+  // The row counts this list reported that the host has not handed back yet,
+  // oldest first, after the count it held before the first of them. The rule
+  // a field reads its echoes by, applied to how many rows there are: a count
+  // among these that is not the latest is the host catching up, and anything
+  // else is the host's own. See `isLateEcho` in `useValue`.
+  const unechoedCountsRef = useRef<number[]>([])
+
+  const noteCount = useCallback((previous: number, next: number) => {
+    if (previous === next) {
+      return
+    }
+
+    const counts = unechoedCountsRef.current
+    if (counts.length === 0) {
+      counts.push(previous)
+    }
+    counts.push(next)
+    if (counts.length > MAX_UNECHOED) {
+      counts.shift()
+    }
+  }, [])
+
   const addItem = useCallback(() => {
     if (itemsRef.current.length >= max) {
       return
@@ -281,10 +310,20 @@ export function useFieldList(
     const id = nextId.current++
     const nextItems = [...itemsRef.current, id]
 
+    noteCount(itemsRef.current.length, nextItems.length)
     setItems(nextItems)
     touch(field.name)
     emitChange(computeListValue(nextItems, store.get(valueAtom)), 'user')
-  }, [computeListValue, emitChange, field.name, itemsRef, max, store, touch])
+  }, [
+    computeListValue,
+    emitChange,
+    field.name,
+    itemsRef,
+    max,
+    noteCount,
+    store,
+    touch,
+  ])
 
   const handleRemove = useCallback(
     (index: number) => {
@@ -307,6 +346,7 @@ export function useFieldList(
       const previousRows = computeListValue(itemsRef.current, currentValues)
       const nextRows = computeListValue(nextItems, nextValues)
 
+      noteCount(itemsRef.current.length, nextItems.length)
       setItems(nextItems)
       setValues(nextValues)
       touch(field.name)
@@ -318,6 +358,7 @@ export function useFieldList(
       field.name,
       itemsRef,
       min,
+      noteCount,
       setHeldRows,
       setValues,
       store,
@@ -388,7 +429,7 @@ export function useFieldList(
     useEntryAtom(pendingListRowsAtom, field.name)
   )
 
-  const applyRows = useEffectEvent(({ rows, source }: PendingRows) => {
+  const applyRows = useEffectEvent(({ rows, source, silent }: PendingRows) => {
     // What the assignment is worth once this list's own rules are applied:
     // every leaf spelled in, the count clamped to `min`/`max`, and a leaf that
     // is a list of its own carrying rows normalised against *its* fields. See
@@ -460,11 +501,16 @@ export function useFieldList(
         if (isList(leaf)) {
           deliveries[key] = {
             rows: value as Array<Record<string, unknown>>,
+            silent,
             source,
           }
         }
       }
     })
+
+    if (!silent) {
+      noteCount(itemsRef.current.length, nextItems.length)
+    }
 
     setValues(nextValues)
     setItems(nextItems)
@@ -479,7 +525,12 @@ export function useFieldList(
     // about a tree that is one commit out of date, which for a consumer that
     // saves what it is handed means saving the old rows. Every position is
     // reported from the first, since an assignment can rewrite all of them.
-    emitRows(0, previousRows, assigned, source)
+    //
+    // Rows the host put back are already the host's, and telling it again
+    // would read as a change of the user's: an undo recorded as a new edit.
+    if (!silent) {
+      emitRows(0, previousRows, assigned, source)
+    }
   })
 
   useEffect(() => {
@@ -490,6 +541,79 @@ export function useFieldList(
     applyRows(pendingRows)
     reportPendingRows(undefined)
   }, [pendingRows, reportPendingRows])
+
+  // How many rows the host says this list holds, or `undefined` while it says
+  // nothing about it. The count and not the rows: every keystroke inside a row
+  // hands the host a new array, and what a row holds its own fields already
+  // follow, so reading the rows would render the list on every keystroke for
+  // nothing. Named the way the host names it, by position. See `useHostEntry`.
+  const hostName = parentTranslate(field.name)
+  const hostRowsAtom = useMemo(() => hostEntryAtom(hostName), [hostName])
+  const hostCountAtom = useMemo(
+    () =>
+      atom((get) => {
+        const entry = readHostEntry(get(hostRowsAtom))
+        if (!entry.found) {
+          return undefined
+        }
+        return getAssignedCount(
+          field,
+          isRows(entry.value) ? entry.value.length : 0
+        )
+      }),
+    [field, hostRowsAtom]
+  )
+  const hostCount = useAtomValue(hostCountAtom)
+
+  // What the host held when this list last looked, and under which name, so
+  // the list moves only when the host does. A list resuming its own rows, or
+  // mounted with rows the host never saw, is not overruled for disagreeing; nor
+  // is one whose row moved up when a row above it was removed, which until the
+  // host answers reads what the removed row held under its new name.
+  const seenHostRef = useRef({ count: hostCount, name: hostName })
+
+  // Whether the host's count is the echo of one this list has already moved
+  // past. See `unechoedCountsRef`.
+  const isLateCount = useEffectEvent((count: number) => {
+    const counts = unechoedCountsRef.current
+    const at = counts.indexOf(count)
+
+    if (at === -1 || at === counts.length - 1) {
+      unechoedCountsRef.current = []
+      return false
+    }
+
+    unechoedCountsRef.current = counts.slice(at + 1)
+    return true
+  })
+
+  // The host changing its mind about how many rows there are -- an undo, a
+  // record swapped underneath -- is taken as an assignment of the host's rows,
+  // the way a field takes a value the host puts back.
+  const followHost = useEffectEvent(
+    (name: string, count: number | undefined) => {
+      const seen = seenHostRef.current
+      seenHostRef.current = { count, name }
+      if (count === undefined || name !== seen.name || count === seen.count) {
+        return
+      }
+
+      if (isLateCount(count) || count === itemsRef.current.length) {
+        return
+      }
+
+      const { value: rows } = readHostEntry(store.get(hostRowsAtom))
+      applyRows({
+        rows: isRows(rows) ? rows : [],
+        silent: true,
+        source: 'event',
+      })
+    }
+  )
+
+  useEffect(() => {
+    followHost(hostName, hostCount)
+  }, [hostCount, hostName])
 
   // A fixed list offers neither control. `addItem` and `handleRemove` still
   // stop at the bounds, which a fixed list never reaches through the UI.

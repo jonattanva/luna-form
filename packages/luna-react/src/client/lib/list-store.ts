@@ -2,9 +2,13 @@ import { hasOwn } from '@luna-form/core'
 import { createAtomStore } from './store-helper'
 import type { ValueSource } from '../../type'
 
-/** Rows for a list, and who sent them: the list tells the consumer so. */
+/**
+ * Rows for a list, and who sent them: the list tells the consumer so, unless
+ * they are `silent` -- rows the host put back, which it already holds.
+ */
 export type PendingRows = Readonly<{
   rows: Array<Record<string, unknown>>
+  silent?: boolean
   source: ValueSource
 }>
 
