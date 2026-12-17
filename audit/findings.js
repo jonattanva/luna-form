@@ -200,6 +200,14 @@ window.AUDIT = {
         '<p>Se revisó el código que entró en la rama: la comprobación de <code>target</code> en <code>queued</code> y su memoria por página en <code>watchChanges</code>, <code>translateRows</code> y sus seis llamadas, <code>data-field-name</code> en el cliente y en el servidor, y la sección «A form that edits one item of several» de <code>docs/agents/tools.md</code>, cuya frase «the item the call acted on» no se cumple con AG-01. Las pruebas de AG-01 corren en los tres navegadores sobre <code>next dev</code>.</p>' +
         '<p>Quedó fuera: el resto de las afirmaciones nuevas de <code>docs/agents/tools.md</code> (417 líneas cambiadas), que las sesiones de cada cambio corrieron antes de escribirlas; la accesibilidad, que la rama no toca salvo la región viva de las marcas, ya existente; y la comparación de <code>pnpm benchmark</code> con <code>main</code> en la misma máquina.</p>',
     },
+    {
+      id: 'audit-pr224',
+      title: 'Auditoría de la lista que sigue al host',
+      date: '2026-12-17',
+      summary:
+        '<p>Medición del costo del PR #224 (la lista sigue cuántas filas le pasa un host controlado), sobre compilaciones de producción con sondas de <code>main</code> (<code>ef2adfd</code>) y de la rama, en Chromium. Los 16 presupuestos de <code>@render</code> dan los mismos conteos en las dos. Con un host que guarda las filas como arreglo (<code>nested</code> y <code>declared</code>, 20 filas, plana y anidada), cada tecla en una fila dibuja la lista una vez y ninguna fila, campo ni esquema, igual en las dos; el tiempo por tecla es de 0,3 a 0,6 ms en las dos.</p>' +
+        '<p><b>1 hallazgo, de <code>main</code> y no del PR:</b> la lista se dibuja con cada tecla aunque solo usa al montarse el valor que recibe (R-LH1).</p>',
+    },
   ],
   findings: [
     {
@@ -1264,6 +1272,38 @@ window.AUDIT = {
         {
           label: 'Plan de corrección',
           html: '<p><b>Fase 1.</b> SEC-02. <b>Crear primero:</b> la prueba de arriba, sin <code>.fails</code>. <b>Antes:</b> <code>translateRows</code> lee <code>mounted[key]</code> con prototipo. <b>Después:</b> lee solo propiedades propias (<code>ownProperty</code>, como ya hacen <code>agent-tools.ts</code> y <code>extract.ts</code>), así que un nombre que no está en ninguna lista sale como entró. <b>Mejora esperada:</b> ningún nombre de campo tumba el envío.</p>',
+        },
+      ],
+    },
+    {
+      code: 'R-LH1',
+      title:
+        'Una lista se dibuja con cada tecla del formulario aunque solo usa al montarse el valor que recibe',
+      sev: 'optim',
+      sevNote: 'medido: una fracción de un cuadro',
+      cat: 'renders',
+      st: 'medido',
+      audit: 'audit-pr224',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/component/slot/slot-base.tsx</code> (<code>SlotListField</code>): le pasa a la lista <code>value={props.value}</code>, el registro entero del host. <code>packages/luna-react/src/client/component/field/field-list.tsx</code>: <code>FieldList</code> no está envuelta en <code>memo</code>. <code>packages/luna-react/src/client/hook/use-field-list.ts</code>: ese <code>value</code> solo se lee al montar (<code>getInitialList</code> y el <code>useState</code> de <code>initialValue</code>).</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un host controlado devuelve el registro con cada tecla, el cuerpo del formulario se dibuja otra vez (lo que REN-2 permite: el dibujado se corta en el memo de cada campo) y <code>SlotListField</code> le pasa a la lista un <code>value</code> nuevo. Como <code>FieldList</code> no tiene <code>memo</code>, la lista se dibuja con su padre, una vez por tecla. Las filas no: <code>FieldListPreviewItem</code> está memorizada y ninguna se dibuja.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Una sonda temporal en <code>useFieldList</code>, sobre producción con sondas, Chromium, 3 corridas: escribiendo en la fila 11 de 20 con un host <code>nested</code> y <code>declared</code>, <code>list</code> 1 y <code>rowPreview</code>, <code>rowItem</code>, <code>render</code> y <code>schema</code> 0 por tecla; lo mismo en una lista anidada con vista previa. Igual en <code>main</code> y en la rama del PR #224.</p>',
+        },
+        {
+          label: 'Costo',
+          html: '<p>La tecla completa tarda de 0,3 a 0,6 ms en el mismo escenario, y el dibujado de la lista es una parte de eso, porque las filas se lo saltan. Un cuadro dura 16 ms.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p>Si un día vale la pena: que la lista lea su valor inicial una sola vez en vez de recibirlo como prop en cada dibujado, y envolver <code>FieldList</code> en <code>memo</code>. <b>Crear primero:</b> un presupuesto <code>@render</code> que cuente el dibujado de la lista por tecla con un host controlado. <b>Cuidado:</b> <code>ListProps</code> la comparte el formulario de servidor (<code>server/component/list-slot.tsx</code>). <b>Mejora esperada:</b> 0 dibujados de la lista por tecla.</p>',
         },
       ],
     },
