@@ -107,7 +107,14 @@ export function flattenListFields(fields: Fields): Record<string, Field> {
  * a row already respects.
  */
 export function getAssignedCount(list: List, length: number): number {
-  const { min, max } = getListBounds(list)
+  return clampRowCount(length, getListBounds(list))
+}
+
+/** The same, for a caller that already holds the bounds. */
+export function clampRowCount(
+  length: number,
+  { min, max }: Readonly<{ min: number; max: number }>
+): number {
   return Math.min(Math.max(length, min), max)
 }
 

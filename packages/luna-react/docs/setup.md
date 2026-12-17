@@ -222,6 +222,11 @@ sent before that, to a value still waiting to be handed back, reads as a late
 echo. Only what a field reports itself is remembered: a value another field's
 [`value` action](events/change.md) writes into it is not.
 
+A [`list`](fields/list.md#when-the-host-puts-rows-back) reads how many rows the
+host hands it by the same rule: the row counts it reported by adding or removing
+are remembered in order, and any other count is the host's own -- the list
+shows that many rows.
+
 ### `Form` from `react-luna-form/server`
 
 The same descriptors rendered without client state. It accepts the same props

@@ -40,6 +40,7 @@ import {
 import { useKeepsValue } from '../context/keep-value-context'
 import { resolveValue } from '../lib/resolve-value'
 import { useEntryAtom } from './use-entry-atom'
+import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
 import { touchAtom, valueAtom } from '../lib/value-store'
 import { omitUnder } from '../lib/store-helper'
@@ -144,6 +145,16 @@ export function useFieldList(
   // render again, and holds still for everything else: a keystroke inside a row
   // never touches it.
   const parentTranslate = use(ListPathContext)
+
+  // What the host says about these rows, under the name the host gives them:
+  // by position, as a list above this one translates it. See `useHostRows`.
+  const hostName = parentTranslate(field.name)
+  const {
+    count: hostCount,
+    isLateCount,
+    noteCount,
+    readRows: readHostRows,
+  } = useHostRows(hostName, { min, max })
   const translatePath = useCallback<TranslateListPath>(
     (name) => {
       const prefix = `${field.name}.`
@@ -281,10 +292,20 @@ export function useFieldList(
     const id = nextId.current++
     const nextItems = [...itemsRef.current, id]
 
+    noteCount(itemsRef.current.length, nextItems.length)
     setItems(nextItems)
     touch(field.name)
     emitChange(computeListValue(nextItems, store.get(valueAtom)), 'user')
-  }, [computeListValue, emitChange, field.name, itemsRef, max, store, touch])
+  }, [
+    computeListValue,
+    emitChange,
+    field.name,
+    itemsRef,
+    max,
+    noteCount,
+    store,
+    touch,
+  ])
 
   const handleRemove = useCallback(
     (index: number) => {
@@ -307,6 +328,7 @@ export function useFieldList(
       const previousRows = computeListValue(itemsRef.current, currentValues)
       const nextRows = computeListValue(nextItems, nextValues)
 
+      noteCount(itemsRef.current.length, nextItems.length)
       setItems(nextItems)
       setValues(nextValues)
       touch(field.name)
@@ -318,6 +340,7 @@ export function useFieldList(
       field.name,
       itemsRef,
       min,
+      noteCount,
       setHeldRows,
       setValues,
       store,
@@ -388,7 +411,7 @@ export function useFieldList(
     useEntryAtom(pendingListRowsAtom, field.name)
   )
 
-  const applyRows = useEffectEvent(({ rows, source }: PendingRows) => {
+  const applyRows = useEffectEvent(({ rows, source, silent }: PendingRows) => {
     // What the assignment is worth once this list's own rules are applied:
     // every leaf spelled in, the count clamped to `min`/`max`, and a leaf that
     // is a list of its own carrying rows normalised against *its* fields. See
@@ -460,11 +483,16 @@ export function useFieldList(
         if (isList(leaf)) {
           deliveries[key] = {
             rows: value as Array<Record<string, unknown>>,
+            silent,
             source,
           }
         }
       }
     })
+
+    if (!silent) {
+      noteCount(itemsRef.current.length, nextItems.length)
+    }
 
     setValues(nextValues)
     setItems(nextItems)
@@ -479,7 +507,12 @@ export function useFieldList(
     // about a tree that is one commit out of date, which for a consumer that
     // saves what it is handed means saving the old rows. Every position is
     // reported from the first, since an assignment can rewrite all of them.
-    emitRows(0, previousRows, assigned, source)
+    //
+    // Rows the host put back are already the host's, and telling it again
+    // would read as a change of the user's: an undo recorded as a new edit.
+    if (!silent) {
+      emitRows(0, previousRows, assigned, source)
+    }
   })
 
   useEffect(() => {
@@ -490,6 +523,36 @@ export function useFieldList(
     applyRows(pendingRows)
     reportPendingRows(undefined)
   }, [pendingRows, reportPendingRows])
+
+  // What the host held when this list last looked, and under which name, so
+  // the list moves only when the host does. A list resuming its own rows, or
+  // mounted with rows the host never saw, is not overruled for disagreeing; nor
+  // is one whose row moved up when a row above it was removed, which until the
+  // host answers reads what the removed row held under its new name.
+  const seenHostRef = useRef({ count: hostCount, name: hostName })
+
+  // The host changing its mind about how many rows there are -- an undo, a
+  // record swapped underneath -- is taken as an assignment of the host's rows,
+  // the way a field takes a value the host puts back.
+  const followHost = useEffectEvent(
+    (name: string, count: number | undefined) => {
+      const seen = seenHostRef.current
+      seenHostRef.current = { count, name }
+      if (count === undefined || name !== seen.name || count === seen.count) {
+        return
+      }
+
+      if (isLateCount(count) || count === itemsRef.current.length) {
+        return
+      }
+
+      applyRows({ rows: readHostRows(), silent: true, source: 'event' })
+    }
+  )
+
+  useEffect(() => {
+    followHost(hostName, hostCount)
+  }, [hostCount, hostName])
 
   // A fixed list offers neither control. `addItem` and `handleRemove` still
   // stop at the bounds, which a fixed list never reaches through the UI.

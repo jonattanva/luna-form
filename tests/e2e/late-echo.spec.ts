@@ -344,4 +344,159 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(input).toHaveValue('no')
     await expect(extra).toBeHidden()
   })
+
+  // A host that keeps the rows as an array and puts an earlier one back -- an
+  // undo -- is the host changing its mind about how many rows there are, the
+  // way a field takes an undo to a value it held.
+  const ROWS = {
+    advanced: { length: { min: 0 } },
+    fields: [{ label: 'Key', name: 'key', type: 'input/text' }],
+    label: 'Items',
+    name: 'items',
+    type: 'list',
+  }
+  const AFTER = { label: 'After', name: 'after', type: 'input/text' }
+  const SHAPED = { declared: true, nested: true }
+
+  function rowKeys(page: Page) {
+    return page.locator('input[name^="items."][name$=".key"]')
+  }
+
+  async function addRow(page: Page, key: string) {
+    await page.getByRole('button', { name: 'Add item' }).click()
+    const added = rowKeys(page).last()
+    await added.click()
+    await page.keyboard.type(key)
+    await expect(added).toHaveValue(key)
+  }
+
+  test('takes the rows away when the host puts back fewer', async ({
+    page,
+  }) => {
+    const events = captureValueChanges(page)
+    await open(page, form([ROWS, AFTER], SHAPED))
+
+    await addRow(page, 'a')
+    await addRow(page, 'b')
+    await echoAll(page)
+
+    // Taking the host's rows is not a change to tell the host about. A later
+    // report shows every earlier one has been heard.
+    const heard = events.length
+    await write(page, { items: [{ key: 'a' }] })
+    await expect(rowKeys(page)).toHaveCount(1)
+    await expect(rowKeys(page)).toHaveValue('a')
+
+    await page.locator('input[name="after"]').click()
+    await page.keyboard.type('x')
+    await expect
+      .poll(() => events.slice(heard).some((event) => event.name === 'after'))
+      .toBe(true)
+    expect(
+      events.slice(heard).filter((event) => event.name.startsWith('items'))
+    ).toEqual([])
+  })
+
+  test('brings a removed row back when the host puts it back', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], SHAPED))
+
+    await addRow(page, 'a')
+    await addRow(page, 'b')
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await echoAll(page)
+
+    await write(page, { items: [{ key: 'a' }, { key: 'b' }] })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await expect(rowKeys(page).nth(0)).toHaveValue('a')
+    await expect(rowKeys(page).nth(1)).toHaveValue('b')
+  })
+
+  test('keeps the rows just added when the host catches up with an older count', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], SHAPED))
+    const add = page.getByRole('button', { name: 'Add item' })
+
+    await add.click()
+    await add.click()
+    await expect(rowKeys(page)).toHaveCount(2)
+
+    // The host hands back the first row while the list already shows two.
+    await echo(page)
+    await expect(rowKeys(page)).toHaveCount(2)
+
+    await echoAll(page)
+    await expect(rowKeys(page)).toHaveCount(2)
+  })
+
+  test('adds after the rows the host kept once it took some away', async ({
+    page,
+  }) => {
+    const events = captureValueChanges(page)
+    await open(page, form([ROWS], SHAPED))
+
+    await addRow(page, 'a')
+    await addRow(page, 'b')
+    await addRow(page, 'c')
+    await echoAll(page)
+
+    await write(page, { items: [{ key: 'a' }] })
+    await addRow(page, 'z')
+    await echoAll(page)
+
+    await expect(rowKeys(page)).toHaveCount(2)
+    expect(lastEventFor(events, 'items')?.value).toEqual([
+      { key: 'a' },
+      { key: undefined },
+    ])
+    expect(lastEventFor(events, 'items.1.key')?.value).toBe('z')
+  })
+
+  test('keeps the rows of a list in a row that moved up before the host answers', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      JSON.stringify({
+        host: { holdEcho: true, ...SHAPED },
+        sections: [
+          {
+            fields: [
+              {
+                fields: [
+                  { label: 'Title', name: 'title', type: 'input/text' },
+                  { ...ROWS, label: 'Parts', name: 'parts' },
+                ],
+                label: 'Groups',
+                name: 'groups',
+                type: 'list',
+              },
+              MARKER,
+            ],
+          },
+        ],
+        value: {
+          groups: [
+            { parts: [{ key: 'a1' }], title: 'A' },
+            { parts: [{ key: 'b1' }, { key: 'b2' }], title: 'B' },
+          ],
+        },
+      })
+    )
+    const parts = page.locator('input[name^="groups.0.parts."]')
+    await expect(parts).toHaveCount(1)
+
+    // B moves up while the host still holds A's one part where B now is: that
+    // is the host not having answered yet, not the host taking a part away.
+    await page.getByRole('button', { name: 'Remove Groups item 1' }).click()
+    await expect(page.locator('input[name$=".title"]')).toHaveCount(1)
+    await write(page, {})
+    await expect(parts).toHaveCount(2)
+
+    await echoAll(page)
+    await expect(parts).toHaveCount(2)
+  })
 })

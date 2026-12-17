@@ -10,11 +10,7 @@ import { valueAtom } from '../lib/value-store'
 import { useAtom, useStore } from 'jotai'
 import { useCallback, useEffect, useRef, useEffectEvent } from 'react'
 import { useHostEntry } from './use-host-entry'
-
-// How many reports a field remembers while the host has not handed any back. A
-// host that takes reports and never echoes them would otherwise grow the list
-// for as long as the user types.
-const MAX_UNECHOED = 64
+import { readEcho, rememberReport } from '../lib/late-echo'
 
 export function useValue(field: Field) {
   const { name } = field
@@ -77,44 +73,23 @@ export function useValue(field: Field) {
   })
 
   // Whether the host's value is the echo of a report this field has already
-  // moved past.
-  //
-  // A controlled host hands each report back through `value`, and how soon
-  // depends on the host: one whose store answers a task later can hand back
-  // `a` after the user has typed `ab`. Taken as the host's word, that `a`
-  // overwrote the field, the `b` was gone, and every later letter was typed
-  // into the shortened text -- with the caret thrown back, in a control that
-  // keeps its own. Comparing with the value the field holds cannot tell that
-  // echo from an undo, and remembering every value the field ever held cannot
-  // either: an undo is the host putting back a value the field had, and it
-  // has to win.
-  //
-  // What tells them apart is the order of the reports. The host hands them
-  // back in the order the field made them, so a value among those not handed
-  // back yet, older than the latest, is the host catching up: it is passed
-  // over, with every report before it. The latest itself means the host has
-  // caught up. Anything else is the host's own -- a value the field never
-  // reported, or one it reported before the host last caught up, which is
-  // what an undo hands back -- and starts the count again.
-  //
-  // The oldest match is the one taken: a field that reported `a`, then ``,
-  // then `a` again passes over the echoes of the first `a` and of ``, and
-  // the echo of the last `a` is the host catching up.
+  // moved past. Comparing with the value the field holds cannot tell that echo
+  // from an undo, and an undo is the host putting back a value the field had,
+  // which has to win: the order of the reports tells them apart. See
+  // `readEcho`. A host that does not name the field hands back nothing to read.
   const isLateEcho = useEffectEvent((found: boolean, newValue: unknown) => {
-    const unechoed = unechoedRef.current
-    const at = found
-      ? unechoed.findIndex((reported) =>
-          deepEqual(reported, holdValue(field, newValue))
-        )
-      : -1
-
-    if (at === -1 || at === unechoed.length - 1) {
+    if (!found) {
       unechoedRef.current = []
       return false
     }
 
-    unechoedRef.current = unechoed.slice(at + 1)
-    return true
+    const { late, unechoed } = readEcho(
+      unechoedRef.current,
+      holdValue(field, newValue),
+      deepEqual
+    )
+    unechoedRef.current = unechoed
+    return late
   })
 
   const onEntryChange = useEffectEvent((found: boolean, newValue: unknown) => {
@@ -162,11 +137,7 @@ export function useValue(field: Field) {
   // A value this field reported to the host, which the host may hand back
   // later than the next one. See `isLateEcho`.
   const noteReported = useCallback((reported: unknown) => {
-    const unechoed = unechoedRef.current
-    unechoed.push(reported)
-    if (unechoed.length > MAX_UNECHOED) {
-      unechoed.shift()
-    }
+    rememberReport(unechoedRef.current, reported)
   }, [])
 
   // Read once, from the effect after this hook's own: the field re-runs its
