@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797540370556,
+  "lastUpdate": 1797540403965,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "jonattanva"
           },
           "distinct": true,
-          "id": "77375f47af2f9736c3366e7ecc923e6af0346d6b",
-          "message": "upgrade dependencie",
-          "timestamp": "2026-10-20T15:15:15-05:00",
-          "tree_id": "99d5ed3028e6df5e87b38af335a42304c7c6654a",
-          "url": "https://github.com/jonattanva/luna-form/commit/77375f47af2f9736c3366e7ecc923e6af0346d6b"
-        },
-        "date": 1792527390829,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 308,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 529,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "distinct": true,
           "id": "c29a8cfc28287871e9725c8732b3d10653d916b2",
           "message": "upgrade dependencies",
           "timestamp": "2026-10-20T15:35:55-05:00",
@@ -8961,6 +8927,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 37.1,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fd816abf8a33e2f2baaaec1db5c843b648112456",
+          "message": "Merge pull request #224 from jonattanva/claude/list-follows-host\n\nfix(react): follow the row count a controlled host hands a list",
+          "timestamp": "2026-12-17T15:45:18-05:00",
+          "tree_id": "df02974b733208ae2b1a3777564e640438fa875b",
+          "url": "https://github.com/jonattanva/luna-form/commit/fd816abf8a33e2f2baaaec1db5c843b648112456"
+        },
+        "date": 1797540403879,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 65.9,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 20.4,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 52.8,
             "unit": "ms"
           }
         ]
