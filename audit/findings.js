@@ -208,8 +208,46 @@ window.AUDIT = {
         '<p>Medición del costo del PR #224 (la lista sigue cuántas filas le pasa un host controlado), sobre compilaciones de producción con sondas de <code>main</code> (<code>ef2adfd</code>) y de la rama, en Chromium. Los 16 presupuestos de <code>@render</code> dan los mismos conteos en las dos. Con un host que guarda las filas como arreglo (<code>nested</code> y <code>declared</code>, 20 filas, plana y anidada), cada tecla en una fila dibuja la lista una vez y ninguna fila, campo ni esquema, igual en las dos; el tiempo por tecla es de 0,3 a 0,6 ms en las dos.</p>' +
         '<p><b>1 hallazgo, de <code>main</code> y no del PR:</b> la lista se dibuja con cada tecla aunque solo usa al montarse el valor que recibe (R-LH1).</p>',
     },
+    {
+      id: 'analisis-teclas-2026-12-18',
+      title: 'Análisis del costo de una tecla según el tamaño del formulario',
+      date: '2026-12-18',
+      summary:
+        '<p>Por qué una tecla en un formulario con un host controlado cuesta más cuantas más filas tiene una lista, aunque ni la lista ni sus filas se dibujen. Medido en <code>/reactive</code> con <code>plainAndList</code>, escribiendo en el campo de fuera de la lista: producción con sondas, Chromium, tiempo ocupado del hilo en tres saltos de tarea, mediana de 60 teclas, 3 corridas por variante en dos pasadas de orden inverso, carga 4,3–5,3.</p>' +
+        '<div class="table-wrap"><table><thead><tr><th>Mediana por tecla (p90)</th><th>30 filas</th><th>200 filas</th><th>1000 filas</th></tr></thead><tbody><tr><td><code>main</code></td><td>0,3–0,4 ms (0,4–0,6)</td><td>1,1–1,2 ms (2,0–2,4)</td><td>7,3–8,8 ms (9,7–11,5)</td></tr><tr><td>Con la lista en <code>memo</code> (R-LH1, #230)</td><td>0,3 ms (0,4)</td><td>0,9–1,0 ms (1,8–1,9)</td><td>6,0–7,4 ms (9,2–10,5)</td></tr><tr><td>Con esta corrección</td><td>0,3 ms (0,4)</td><td>0,7–0,9 ms (1,2–1,5)</td><td>3,0–3,5 ms (5,9–6,7)</td></tr><tr><td>Con las dos</td><td>0,3 ms (0,3–0,4)</td><td>0,6–1,0 ms (0,7–1,2)</td><td>2,2–3,0 ms (5,5–6,4)</td></tr></tbody></table></div>' +
+        '<p><b>1 hallazgo:</b> cada campo derivaba su entrada en el registro del host del registro entero, y cada escritura del host las recalculaba todas (R-HE1). El perfil de CPU con la corrección muestra el mismo patrón en el almacén de valores del formulario, que queda para el análisis de Jotai.</p>',
+    },
   ],
   findings: [
+    {
+      code: 'R-HE1',
+      title:
+        'Cada escritura de un host controlado recalcula la entrada de todos los campos montados: una tecla cuesta más cuanto más grande es el formulario',
+      sev: 'optim',
+      sevNote: 'medido: 7–9 ms por tecla con 1000 filas',
+      cat: 'renders',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/host-entry-dispatch',
+      audit: 'analisis-teclas-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/host-value-store.ts</code>: <code>hostEntryAtom(name)</code> era un átomo derivado de <code>hostValueAtom</code>, el registro entero, uno por cada campo montado (<code>useHostEntry</code>) y por cada lista (<code>useHostRows</code>).</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un host controlado devuelve su registro con cada tecla. Jotai invalidaba y recalculaba los N átomos derivados, y cada uno recorría su ruta con <code>resolveEntry</code>, aunque solo hubiera cambiado un campo: 62 por tecla con 30 filas, 402 con 200 (2 por fila más 2), con un host plano o anidado y escribiendo dentro o fuera de la lista; 0 con un host no controlado. En el perfil de CPU con 200 filas, la contabilidad de Jotai (<code>readAtomState</code>, <code>recomputeInvalidatedAtoms</code>, <code>getter</code>) y <code>resolveEntry</code> eran lo más pesado de la tecla. La documentación de Jotai recomienda lo contrario para un objeto grande leído por partes: un átomo por parte («split your data into atomic parts», guía de rendimiento; receta de objetos grandes; átomos dentro de un átomo).</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/render-budget.spec.ts :: host-entry-keystroke</code> y <code>host-entry-row-keystroke</code>, con la sonda <code>hostEntry</code> de <code>benchmark/render/probes.ts</code> en el código viejo y en el nuevo: 62 y 62 en <code>main</code>, 1 y 2 con la corrección.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Cada nombre tiene un átomo primitivo propio por formulario, compartido por sus lectores y soltado cuando el último se desmonta. Cuando el host escribe, se compara el registro anterior con el nuevo por identidad, bajando solo por las ramas que cambiaron, y se escriben solo los átomos de esos nombres; una clave plana igual a la ruta, que gana por diseño, se compara por su nombre. El paso del recorrido es <code>stepEntry</code>, sacado de <code>resolveEntry</code> en <code>luna-core</code>, para que las reglas vivan en un solo lugar. Un primer prototipo con oyentes propios y <code>useSyncExternalStore</code> rendía igual o peor (con carga 19–25: 6,1–8,5 ms con 1000 filas frente a 5,2–5,9) y agregaba un segundo mecanismo de suscripción; se descartó. Átomos de módulo: 14, sin cambio; desaparecen los derivados por campo (2·filas + 2).</p><p><b>Mutaciones</b>, cada una con la suite de Chromium: sin bajar por las ramas, sin claves planas o sin el nodo mismo rompen varias pruebas y el presupuesto de la fila; un árbol para todos los formularios rompe dos casos de <code>agent-tools.spec.ts</code> (el formulario que empieza de nuevo); no leer el registro al montarse rompe <code>list-nested-keep-value.spec.ts :: as it would have on screen, after the host puts back its own rows</code>; colgar el átomo del nodo que se podó rompe <code>empty-value.spec.ts :: should keep a row empty when a row above it is removed</code>, un fallo que tuvo la primera versión de la corrección y que esa prueba atrapó.</p>',
+        },
+      ],
+    },
     {
       code: 'BUG-04',
       title:
