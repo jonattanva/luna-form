@@ -208,8 +208,150 @@ window.AUDIT = {
         '<p>Medición del costo del PR #224 (la lista sigue cuántas filas le pasa un host controlado), sobre compilaciones de producción con sondas de <code>main</code> (<code>ef2adfd</code>) y de la rama, en Chromium. Los 16 presupuestos de <code>@render</code> dan los mismos conteos en las dos. Con un host que guarda las filas como arreglo (<code>nested</code> y <code>declared</code>, 20 filas, plana y anidada), cada tecla en una fila dibuja la lista una vez y ninguna fila, campo ni esquema, igual en las dos; el tiempo por tecla es de 0,3 a 0,6 ms en las dos.</p>' +
         '<p><b>1 hallazgo, de <code>main</code> y no del PR:</b> la lista se dibuja con cada tecla aunque solo usa al montarse el valor que recibe (R-LH1).</p>',
     },
+    {
+      id: 'audit-2026-12-18-stack',
+      title:
+        'Auditoría de los cambios que esperan PR (cause, BUG-05, desmontes y FLK-02)',
+      date: '2026-12-18',
+      summary:
+        '<p>Auditoría de lo que todavía no tiene PR, sobre el árbol que queda al integrarlo todo: <code>claude/keep-stored-empty-target</code> (<code>551ae0e</code>, con <code>9a33fd4</code>, <code>6fca02a</code> y <code>d68869a</code> debajo) con <code>claude/flk-editor-text</code> (<code>150f4b5</code>) fusionada, comparado con <code>main</code> (<code>eedd50c</code>). La librería cambia 14 archivos (+563 −188). Las ramas chocan en <code>audit/findings.js</code> al fusionarse, porque las dos agregan una auditoría y un hallazgo en el mismo lugar: se resuelve conservando los dos lados.</p>' +
+        '<div class="table-wrap"><table><thead><tr><th>Qué</th><th>Resultado</th><th>Condiciones</th></tr></thead><tbody>' +
+        '<tr><td>Suite e2e completa</td><td>2538 de 2538 (842 Chromium, 1682 Firefox y WebKit, 14 WebMCP)</td><td>Chromium y WebMCP sobre <code>next dev</code>, Firefox y WebKit sobre <code>next start</code>, como CI; <code>--workers=4 --retries=0</code>; carga de 2,7 a 9,3</td></tr>' +
+        '<tr><td>Presupuestos <code>@render</code></td><td>16 de 16, sin cambios</td><td>producción con sondas (<code>--strict</code>), Chromium, 1 worker</td></tr>' +
+        '<tr><td>Renders de reglas, por interacción</td><td>iguales a <code>main</code>; solo <code>lookup</code> baja de 12 a 11 al asignar tres filas</td><td>regla <code>value</code> al escribir, regla <code>state</code> que oculta y muestra, regla que asigna 3 filas, fila agregada a mano; 20 campos más; <code>/reactive</code>; 5 corridas por caso, sin variación</td></tr>' +
+        '<tr><td>Bundle total</td><td>434,7 → 439,7 kB (+4,95), margen 10,3 kB de 450</td><td>mismo cálculo que el job <code>bundle-size</code></td></tr>' +
+        '<tr><td>Camino principal, gzip</td><td>33,5 → 34,4 kB (+0,88), margen 15,6 kB de 50</td><td>ídem</td></tr>' +
+        '<tr><td>Herramientas del agente, gzip</td><td>15,5 → 15,6 kB (+0,01), margen 9,4 kB de 25</td><td>ídem</td></tr>' +
+        '<tr><td>Átomos de la librería</td><td>14 → 15: <code>ruleCauseAtom</code></td><td>8 <code>atom</code> y 6 <code>createAtomStore</code> en <code>main</code></td></tr>' +
+        '<tr><td><code>knip</code></td><td>sin hallazgos</td><td></td></tr>' +
+        '</tbody></table></div>' +
+        '<p>Se probaron y no se sostienen: que una causa anotada por una regla <code>state</code> o por una fila agregada a mano etiquete mal una escritura posterior del host (el host recibe <code>host</code> en Chromium y Firefox); que un nombre de campo <code>__proto__</code> toque el prototipo del registro de causas; que la regla pendiente que corre al desmontar se dispare mal en el doble montaje de StrictMode (la suite de Chromium corre en <code>next dev</code>). Las 8 pruebas de <code>value-change-cause.spec.ts</code> que no dependen de que el host escriba pasan igual en <code>/</code>, un host no controlado.</p>' +
+        '<p><b>3 hallazgos, ninguno crítico, y 1 punto investigado y descartado:</b> uno de las ramas, la nota del CHANGELOG sobre <code>ValueChange</code> (C-VC1), y dos de <code>main</code> encontrados al probar el host no controlado: las filas que asigna una regla pierden su valor después de la primera (BUG-VC1) y un campo <code>transient</code> se envía vacío (C-VC2). Al corregir BUG-VC1 se investigó si un host que vacía la clave de una fila asignada deja el campo como estaba (INV-VC1): lo causa el host plano de la página de pruebas, no la librería. Sin regresiones: las pruebas de los hallazgos corregidos pasan dentro de la suite completa, y las 5 fallas de Firefox de las corridas anteriores (FLK-02) ya no aparecen.</p>',
+    },
   ],
   findings: [
+    {
+      code: 'BUG-VC1',
+      title:
+        'En un formulario no controlado, las filas que asigna una regla value pierden su valor después de la primera: muestran y envían el valor por defecto del campo',
+      sev: 'mejora',
+      sevNote: 'el formulario envía un valor que nadie eligió; viene de main',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/uncontrolled-rows-transient',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts</code>, <code>onEntryChange</code>: al montarse, un campo que el host no nombra toma su <code>defaultValue</code> sin mirar lo que el formulario ya guarda para él. Pasa con una lista que recibe sus filas de una regla <code>value</code> (<code>{rows}</code>) en un host que no devuelve <code>value</code> (<code>/</code>), cuando un campo de la fila tiene <code>defaultValue</code>. La fila 0 conserva lo asignado; desde la fila 1, el campo muestra su <code>defaultValue</code>. Sin <code>defaultValue</code>, las filas conservan lo asignado. En <code>/reactive</code> el host devuelve <code>value</code> y lo restaura, pero el campo pasa un instante por el valor por defecto.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Una regla asigna <code>[{ kind: 'first', detail: 'One' }, { kind: 'second', detail: 'Two' }]</code> a una lista vacía cuyo <code>kind</code> tiene <code>defaultValue: 'auto'</code>. La pantalla muestra <code>first</code> y <code>auto</code>, y el envío lleva <code>{ \"kind\": \"auto\", \"detail\": \"Two\" }</code>: el valor que dio la regla se pierde sin aviso. Con tres filas, la 1 y la 2 muestran <code>auto</code>. Igual en <code>main</code> (<code>eedd50c</code>) y en las ramas, en Chromium y Firefox, y en WebKit con la prueba.</p>",
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-rule-rows-uncontrolled.spec.ts</code>: <code>keep their values when the form holds them itself</code> y <code>send the values they were given</code> en <code>/</code>; <code>keep their values when the host feeds them back</code>, <code>take their default when the host empties one</code> y <code>take their default when the host leaves one out</code> en <code>/reactive</code>, los dos últimos con el host anidado. Antes de la corrección las dos primeras fallaban con <code>Received: "auto"</code> y con un envío sin <code>"kind": "second"</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Un registro temporal en <code>onEntryChange</code> mostró la causa: la fila 0 ya existía vacía y sobrevive a la asignación, y el campo de la fila 1, nuevo, se monta con <code>second</code> en el almacén y <code>found: false</code>, y aplicaba <code>auto</code>. Ahora el campo recuerda lo que el formulario guardaba al montarse (<code>heldOnMount</code>) y, mientras el host no lo haya nombrado nunca (<code>namedRef</code>), no lo cambia por su <code>defaultValue</code>. Un host que ya lo nombró decide, y una clave que vacía o deja fuera trae el valor por defecto, como en <code>main</code> (medido con el host anidado de <code>/reactive</code>, en Chromium y Firefox: <code>auto</code> en los dos casos). 0 átomos nuevos. <b>Antes:</b> <code>auto</code> en las filas 1 en adelante. <b>Después:</b> cada fila muestra y envía lo que dio la regla. <b>Mutaciones:</b> sin la guarda fallan los dos casos de <code>/</code>; sin <code>namedRef</code> fallan los dos casos del host que vacía o deja fuera la clave; con <code>!found</code> en vez de <code>namedRef</code> falla el de la clave que falta. Documentado en <code>docs/fields/input.md</code> y en el CHANGELOG.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p>Fase 2 (valores que se pierden o se falsean). <b>Crear primero:</b> la prueba de arriba, que ya existe. Ubicar dónde una fila nueva de un host no controlado toma su valor inicial: todo indica que lee el registro del host, que no tiene esa fila, y cae al <code>defaultValue</code> en vez de lo que dejó la asignación. <b>Antes:</b> <code>auto</code> en las filas 1 en adelante. <b>Después:</b> cada fila muestra y envía lo que dio la regla, en los dos hosts. <b>Mejora esperada:</b> ningún valor asignado por una regla se reemplaza por el de por defecto.</p>',
+        },
+      ],
+    },
+    {
+      code: 'C-VC1',
+      title:
+        'El CHANGELOG de 0.1.8 presenta ValueChange como unión bajo Added, sin avisar que el código que construye o copia uno deja de compilar',
+      sev: 'mejora',
+      cat: 'contrato',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/value-change-cause (9b1983c)',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/CHANGELOG.md</code>, sección <code>0.1.8</code>, <code>### Added</code>, el párrafo que empieza en <code>ValueChange</code> is now a union on <code>source</code>. El cambio está en <code>packages/luna-react/src/type.ts</code> (<code>ValueChange = {name, value} &amp; ValueOrigin</code>).</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Antes <code>source</code> era un <code>ValueSource</code> cualquiera. Ahora <code>source: 'event'</code> exige <code>cause</code>, y los otros no lo admiten. El CHANGELOG lo cuenta como algo agregado, pero un host que compila con <code>strict</code> se encuentra con dos errores TS2322 que nadie le anunció: construir un <code>ValueChange</code> con <code>source: 'event'</code> sin <code>cause</code> (un mock, una prueba) y copiar uno cambiándole el <code>source</code> por un <code>ValueSource</code> (<code>{ ...change, source }</code>). Leer un <code>ValueChange</code> sigue compilando. luna-flow no construye ni copia ninguno.</p>",
+        },
+        {
+          label: 'Evidencia',
+          html: "<p>Un archivo de prueba fuera del paquete, compilado con <code>tsc --noEmit --strict</code> contra <code>src/client/index.ts</code>: <code>const c: ValueChange = { name: 'a', source: 'event', value: 1 }</code> y <code>({ ...change, source })</code> con <code>source: ValueSource</code> dan TS2322; <code>change.source === 'event' ? change.cause.name : change.source</code> compila.</p>",
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Commit <code>9b1983c</code> en <code>claude/value-change-cause</code>: el párrafo pasa a <code>### Changed</code> y nombra los dos usos que dejan de compilar y cómo quedan. Las dos formas de copiar que recomienda, <code>{ ...change, ...origin }</code> y <code>{ name, value, ...origin }</code> con <code>origin: ValueOrigin</code>, compilan con <code>tsc --strict</code>.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p>Fase 3 (contrato y documentación). Mover el párrafo a <code>### Changed</code> y decir los dos casos que dejan de compilar y cómo quedan (<code>cause</code> para <code>event</code>; para copiar, <code>ValueOrigin</code> en vez de <code>ValueSource</code>). <b>Crear primero:</b> no hace falta prueba, es texto. <b>Antes:</b> el cambio de tipo aparece como agregado. <b>Después:</b> quien actualiza sabe qué tiene que tocar.</p>',
+        },
+      ],
+    },
+    {
+      code: 'C-VC2',
+      title:
+        'Un campo transient, que según la documentación no guarda nada, se envía como cadena vacía bajo su nombre',
+      sev: 'optim',
+      sevNote: 'una clave vacía en el envío; viene de main',
+      cat: 'contrato',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/uncontrolled-rows-transient',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/docs/events/change.md</code>, «Transient controls»: el control «keeps nothing: it is not stored», y sin <code>transient</code> su valor «ends up in the submitted form». El envío sale del <code>FormData</code> del DOM (<code>packages/luna-react/src/client/hook/use-form-action.ts</code>), y el control tiene <code>name</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un <code>input/text</code> o un <code>select</code> con <code>advanced.transient</code> se envía siempre como <code>"preset": ""</code>, se haya usado o no, en <code>/</code> y en <code>/reactive</code>, en <code>main</code> y en las ramas. El valor no se filtra, pero la clave sí: un host que guarda el envío tal cual guarda una clave que el formulario dice no tener.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/transient-submit.spec.ts</code>: <code>is left out of what the form submits</code> y <code>is left out of every row of a list</code>, esta con una fila quitada antes, para que la posición de cada fila no coincida con su id. Antes de la corrección las dos fallaban porque el envío contenía <code>"preset"</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Al enviar, <code>withoutTransient</code> quita del <code>FormData</code> cada campo registrado con <code>advanced.transient</code>, con su nombre traducido a la posición de su fila (<code>translateRows</code>), antes de los dos caminos, el validado y el que entrega el <code>FormData</code> sin validar. 0 átomos nuevos. <b>Mutaciones:</b> sin la llamada fallan los dos casos; con el id de la fila en vez de su posición falla el de la lista. Documentado en <code>docs/events/change.md</code> y en el CHANGELOG.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p>Fase 3. Decidir qué es lo correcto y dejarlo escrito: o el envío omite los controles <code>transient</code>, o la documentación dice que llegan vacíos. <b>Crear primero:</b> la prueba de arriba. <b>Antes:</b> <code>"preset": ""</code> en cada envío. <b>Después:</b> el envío y la documentación dicen lo mismo.</p>',
+        },
+      ],
+    },
+    {
+      code: 'INV-VC1',
+      title:
+        'Un host controlado que vacía la clave de una fila que asignó una regla no vacía el campo: sigue mostrando lo que asignó la regla',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'descartado',
+      stLabel: 'Descartado: lo causa el host plano de la página de pruebas',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Qué pasa',
+          html: "<p>En <code>/reactive</code>, una regla asigna <code>[{ kind: 'first' }, { kind: 'second' }]</code>; después el host escribe <code>{ items: [{ kind: 'first', detail: 'One' }, { kind: '', detail: 'Two' }] }</code>, y <code>items.1.kind</code> sigue en <code>second</code>. Igual en <code>main</code> y con la corrección de BUG-VC1.</p>",
+        },
+        {
+          label: 'Causa',
+          html: "<p>No es de la librería. El host por defecto de <code>/reactive</code> guarda cada reporte con su propia clave (<code>items.1.kind: 'second'</code>), y <code>__lunaWrite</code> mezcla <code>items</code> encima sin quitarla. La búsqueda prefiere una clave plana igual a la ruta (<code>resolveEntry</code>, documentado en <code>docs/setup.md</code>), así que el host sigue diciendo <code>second</code>. Un registro temporal en <code>onEntryChange</code> lo mostró: tras la escritura, ningún campo de la fila 1 recibe una entrada nueva, y tampoco cambia <code>detail</code>. Con el host escribiendo las claves planas, o con el host anidado (<code>host.nested</code>), el campo cambia.</p>",
+        },
+        {
+          label: 'Lo que sí encontró',
+          html: '<p>Al investigarlo con el host anidado apareció un fallo de la primera versión de la corrección de BUG-VC1: un host que vaciaba o dejaba fuera la clave no traía el valor por defecto, cuando <code>main</code> sí lo trae. Corregido en la misma rama y cubierto por <code>take their default when the host empties one</code> y <code>take their default when the host leaves one out</code>. Ver BUG-VC1.</p>',
+        },
+      ],
+    },
     {
       code: 'BUG-04',
       title:
