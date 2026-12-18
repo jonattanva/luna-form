@@ -74,7 +74,7 @@ test.describe('Columns form', { tag: ['@e2e'] }, () => {
 
     await page.goto('')
 
-    await expect(page.getByText(description)).toBeVisible()
+    await expect(page.getByText(description, { exact: true })).toBeVisible()
   })
 
   test('should not render a description element when no description is provided', async ({
@@ -147,7 +147,7 @@ test.describe('Columns form', { tag: ['@e2e'] }, () => {
       .first()
       .locator('..')
       .locator('..')
-    const descriptionEl = page.getByText(description)
+    const descriptionEl = page.getByText(description, { exact: true })
 
     await expect(grid).toBeVisible()
     await expect(descriptionEl).toBeVisible()
@@ -201,7 +201,7 @@ test.describe('Columns form', { tag: ['@e2e'] }, () => {
 
     await expect(page.getByRole('combobox', { name: /Timezone/ })).toBeVisible()
     await expect(page.locator('input[name="time"]')).toBeVisible()
-    await expect(page.getByText(description)).toBeVisible()
+    await expect(page.getByText(description, { exact: true })).toBeVisible()
   })
 
   test('should show advanced cols and field span', async ({ page }) => {
