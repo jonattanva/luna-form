@@ -349,6 +349,15 @@ export function useInputCore(
     return entry.found && isValidValue(entry.value)
   }
 
+  // Whether the host's record names a key at all, empty included.
+  function carries(key: string): boolean {
+    const record = store.get(hostValueAtom)
+    if (!record) {
+      return false
+    }
+    return resolveEntry(translateListPath(key), record).found
+  }
+
   // What one `state` rule decided, applied to its targets. `from` is the field
   // whose rule it is: a `list/field` target names a sibling in that field's
   // row, so it has to be resolved against that field and no other. `pass` is
@@ -618,6 +627,15 @@ export function useInputCore(
               if (!Object.is(applied, current)) {
                 return
               }
+            }
+
+            // A run the form opening or the host set off takes the host's
+            // record as the last word: a target it holds empty was emptied by
+            // someone, and is not filled in again. One it never held is.
+            const fromRecord =
+              chain.cause.source === 'mount' || chain.cause.source === 'host'
+            if (options.onlyIfTargetEmpty && fromRecord && carries(newTarget)) {
+              return
             }
 
             // Equal, not identical: a range is an array, held anew each time.

@@ -37,6 +37,13 @@
   theirs too. A chain that comes back to a field it went through writes it and
   stops there. See
   [docs/events/change.md](docs/events/change.md#what-the-target-does-with-it).
+- **A target the host holds empty is not filled again when the form opens.**
+  A `value` rule with `onlyIfTargetEmpty` filled a target on opening whenever
+  it was empty, so a key someone had emptied and saved came back each time the
+  form was opened. When the form opens, or the host writes a value, a target
+  the host's `value` holds empty now counts as filled. A target the host does
+  not hold is filled as before, and changing the source fills an empty target
+  as always.
 
 ## 0.1.6
 

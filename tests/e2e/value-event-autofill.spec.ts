@@ -403,5 +403,69 @@ test.describe(
         []
       )
     })
+
+    // A key the host holds empty was emptied by someone, and the form opening
+    // on it puts nothing back. One the host never held is filled as before.
+    test('a key stored empty stays empty when the form opens', async ({
+      page,
+    }) => {
+      await inject(
+        page,
+        autoFillList({
+          echo: true,
+          value: { field: [{ label: 'Customer email', name: '' }] },
+        })
+      )
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+
+      await expect
+        .poll(() => lastEventFor(events, 'field.0.echo')?.value)
+        .toBe('Customer email')
+      await expect(page.locator('input[name="field.0.name"]')).toHaveValue('')
+      expect(events.filter((event) => event.name === 'field.0.name')).toEqual(
+        []
+      )
+    })
+
+    test('a key never stored is filled when the form opens', async ({
+      page,
+    }) => {
+      await inject(
+        page,
+        autoFillList({
+          echo: true,
+          value: { field: [{ label: 'Customer email' }] },
+        })
+      )
+      await page.goto('/reactive')
+
+      await expect(page.locator('input[name="field.0.name"]')).toHaveValue(
+        'customeremail'
+      )
+    })
+
+    test('a key stored empty is filled again when its label is edited', async ({
+      page,
+    }) => {
+      await inject(
+        page,
+        autoFillList({
+          echo: true,
+          value: { field: [{ label: 'Customer email', name: '' }] },
+        })
+      )
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+      await expect
+        .poll(() => lastEventFor(events, 'field.0.echo')?.value)
+        .toBe('Customer email')
+
+      await page.locator('input[name="field.0.label"]').fill('Customer phone')
+
+      await expect(page.locator('input[name="field.0.name"]')).toHaveValue(
+        'customerphone'
+      )
+    })
   }
 )
