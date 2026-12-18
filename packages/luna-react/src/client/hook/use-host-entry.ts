@@ -34,7 +34,7 @@ function useHostEntryAtom(name: string) {
  * changes, and only then.
  */
 export function useHostEntry(name: string): HostEntry {
-  return readHostEntry(useAtomValue(useHostEntryAtom(name)))
+  return readHostEntry(useAtomValue(useHostEntryAtom(name)).value)
 }
 
 /**

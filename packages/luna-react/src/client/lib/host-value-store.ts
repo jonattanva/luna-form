@@ -40,10 +40,20 @@ export function readHostEntry(entry: unknown): HostEntry {
     : { found: true, value: entry }
 }
 
+/**
+ * What an entry's atom holds: the value under its name, or the sentinel.
+ *
+ * Boxed, so a value the host hands over that is a function is held as a value:
+ * jotai would take one as the atom's read and call it, or as an update to
+ * apply. A new box only when the value changed, so `Object.is` still settles
+ * it.
+ */
+export type HeldHostValue = Readonly<{ value: unknown }>
+
 type Store = ReturnType<typeof createStore>
 
 type Node = {
-  atom?: PrimitiveAtom<unknown>
+  atom?: PrimitiveAtom<HeldHostValue>
   children: Map<string, Node>
   name: string
   parent?: Node
@@ -93,14 +103,14 @@ export function readHostValue(store: Store, name: string): unknown {
 export function hostEntryAtom(
   store: Store,
   name: string
-): PrimitiveAtom<unknown> {
+): PrimitiveAtom<HeldHostValue> {
   const entries = entriesOf(store)
   const known = nodeAt(entries.root, name).atom
   if (known) {
     return known
   }
 
-  const entry = atom<unknown>(readHostValue(store, name))
+  const entry = atom<HeldHostValue>({ value: readHostValue(store, name) })
   entry.onMount = (set) => {
     // Looked up again rather than kept: a name a row gives up and another row
     // takes in the same commit is let go and taken again, and letting go may
@@ -111,7 +121,7 @@ export function hostEntryAtom(
       entries.flat.set(name, node)
     }
     // The host may have written while nothing read this entry.
-    set(readHostValue(store, name))
+    hold(set, readHostValue(store, name))
 
     return () => {
       if (node.atom !== entry) {
@@ -146,13 +156,26 @@ function entriesOf(store: Store): Entries {
     collectFlat(entries.flat, entries.held, next, moved)
     entries.held = next
     for (const node of moved) {
-      if (node.atom) {
-        store.set(node.atom, readHostValue(store, node.name))
+      const { atom: entry } = node
+      if (entry) {
+        hold(
+          (update) => store.set(entry, update),
+          readHostValue(store, node.name)
+        )
       }
     }
   })
   entriesByStore.set(store, entries)
   return entries
+}
+
+// Puts `value` in an entry, in a new box only when it is not what the entry
+// already holds.
+function hold(
+  set: (update: (held: HeldHostValue) => HeldHostValue) => void,
+  value: unknown
+) {
+  set((held) => (Object.is(held.value, value) ? held : { value }))
 }
 
 function nodeAt(root: Node, name: string): Node {

@@ -182,8 +182,9 @@ const PROBES: Probe[] = [
   {
     name: 'hostEntry (set)',
     file: `${LIB}/client/lib/host-value-store.ts`,
-    anchor: '        store.set(node.atom, readHostValue(store, node.name))',
-    replacement: `        ${bump('hostEntry')}\n        store.set(node.atom, readHostValue(store, node.name))`,
+    anchor:
+      '  set((held) => (Object.is(held.value, value) ? held : { value }))',
+    replacement: `  set((held) => {\n    if (Object.is(held.value, value)) {\n      return held\n    }\n    ${bump('hostEntry')}\n    return { value }\n  })`,
   },
   // A list row, whether or not the list shows a preview.
   {
