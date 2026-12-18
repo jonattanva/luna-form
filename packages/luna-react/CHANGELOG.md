@@ -14,10 +14,17 @@
   chain. A host can now tell what follows from a person's choice from what the
   form did on opening, which an undo history needs to group them. See
   [docs/events/change.md](docs/events/change.md#what-set-off-a-write).
+  `ValueCause` and `ValueOrigin` are exported beside `ValueChange`.
 
-  `ValueChange` is now a union on `source`: `cause` is there for `event` and
-  absent for `user` and `agent`. `ValueCause` and `ValueOrigin` are exported
-  beside it.
+### Changed
+
+- **`ValueChange` is a union on `source`.** `cause` is there for `event` and
+  absent for `user` and `agent`. Reading a report compiles as before, and
+  narrowing on `source` gives `cause` its type. Two uses no longer compile and
+  have to change: a `ValueChange` built with `source: 'event'` -- a mock, a
+  test -- needs a `cause`, and a copy that swaps the `source` for a
+  `ValueSource` (`{ ...change, source }`) has to take a whole `ValueOrigin`
+  instead.
 
 ## 0.1.6
 
