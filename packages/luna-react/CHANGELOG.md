@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.8
+
+### Fixed
+
+- **Rows a rule adds keep their values on a form that holds its own.** When a
+  `value` event handed a list new rows, a field of a row after the
+  first that has a `defaultValue` showed and submitted that default instead of
+  the value it was given, unless the host handed the rows back through `value`.
+  A value the form holds for a field when it appears now outranks its default.
+
 ## 0.1.6
 
 ### Fixed
