@@ -224,26 +224,29 @@ window.AUDIT = {
       title:
         'Una marca de agente en una fila de lista no apareció una vez en la suite completa de Chromium, con carga',
       sev: 'optim',
-      sevNote: '1 de 3 corridas completas; 0 de 896 repeticiones dirigidas',
+      sevNote: '1 de unas 400 ejecuciones del escenario; sin reproducir',
       cat: 'pruebas',
       st: 'investigar',
       audit: 'analisis-teclas-2026-12-18',
       sections: [
         {
           label: 'Dónde',
-          html: "<p><code>tests/e2e/agent-tools.spec.ts:569</code>: <code>await expect(fieldOf('Note')).toHaveAttribute('data-agent-filled')</code>, después de que <code>preview_fill</code> llena la primera fila de <code>lines</code> en <code>/reactive</code>.</p>",
+          html: "<p><code>tests/e2e/agent-tools.spec.ts:569</code>: <code>await expect(fieldOf('Note')).toHaveAttribute('data-agent-filled')</code>, después de que <code>preview_fill</code> llena la primera fila de <code>lines</code> en <code>/reactive</code>. La marca la pone <code>filled</code> en <code>showAgent</code> (<code>packages/luna-react/src/client/lib/agent-host.ts</code>), una sola vez, al terminar la llamada.</p>",
         },
         {
           label: 'Qué pasa',
-          html: '<p>Con la corrección de R-HE1 y la caja de su valor, producción con sondas, Chromium, 4 workers, <code>--retries=0</code>: falló 1 vez en la primera corrida completa (839 casos, carga 4,1 al empezar y 7,5 al terminar), con «attribute not present» a los 15 s. Las dos corridas completas siguientes, con carga 6,8–6,9, pasaron enteras. Sin reproducir: 30 de 30 corriendo el caso solo y 440 de 440 en dos corridas de la spec entera con <code>--repeat-each=8</code> y 4 workers (carga 5,5–5,7); lo mismo sobre <code>main</code>, 440 de 440 dos veces (carga 10,3). No aparece en ninguna otra corrida completa del día, con o sin la corrección. No se sabe si es de la prueba o de la aplicación.</p>',
+          html:
+            '<p>Con la corrección de R-HE1 y la caja de su valor, producción con sondas, Chromium, 4 workers, <code>--retries=0</code>: falló 1 vez en la primera corrida completa (839 casos, carga 4,1 al empezar y 7,5 al terminar), con «attribute not present» a los 15 s y el campo presente con <code>data-field-name="lines.0.note"</code>. La marca no llegó tarde: no llegó. La traza se perdió al limpiarse la carpeta de salida.</p>' +
+            '<div class="table-wrap"><table><thead><tr><th>Ejecuciones del escenario</th><th>Veces</th><th>Fallos</th></tr></thead><tbody><tr><td>Suite completa de Chromium con el caso, con R-HE1 (y R-VE1 en 6 de ellas)</td><td>9</td><td>1</td></tr><tr><td>El caso solo (30) o en su spec con <code>--repeat-each=8</code> (16), con R-HE1</td><td>46</td><td>0</td></tr><tr><td>El caso en su spec, sobre <code>main</code></td><td>16</td><td>0</td></tr><tr><td>Copia instrumentada sola: CPU ×1, ×4 y ×6 con 4 workers, ×4 con 8, ×1 con 12; carga hasta 17</td><td>320</td><td>0</td></tr><tr><td>Copia instrumentada ×10 dentro de 3 suites completas</td><td>30</td><td>0</td></tr></tbody></table></div>' +
+            '<p>La copia instrumentada registra con un <code>MutationObserver</code> cada alta y baja de los campos de <code>lines</code> y cada cambio de la marca. En las 350 que pasaron, la secuencia es siempre la misma: la fila ya existe antes del llenado (la lista empieza con una), la marca se pone una vez a unos 108 ms de empezar la llamada y nunca se quita, y ningún campo de la fila se monta de nuevo. <b>Descartado:</b> que la fila llegue después de la marca; que React dibuje el campo otra vez sin el atributo; un cambio de la persona que no hubo (<code>Expression</code> escribe con <code>textContent</code>, que no dispara <code>input</code>, y los únicos <code>touch</code> son el cambio de un campo y agregar o quitar una fila). <b>Abierto:</b> <code>filled</code> no reintenta, así que basta con que una de sus condiciones falle en ese instante para que la marca no aparezca nunca: el <code>formRef</code>, la lista en <code>mountedListsAtom</code> para traducir <code>lines.0.note</code> a su id, o <code>lines</code> en <code>changed</code> (que <code>isChanged</code> no lo dé por cambiado). No se sabe cuál, ni si la corrección de R-HE1 tiene que ver: sobre <code>main</code> hay muy pocas ejecuciones para comparar.</p>',
         },
         {
           label: 'Prueba',
-          html: '<p><code>tests/e2e/agent-tools.spec.ts :: should mark the field of a custom type with no name in the page</code>. Traza del fallo en el scratchpad de la sesión, sin publicar.</p>',
+          html: '<p><code>tests/e2e/agent-tools.spec.ts :: should mark the field of a custom type with no name in the page</code>. La copia instrumentada vive en el scratchpad de la sesión, no en el repositorio.</p>',
         },
         {
           label: 'Plan de corrección',
-          html: '<p>Fase 4. <b>Crear primero:</b> una corrida que lo haga fallar, con la suite completa repetida con carga o con la página frenada (<code>Emulation.setCPUThrottlingRate</code>), y la traza (<code>--trace=retain-on-failure</code>) para decidir si la marca no llegó (aplicación) o si la aserción buscó otra fila (prueba). <b>Antes:</b> 1 de 3 corridas completas. <b>Después:</b> 0 en las mismas condiciones.</p>',
+          html: '<p>Fase 4. <b>Crear primero:</b> una corrida que lo haga fallar con la copia instrumentada, extendida para registrar en el momento de <code>filled</code> cuál de sus tres condiciones no se cumplió. <b>Antes:</b> 1 de unas 400 ejecuciones. <b>Después:</b> 0 en las mismas condiciones. Si la causa resulta ser que la marca depende de un único instante, la corrección es que <code>filled</code> marque el campo cuando aparezca o cuando la lista lo traduzca, no reintentar la prueba.</p>',
         },
       ],
     },
