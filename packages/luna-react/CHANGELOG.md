@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.8
+
+### Added
+
+- **A write a change event makes says what set it off.** Every report with
+  `source: 'event'` now carries a `cause`: the field whose change set the rule
+  off, under the name the host knows it by, and whether a person (`user`), an
+  agent (`agent`), the form opening (`mount`) or the host (`host`) moved it.
+  One rule can set off another -- a `state` that empties a field withdraws that
+  field's rules, a field a rule shows runs its own, so do the rows a `value`
+  assigns or a person adds -- and the cause is the one at the start of the
+  chain. A host can now tell what follows from a person's choice from what the
+  form did on opening, which an undo history needs to group them. See
+  [docs/events/change.md](docs/events/change.md#what-set-off-a-write).
+
+  `ValueChange` is now a union on `source`: `cause` is there for `event` and
+  absent for `user` and `agent`. `ValueCause` and `ValueOrigin` are exported
+  beside it.
+
 ## 0.1.6
 
 ### Fixed

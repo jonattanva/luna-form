@@ -201,8 +201,8 @@ The `state` action modifies the interactive state or visibility of other fields 
 
 The clear is reported, not only applied. Every field the clear empties is
 announced through `onValueChange` with `value: undefined`, the same way a
-`value` action announces what it writes. Both come with `source: 'event'`, not
-the source of the change that set them off.
+`value` action announces what it writes. Both come with `source: 'event'` and
+the `cause` that set them off; see [What set off a write](#what-set-off-a-write).
 
 That is what makes the clear stick on a **controlled** form — one that holds
 the values in its own state and feeds them back through the `value` prop.
@@ -483,6 +483,48 @@ choice, not those of the second.
   it. A `defaultValue` the form showed without reporting it was never the
   host's, so hiding it again tells the host nothing. A hide the user sets off
   still reports every field it empties.
+
+## What set off a write
+
+Every write a change event makes reaches `onValueChange` with `source: 'event'`
+and a `cause`: the field whose change set the rule off, under the name the host
+knows it by, and what moved that field.
+
+| `cause.source` | The field's rules ran because                                                            |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| `user`         | a person changed it                                                                      |
+| `agent`        | an agent wrote it through the form's [tools](../agents/tools.md)                         |
+| `mount`        | the form opened holding a value for it, from `value` or its `defaultValue`               |
+| `host`         | the host wrote a value into it after the form opened: an undo, a reset, a record swapped |
+
+One rule can set off another: a `state` that empties a field withdraws that
+field's own rules, a field a rule shows runs its rules on the value it appears
+with, and so do the fields of rows a `value` assigns or a person adds. The cause
+is the one at the start of the chain, however many fields it goes through, so a
+host can tell what follows from a person's choice from what the form did on
+opening, and keep the two apart -- in an undo history, say. A
+[transient control](#transient-controls) reports nothing of its own, and is
+still the cause of what its rules write.
+
+```tsx
+<Form
+  sections={sections}
+  config={config}
+  value={values}
+  onValueChange={(change) => {
+    setValues((previous) => ({ ...previous, [change.name]: change.value }))
+    if (change.source === 'event' && change.cause.source === 'mount') {
+      return
+    }
+    recordStep(change)
+  }}
+/>
+```
+
+`cause` is only on a write a change event makes: a change of the person's or
+of an agent's own is reported with `source: 'user'` or `source: 'agent'` and no
+cause. The types are `ValueChange`, `ValueOrigin` and `ValueCause`, all exported
+from `react-luna-form`.
 
 ## Sequencing Actions
 
