@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { inject } from './support/inject'
 import { captureValueChanges, lastEventFor } from './support/value-changes'
 
@@ -32,6 +32,37 @@ async function typeWithoutFocusing(page: Page, name: string, text: string) {
       input.dispatchEvent(new Event('input', { bubbles: true }))
     },
     { name, text }
+  )
+}
+
+// Types into a field and, in the same task, presses `button`: the field leaves
+// the screen long before the 300ms a typed field waits for the typing to stop.
+async function typeThenPress(
+  page: Page,
+  name: string,
+  text: string,
+  button: Locator
+) {
+  const pressed = await button.elementHandle()
+  await page.evaluate(
+    ({ name, pressed, text }) => {
+      const setValue = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value'
+      )?.set
+      const input = document.querySelector<HTMLInputElement>(
+        `input[name="${name}"]`
+      )
+
+      if (!setValue || !input || !(pressed instanceof HTMLButtonElement)) {
+        throw new Error(`The form did not render ${name} or the button`)
+      }
+
+      setValue.call(input, text)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      pressed.click()
+    },
+    { name, pressed, text }
   )
 }
 
@@ -443,6 +474,195 @@ test.describe(
       await expect(page.locator('input[name="field.0.name"]')).toHaveValue(
         'customeremail'
       )
+    })
+
+    // The form taken off the screen while the copy waits for the typing to
+    // stop, as a host that draws it anew for the item it opens does: the label
+    // is the host's already, so the copy it owes is made as the form goes.
+    test('a copy the typing was waiting for is made when the form goes', async ({
+      page,
+    }) => {
+      const form = JSON.parse(AUTOFILL_LIST)
+      await inject(
+        page,
+        JSON.stringify({
+          ...form,
+          host: {
+            items: { a: { field: [{}] }, b: { field: [{}] } },
+            remount: true,
+          },
+        })
+      )
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+      await page.getByRole('button', { name: 'Open a', exact: true }).click()
+      await page.locator('input[name="field.0.label"]').fill('Customer email')
+      await expect(page.locator('input[name="field.0.name"]')).toHaveValue(
+        'customeremail'
+      )
+
+      await typeThenPress(
+        page,
+        'field.0.label',
+        'Customer phone',
+        page.getByRole('button', { name: 'Open b', exact: true })
+      )
+
+      await expect
+        .poll(() => lastEventFor(events, 'field.0.name')?.value)
+        .toBe('customerphone')
+    })
+
+    // The same with the target drawn before the field that writes it, so it
+    // leaves the screen first: the copy is still made, and still reaches the
+    // host.
+    test('a copy the typing was waiting for reaches a target drawn before it', async ({
+      page,
+    }) => {
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            {
+              fields: [
+                { label: 'Key', name: 'key', type: 'input/text' },
+                {
+                  label: 'Label',
+                  name: 'label',
+                  type: 'input/text',
+                  event: {
+                    change: [{ action: 'value', value: { key: '{value}' } }],
+                  },
+                },
+              ],
+            },
+          ],
+          host: { items: { a: {}, b: {} }, remount: true },
+        })
+      )
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+      await page.getByRole('button', { name: 'Open a', exact: true }).click()
+
+      await typeThenPress(
+        page,
+        'label',
+        'Customer phone',
+        page.getByRole('button', { name: 'Open b', exact: true })
+      )
+
+      await expect
+        .poll(() => lastEventFor(events, 'key')?.value)
+        .toBe('Customer phone')
+    })
+
+    // A field hidden while the copy waits: the hide took its value, so there
+    // is nothing left to copy. The host hides it, in the same task the text
+    // is typed; the key typed into after says every report has arrived.
+    test('a copy the typing was waiting for goes with the field hidden', async ({
+      page,
+    }) => {
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            {
+              fields: [
+                {
+                  label: 'Mode',
+                  name: 'mode',
+                  type: 'input/text',
+                  event: {
+                    change: [
+                      {
+                        action: 'state',
+                        target: 'label',
+                        state: { hidden: true },
+                        when: 'off',
+                      },
+                    ],
+                  },
+                },
+                {
+                  label: 'Label',
+                  name: 'label',
+                  type: 'input/text',
+                  event: {
+                    change: [{ action: 'value', value: { key: '{value}' } }],
+                  },
+                },
+                { label: 'Key', name: 'key', type: 'input/text' },
+              ],
+            },
+          ],
+        })
+      )
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+      await page.locator('input[name="mode"]').fill('on')
+      await page.waitForFunction(() => '__lunaWrite' in window)
+
+      await page.evaluate(() => {
+        const setValue = Object.getOwnPropertyDescriptor(
+          window.HTMLInputElement.prototype,
+          'value'
+        )?.set
+        const input = document.querySelector<HTMLInputElement>(
+          'input[name="label"]'
+        )
+        const write = (
+          window as Window & {
+            __lunaWrite?: (values: Record<string, unknown>) => void
+          }
+        ).__lunaWrite
+        if (!setValue || !input || !write) {
+          throw new Error('The form did not render label')
+        }
+        setValue.call(input, 'Hidden text')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        write({ mode: 'off' })
+      })
+      await expect(page.locator('input[name="label"]')).toBeHidden()
+      await page.locator('input[name="key"]').fill('typed')
+      await expect.poll(() => lastEventFor(events, 'key')?.value).toBe('typed')
+
+      expect(
+        events.filter(
+          (event) => event.name === 'key' && event.value === 'Hidden text'
+        )
+      ).toEqual([])
+    })
+
+    // A row removed while the copy waits: its label went with it, so there is
+    // nothing left to copy. The first row's copy, made after, says every
+    // report the removal could have made has arrived.
+    test('a copy the typing was waiting for goes with the row removed', async ({
+      page,
+    }) => {
+      await inject(page, autoFillList({ value: { field: [{}, {}] } }))
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+      await page.locator('input[name="field.1.label"]').fill('First')
+      await expect(page.locator('input[name="field.1.name"]')).toHaveValue(
+        'first'
+      )
+
+      await typeThenPress(
+        page,
+        'field.1.label',
+        'Second',
+        page.getByRole('button', {
+          name: 'Remove First (Field item 2)',
+          exact: true,
+        })
+      )
+      await expect(page.locator('input[name="field.1.label"]')).toHaveCount(0)
+      await page.locator('input[name="field.0.label"]').fill('Third')
+      await expect
+        .poll(() => lastEventFor(events, 'field.0.name')?.value)
+        .toBe('third')
+
+      expect(events.filter((event) => event.value === 'second')).toEqual([])
     })
 
     test('a key stored empty is filled again when its label is edited', async ({

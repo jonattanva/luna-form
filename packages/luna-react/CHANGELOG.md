@@ -44,6 +44,13 @@
   the host's `value` holds empty now counts as filled. A target the host does
   not hold is filled as before, and changing the source fills an empty target
   as always.
+- **A typed field that leaves the screen does what its change still owed.** A
+  field's `change` events wait 300 ms for the typing to stop, and a form taken
+  down before then -- a panel closed, another item opened -- dropped them: the
+  host kept the text typed and never heard what its rules would have written.
+  They now run as the field goes, when its value is still in the form. A field
+  whose value went first, in a row removed or hidden by a rule, runs nothing.
+  See [docs/events/change.md](docs/events/change.md#a-field-that-leaves-before-the-typing-stops).
 
 ## 0.1.6
 

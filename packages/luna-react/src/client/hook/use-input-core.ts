@@ -49,6 +49,7 @@ import {
   type DataSource,
   type Field,
   type FieldState,
+  hasOwn,
   type Schema,
   type Value,
   validateCustom,
@@ -126,7 +127,13 @@ export function useInputCore(
   const store = useStore()
   const entity = props.field.advanced?.entity
 
-  const setTimeoutRef = useTimeout()
+  // What the field's change still owes when it leaves the screen is done if its
+  // value is still in the form. A transient field keeps none, and always acts.
+  const setTimeoutRef = useTimeout(
+    () =>
+      props.field.advanced?.transient === true ||
+      hasOwn(store.get(valueAtom), props.field.name)
+  )
   const [, startTransition] = useTransition()
 
   // Translates consumer-facing names from the list's stable id to the item's

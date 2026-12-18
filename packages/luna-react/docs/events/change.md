@@ -445,6 +445,15 @@ takes the whole URL from the option instead. See
 
 ---
 
+## A field that leaves before the typing stops
+
+A typed field runs its `change` events 300 ms after the last keystroke. If it
+leaves the screen before then -- the host takes the form down to open another
+item, closes the panel it was in -- the events run as it goes, so what they
+write reaches the host with the rest of what was typed. A field whose value went
+before it did, in a row removed or hidden by a rule, runs nothing: there is no
+value left to act on.
+
 ## When a change event runs at mount
 
 A `change` event does not only fire when the user edits the field. A field that
