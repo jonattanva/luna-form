@@ -208,8 +208,49 @@ window.AUDIT = {
         '<p>Medición del costo del PR #224 (la lista sigue cuántas filas le pasa un host controlado), sobre compilaciones de producción con sondas de <code>main</code> (<code>ef2adfd</code>) y de la rama, en Chromium. Los 16 presupuestos de <code>@render</code> dan los mismos conteos en las dos. Con un host que guarda las filas como arreglo (<code>nested</code> y <code>declared</code>, 20 filas, plana y anidada), cada tecla en una fila dibuja la lista una vez y ninguna fila, campo ni esquema, igual en las dos; el tiempo por tecla es de 0,3 a 0,6 ms en las dos.</p>' +
         '<p><b>1 hallazgo, de <code>main</code> y no del PR:</b> la lista se dibuja con cada tecla aunque solo usa al montarse el valor que recibe (R-LH1).</p>',
     },
+    {
+      id: 'audit-2026-12-18',
+      title: 'Revisión de las reglas que escriben en otro campo',
+      date: '2026-12-18',
+      summary:
+        '<p>Revisión hecha al estudiar qué originó cada cambio que <code>onValueChange</code> informa al host. Con un registro temporal de qué disparó cada escritura, en <code>/reactive</code> (host controlado), se midieron tres cadenas: una regla <code>value</code> que escribe en un campo que nunca tuvo valor, la misma regla sobre un campo que ya lo tuvo, y una regla que asigna filas a una lista cuyas filas tienen reglas propias.</p>' +
+        '<p><b>1 hallazgo:</b> las reglas del campo que escribe una regla <code>value</code> corren la primera vez y no las siguientes (BUG-05).</p>',
+    },
   ],
   findings: [
+    {
+      code: 'BUG-05',
+      title:
+        'Una regla value que escribe en un campo hace correr las reglas de ese campo solo la primera vez: después, el formulario muestra y envía lo que esas reglas ocultan',
+      sev: 'mejora',
+      sevNote: 'el formulario envía un valor que su propia regla oculta',
+      cat: 'contrato',
+      st: 'probado',
+      stLabel: 'Prueba fijada con test.fail',
+      audit: 'audit-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-replayed-change-events.ts</code>: las reglas de un campo corren sin un cambio propio solo al montar, una vez (<code>replayedRef</code>), y después solo las de <code>state</code>, cuando el host pone un valor (<code>takeHostChange</code>). Lo que escribe una regla <code>value</code> (<code>applyAutoFill</code> en <code>use-input-core.ts</code>) no hace correr las reglas del campo destino. La primera vez corren de rebote: el valor nuevo dispara la corrida de montaje que el campo tenía pendiente. Un campo que ya la hizo, por ejemplo porque alguien lo eligió a mano, no corre nada.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un formulario con tres campos: <code>template</code> tiene una regla <code>value</code> que copia a <code>kind</code> el tipo de la opción elegida, y <code>kind</code> tiene una regla <code>state</code> que oculta y vacía <code>body</code> cuando vale <code>hidden</code>.</p><ul><li>Sin tocar <code>kind</code>, elegir la plantilla «Without body» pone <code>kind</code> en <code>hidden</code> y <code>body</code> se oculta y se vacía.</li><li>Con <code>kind</code> elegido antes a mano, la misma plantilla pone <code>kind</code> en <code>hidden</code>, pero <code>body</code> sigue en pantalla con su texto.</li></ul>',
+        },
+        {
+          label: 'Riesgo',
+          html: '<p>En el segundo caso el formulario envía <code>{ "template": "without", "kind": "hidden", "body": "Hello, this is the body" }</code>: un valor que su propia regla debía quitar. Lo mismo pasaría con cualquier regla que encadene <code>value</code> y <code>state</code>; depende de la historia del campo, no de su valor. Medido con host controlado; con un host que no guarda los valores no se midió.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/value-event-target-rules.spec.ts</code>. El primer caso pasa. El segundo está fijado con <code>test.fail</code>; sin él falla en Chromium, Firefox y WebKit en <code>toBeHidden</code> sobre <code>body</code> (recibe <code>visible</code>), con <code>kind</code> ya en «Hidden». Se quita el <code>.fail</code> con la corrección.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Pendiente de decisión. Qué hace el formulario cuando una regla escribe en un campo con reglas propias:</p><ul><li><b>A.</b> Corren todas sus reglas, como si alguien lo hubiera cambiado: es lo que ya pasa la primera vez, así que el comportamiento queda igual siempre. Necesita una guarda contra ciclos, como el registro de campos visitados de <code>withdrawStates</code>.</li><li><b>B.</b> Solo sus reglas de <code>state</code>, como con un valor que pone el host: sin ciclos de escritura, pero cambia lo que hoy pasa la primera vez.</li><li><b>C.</b> Ninguna: rompe el primer caso, que hoy funciona.</li></ul><p>Antes de decidir: qué pruebas y ejemplos dependen de que las reglas se encadenen, y cómo se comporta con un select (que necesita sus opciones para evaluar la regla), con filas de lista y con un ciclo armado a propósito.</p>',
+        },
+      ],
+    },
     {
       code: 'BUG-04',
       title:
