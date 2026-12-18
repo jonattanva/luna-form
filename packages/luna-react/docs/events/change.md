@@ -167,7 +167,7 @@ The picker above is marked [`transient`](#transient-controls) because its job is
 
 #### Transient controls
 
-A field whose entire job is to write somewhere else can declare `"advanced": { "transient": true }`. It fires its change events and keeps nothing: it is not stored, and the consumer is never told about it.
+A field whose entire job is to write somewhere else can declare `"advanced": { "transient": true }`. It fires its change events and keeps nothing: it is not stored, the consumer is never told about it, and it is left out of what the form submits.
 
 Without it, the control also saves whatever it emitted, and a value the user can neither see nor edit ends up in the submitted form and in whatever the consumer persists.
 

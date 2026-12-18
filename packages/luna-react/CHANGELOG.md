@@ -9,6 +9,10 @@
   first that has a `defaultValue` showed and submitted that default instead of
   the value it was given, unless the host handed the rows back through `value`.
   A value the form holds for a field when it appears now outranks its default.
+- **A transient control is left out of what the form submits.** It keeps
+  nothing of its own, but its control went out empty under its name, in a list
+  row too. See
+  [docs/events/change.md](docs/events/change.md#transient-controls).
 
 ## 0.1.6
 
