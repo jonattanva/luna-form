@@ -220,6 +220,38 @@ window.AUDIT = {
   ],
   findings: [
     {
+      code: 'R-VE1',
+      title:
+        'Cada tecla recalcula la entrada de valor de todos los campos montados, con cualquier host: el mismo costo que R-HE1 en el almacén de valores',
+      sev: 'optim',
+      sevNote: 'medido: 401 recálculos por tecla con 200 filas',
+      cat: 'renders',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/value-entry-dispatch',
+      audit: 'analisis-teclas-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/store-helper.ts</code>: <code>createEntryAtom(base, name)</code> deriva <code>get(base)[name]</code> del registro entero. <code>useEntryAtom</code> crea uno por lector: <code>useValue</code> y <code>useResolvedValue</code> sobre <code>valueAtom</code>, <code>Field</code> y <code>FieldDescription</code> sobre <code>fieldStateAtom</code>, <code>Field</code> sobre <code>inputErrorAtom</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Cada tecla escribe <code>valueAtom</code>, y Jotai recalcula todas las entradas suscritas a él, aunque solo cambió una clave. Con la corrección de R-HE1 aplicada, contado con una sonda temporal en la función de lectura, producción con sondas, Chromium: 61 por tecla con 30 filas, 401 con 200 (una por campo montado), igual con host controlado o no y escribiendo dentro o fuera de la lista; 1401 con una lista de vista previa de 200 filas, que lee cada valor de la vista previa. En el perfil de CPU sin host controlado, 1000 filas, <code>next dev</code>, 150 teclas, carga 3,5: 4,0 ms ocupados por tecla, de los que unos 2,5 ms son la contabilidad interna de Jotai (<code>readAtomState</code>, <code>recomputeInvalidatedAtoms</code>, <code>getter</code>, <code>setter</code>, <code>invalidateDependents</code>). Lo mismo pasa con <code>fieldStateAtom</code> e <code>inputErrorAtom</code> en cada evento de estado o validación, y dos lectores del mismo nombre (<code>Field</code> y <code>FieldDescription</code>) recalculan cada uno su propio derivado.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/render-budget.spec.ts :: value-entry-keystroke</code> y <code>value-entry-preview-keystroke</code>, con la sonda <code>valueEntry</code> de <code>benchmark/render/probes.ts</code> en el código viejo y en el nuevo: 61 y 141 entradas por tecla en <code>main</code>, 1 y 1 con la corrección. <code>tests/unit/store-helper.spec.ts :: createAtomStore — shared entries</code>, seis casos.</p>',
+        },
+        {
+          label: 'Corrección',
+          html:
+            '<p><code>createAtomStore</code> da, además del registro, <code>entry(store, name)</code>: una entrada por nombre y formulario, compartida por sus lectores (<code>useSharedEntryAtom</code>) y soltada con el último. Cada escritura del registro pone solo las entradas cuyo valor cambió; la entrada escribe a través del registro. Lee solo lo que el registro tiene bajo el nombre, no lo heredado, y guarda el valor en una caja, para que una función sea un valor y no la lectura del átomo. Quien solo escribe sigue con <code>useEntryAtom</code>. Átomos de módulo: 14, sin cambio; los derivados por lector pasan a una caja y una entrada por nombre, y <code>Field</code> y <code>FieldDescription</code> comparten la del mismo nombre.</p>' +
+            '<div class="table-wrap"><table><thead><tr><th>Mediana por tecla (p90), 6 corridas</th><th>Con R-HE1</th><th>Con esta corrección</th></tr></thead><tbody><tr><td>Sin host controlado, 200 filas</td><td>0,5–0,8 ms (0,6–0,9)</td><td>0,2–0,3 ms (0,2–0,4)</td></tr><tr><td>Sin host controlado, 1000 filas</td><td>1,9–2,0 ms (4,8–5,6)</td><td>0,5 ms (0,5–0,7)</td></tr><tr><td>Controlado, 200 filas</td><td>0,7–0,8 ms (0,9–1,6)</td><td>0,4–0,6 ms (0,5–0,7)</td></tr><tr><td>Controlado, 1000 filas</td><td>2,6–3,1 ms (5,6–6,3)</td><td>1,2–1,4 ms (4,0–4,6)</td></tr></tbody></table></div>' +
+            '<p>Producción, Chromium, escribiendo fuera de la lista, dos pasadas de orden inverso, carga 7,1–11,5 (las dos variantes con la misma carga). <b>Mutaciones</b>, cada una con las unitarias y la suite de Chromium: sin poner las entradas, 3 unitarias y más de 10 e2e; poner en cada escritura, los dos presupuestos; un mapa para todos los formularios, 1 unitaria y 8 e2e de formularios que empiezan de nuevo; sin leer al montarse, 1 unitaria y <code>keep-value-state.spec.ts :: keeps the state of a custom input through a hide, alone in a section that hides with it</code>; leer lo heredado, 1 unitaria (y la primera versión, que lo hacía, rompió <code>form-action.spec.ts :: should validate and submit a field named after an object member</code>); sin la caja, 5 unitarias y buena parte de las e2e.</p>',
+        },
+      ],
+    },
+    {
       code: 'FLK-03',
       title:
         'Una marca de agente en una fila de lista no apareció una vez en la suite completa de Chromium, con carga',
