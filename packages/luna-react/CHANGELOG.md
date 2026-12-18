@@ -9,6 +9,11 @@
   host wrote, which a controlled host does on every keystroke. Each field now
   holds its entry in an atom of its own, and a write of the host sets only the
   ones under a part of the record that changed.
+- **A keystroke no longer costs more the bigger the form is, with any host.**
+  Every field read its value, its state and its errors through an entry worked
+  out again from the whole record whenever any field's value was written. Each
+  name now has one entry per form, shared by its readers, and a write sets only
+  the entries whose value changed.
 
 ## 0.1.6
 

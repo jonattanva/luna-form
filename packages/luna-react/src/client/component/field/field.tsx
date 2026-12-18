@@ -2,9 +2,9 @@ import { Field as Component } from '../../../component/field/field'
 import { FieldError } from '../../../component/field/field-error'
 import { keepsValue } from '@luna-form/core'
 import { memo, use, useMemo } from 'react'
-import { fieldStateAtom } from '../../lib/state-store'
-import { inputErrorAtom } from '../../lib/error-store'
-import { useEntryAtom } from '../../hook/use-entry-atom'
+import { fieldStateEntryAtom } from '../../lib/state-store'
+import { inputErrorEntryAtom } from '../../lib/error-store'
+import { useSharedEntryAtom } from '../../hook/use-entry-atom'
 import { useAtomValue } from 'jotai'
 import { ListPathContext } from '../../context/list-path-context'
 import { PutAway } from '../guard/put-away'
@@ -26,8 +26,12 @@ import type { FieldProps } from '../../../component/field/field'
  * props do -- which is the only way either of them changes.
  */
 function FieldWithMeta(props: FieldProps) {
-  const state = useAtomValue(useEntryAtom(fieldStateAtom, props.field.name))
-  const errors = useAtomValue(useEntryAtom(inputErrorAtom, props.field.name))
+  const state = useAtomValue(
+    useSharedEntryAtom(fieldStateEntryAtom, props.field.name)
+  )
+  const errors = useAtomValue(
+    useSharedEntryAtom(inputErrorEntryAtom, props.field.name)
+  )
   // The name the field carries in the page, with each row at its position, as
   // its control's `name` is. Its identity changes only when rows around it move.
   const translateListPath = use(ListPathContext)

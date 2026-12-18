@@ -35,11 +35,12 @@ import {
   heldListRowsAtom,
   mountedListsAtom,
   pendingListRowsAtom,
+  pendingListRowsEntryAtom,
   type PendingRows,
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
 import { resolveValue } from '../lib/resolve-value'
-import { useEntryAtom } from './use-entry-atom'
+import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
 import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
 import { touchAtom, valueAtom } from '../lib/value-store'
@@ -408,7 +409,7 @@ export function useFieldList(
   )
 
   const [pendingRows, reportPendingRows] = useAtom(
-    useEntryAtom(pendingListRowsAtom, field.name)
+    useSharedEntryAtom(pendingListRowsEntryAtom, field.name)
   )
 
   const applyRows = useEffectEvent(({ rows, source, silent }: PendingRows) => {

@@ -186,6 +186,22 @@ const PROBES: Probe[] = [
       '  set((held) => (Object.is(held.value, value) ? held : { value }))',
     replacement: `  set((held) => {\n    if (Object.is(held.value, value)) {\n      return held\n    }\n    ${bump('hostEntry')}\n    return { value }\n  })`,
   },
+  // A field's entry in the record of values worked out again after a write of
+  // it: once every reader derived it from the whole record, now only the ones
+  // whose value changed are set.
+  {
+    name: 'valueEntry (derived)',
+    file: `${LIB}/client/lib/store-helper.ts`,
+    anchor: '    (get) => (get(base)[name] as T | undefined) ?? undefined,',
+    legacy: true,
+    replacement: `    (get) => {\n      ${bump('valueEntry')}\n      return (get(base)[name] as T | undefined) ?? undefined\n    },`,
+  },
+  {
+    name: 'valueEntry (set)',
+    file: `${LIB}/client/lib/store-helper.ts`,
+    anchor: '          store.set(entry.box, { value })',
+    replacement: `          ${bump('valueEntry')}\n          store.set(entry.box, { value })`,
+  },
   // A list row, whether or not the list shows a preview.
   {
     name: 'rowPreview',
