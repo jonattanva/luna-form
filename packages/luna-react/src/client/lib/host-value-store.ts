@@ -1,5 +1,5 @@
-import { atom } from 'jotai'
-import { resolveEntry } from '@luna-form/core'
+import { atom, type createStore, type PrimitiveAtom } from 'jotai'
+import { isObject, resolveEntry, stepEntry } from '@luna-form/core'
 import type { Nullable } from '@luna-form/core'
 
 /**
@@ -20,11 +20,10 @@ export const hostValueAtom = hostValue
  * path holding nothing -- a host is free to carry an empty value on purpose,
  * and `useValue` treats the two differently. See `resolveEntry`.
  *
- * A sentinel rather than the `{ found, value }` pair `resolveEntry` returns,
- * and that is the whole reason this exists: a fresh object every recompute
- * would be a new value to every subscriber on every write, so every field
- * would re-render exactly as it does today. What a subscriber gets back has to
- * be something `Object.is` can settle, or jotai has nothing to bail out on.
+ * A sentinel rather than the `{ found, value }` pair `resolveEntry` returns: a
+ * fresh object on every write would be a new value to every subscriber, so
+ * every field would re-render. What an entry holds has to be something
+ * `Object.is` can settle.
  */
 const MISSING = Symbol('host-value-missing')
 
@@ -41,30 +40,185 @@ export function readHostEntry(entry: unknown): HostEntry {
     : { found: true, value: entry }
 }
 
+type Store = ReturnType<typeof createStore>
+
+type Node = {
+  atom?: PrimitiveAtom<unknown>
+  children: Map<string, Node>
+  name: string
+  parent?: Node
+}
+
+type Entries = {
+  // The entries whose name is a dotted path, by that name: a key of the record
+  // that is literally the path wins over the walk. See `resolveEntry`.
+  flat: Map<string, Node>
+  // The record as the entries were last brought up to date with it.
+  held: unknown
+  root: Node
+}
+
+const entriesByStore = new WeakMap<Store, Entries>()
+
+/** What the host's record holds for `name` right now, read in the store. */
+export function readHostValue(store: Store, name: string): unknown {
+  const current = store.get(hostValue)
+  if (!current) {
+    return MISSING
+  }
+
+  const entry = resolveEntry(name, current)
+  return entry.found ? entry.value : MISSING
+}
+
 /**
- * One field's entry in that record.
+ * One field's entry in the host's record: an atom of its own, which a write of
+ * the host sets only when the part of the record under its name changed.
+ *
+ * Every field used to derive its entry from the whole record, so each write --
+ * a controlled host hands its record back on every keystroke -- made every
+ * field on the form work its entry out again, a cost that grew with the size
+ * of the form. Jotai's own advice for a large object read in parts is the same:
+ * an atom for each part.
  *
  * Keyed by the name the record actually uses -- the POSITIONAL one. A leaf
  * inside a list is named after its row's stable id, and the two diverge the
- * moment a non-tail row is removed, so the caller translates before it
- * subscribes. That translation lives in a React context, which an atom cannot
- * read; doing it at the call site is what keeps this correct where a memo
- * comparator could not be. See `ListPathContext`.
+ * moment a non-tail row is removed, so the caller translates before it asks.
+ * See `ListPathContext`.
  *
- * Made by whoever subscribes rather than cached by name, so it goes with the
- * component that asked: a family kept one per name for the life of the page,
- * and this one was never released at all -- 110 keys after ten definitions of
- * ten fields. See `useEntryAtom` for the same move on the records a field
- * writes into.
+ * One per name and store, so two readers of a name share it, and let go when
+ * its last reader unmounts: kept for the life of the page instead, ten
+ * definitions of ten fields left 110 of them behind.
  */
-export function hostEntryAtom(name: string) {
-  return atom((get) => {
-    const current = get(hostValue)
-    if (!current) {
-      return MISSING
-    }
+export function hostEntryAtom(
+  store: Store,
+  name: string
+): PrimitiveAtom<unknown> {
+  const entries = entriesOf(store)
+  const known = nodeAt(entries.root, name).atom
+  if (known) {
+    return known
+  }
 
-    const entry = resolveEntry(name, current)
-    return entry.found ? entry.value : MISSING
+  const entry = atom<unknown>(readHostValue(store, name))
+  entry.onMount = (set) => {
+    // Looked up again rather than kept: a name a row gives up and another row
+    // takes in the same commit is let go and taken again, and letting go may
+    // have pruned the node it had.
+    const node = nodeAt(entries.root, name)
+    node.atom = entry
+    if (name.includes('.')) {
+      entries.flat.set(name, node)
+    }
+    // The host may have written while nothing read this entry.
+    set(readHostValue(store, name))
+
+    return () => {
+      if (node.atom !== entry) {
+        return
+      }
+      node.atom = undefined
+      entries.flat.delete(name)
+      prune(node)
+    }
+  }
+  nodeAt(entries.root, name).atom = entry
+  return entry
+}
+
+// The entries of one store, brought up to date on every write of the host by
+// walking only the branches of the record that changed.
+function entriesOf(store: Store): Entries {
+  const known = entriesByStore.get(store)
+  if (known) {
+    return known
+  }
+
+  const entries: Entries = {
+    flat: new Map(),
+    held: store.get(hostValue),
+    root: { children: new Map(), name: '' },
+  }
+  store.sub(hostValue, () => {
+    const next = store.get(hostValue)
+    const moved: Node[] = []
+    collect(entries.root, entries.held, next, moved)
+    collectFlat(entries.flat, entries.held, next, moved)
+    entries.held = next
+    for (const node of moved) {
+      if (node.atom) {
+        store.set(node.atom, readHostValue(store, node.name))
+      }
+    }
+  })
+  entriesByStore.set(store, entries)
+  return entries
+}
+
+function nodeAt(root: Node, name: string): Node {
+  let node = root
+  for (const segment of name.split('.')) {
+    let child = node.children.get(segment)
+    if (!child) {
+      child = {
+        children: new Map(),
+        name: node === root ? segment : `${node.name}.${segment}`,
+        parent: node,
+      }
+      node.children.set(segment, child)
+    }
+    node = child
+  }
+  return node
+}
+
+function prune(node: Node) {
+  let current = node
+  while (current.parent && !current.atom && current.children.size === 0) {
+    const segment = current.name.slice(current.name.lastIndexOf('.') + 1)
+    current.parent.children.delete(segment)
+    current = current.parent
+  }
+}
+
+function at(value: unknown, key: string): unknown {
+  const entry = stepEntry(value, key)
+  return entry.found ? entry.value : MISSING
+}
+
+// Every entry under a part of the record that is not what it was. A part that
+// is the same value is skipped whole, which is what keeps a write that touches
+// one key from walking the rest.
+function collect(node: Node, previous: unknown, next: unknown, out: Node[]) {
+  if (Object.is(previous, next)) {
+    return
+  }
+  if (node.atom) {
+    out.push(node)
+  }
+  node.children.forEach((child, segment) =>
+    collect(child, at(previous, segment), at(next, segment), out)
+  )
+}
+
+// Every entry whose own name, as a key of the record, changed what it holds.
+function collectFlat(
+  flat: ReadonlyMap<string, Node>,
+  previous: unknown,
+  next: unknown,
+  out: Node[]
+) {
+  if (flat.size === 0) {
+    return
+  }
+  const keys = new Set([
+    ...(isObject(previous) ? Object.keys(previous) : []),
+    ...(isObject(next) ? Object.keys(next) : []),
+  ])
+  keys.forEach((key) => {
+    const node = flat.get(key)
+    if (node?.atom && !Object.is(at(previous, key), at(next, key))) {
+      out.push(node)
+    }
   })
 }

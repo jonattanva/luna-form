@@ -30,7 +30,7 @@ export function useHostRows(
   const { min, max } = bounds
   const store = useStore()
 
-  const rowsAtom = useMemo(() => hostEntryAtom(name), [name])
+  const rowsAtom = useMemo(() => hostEntryAtom(store, name), [name, store])
   const countAtom = useMemo(
     () =>
       atom((get) => {
