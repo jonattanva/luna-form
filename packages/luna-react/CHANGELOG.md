@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.8
+
+### Fixed
+
+- **A list no longer draws again on every keystroke a controlled host hands
+  back.** The host's whole record reached the list, which reads it only as it
+  mounts, so each keystroke drew the list again, though none of its rows. A
+  list that mounts again, shown by a rule, still starts from the record as it
+  is then.
+
 ## 0.1.6
 
 ### Fixed

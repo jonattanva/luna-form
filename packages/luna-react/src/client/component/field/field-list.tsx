@@ -1,4 +1,5 @@
 import { FieldListPreviewItem } from './field-list-preview-item'
+import { memo } from 'react'
 import {
   getLabel,
   isMultiFieldList,
@@ -13,7 +14,11 @@ import type { ListProps } from '../../../component/field/field-list'
 const ADD_BUTTON_BASE_CLASSES =
   'flex h-9 w-full items-center gap-2 rounded-md border border-dashed border-zinc-200 px-4 text-sm font-medium text-zinc-500 transition-none hover:border-zinc-300 hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:outline-none dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-200'
 
-export function FieldList(props: ListProps) {
+// A controlled host hands its whole record back on every keystroke, and the list
+// is handed it too. The list reads `value` only as it mounts, and its rows
+// follow the store, so a new record is no reason to draw it again. A list that
+// mounts again, shown by a rule, is handed the record as it is then.
+export const FieldList = memo(function FieldList(props: ListProps) {
   const { field, localization, onValueChange, value, children } = props
   const translations = localization?.translations
 
@@ -102,5 +107,13 @@ export function FieldList(props: ListProps) {
         )}
       </div>
     </ListPathContext.Provider>
+  )
+}, sameButValue)
+
+function sameButValue(previous: ListProps, next: ListProps) {
+  const keys = new Set([...Object.keys(previous), ...Object.keys(next)])
+  keys.delete('value')
+  return [...keys].every((key) =>
+    Object.is(previous[key as keyof ListProps], next[key as keyof ListProps])
   )
 }

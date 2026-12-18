@@ -91,6 +91,78 @@ test.describe('List visibility', { tag: ['@e2e'] }, () => {
     await expect(fieldset).toHaveCount(0)
   })
 
+  test('starts from the rows the host holds when a rule shows it again', async ({
+    page,
+  }) => {
+    await inject(
+      page,
+      JSON.stringify({
+        host: { nested: true },
+        sections: [
+          {
+            fields: [
+              {
+                label: 'Type',
+                name: 'type',
+                type: 'select',
+                source: [
+                  { label: 'Simple', value: 'simple' },
+                  { label: 'List', value: 'list' },
+                ],
+                event: {
+                  change: [
+                    {
+                      action: 'state',
+                      target: 'items',
+                      state: { hidden: false },
+                      when: 'list',
+                    },
+                  ],
+                },
+              },
+              {
+                label: 'Items',
+                name: 'items',
+                type: 'list',
+                hidden: true,
+                fields: [{ label: 'Value', name: 'value', type: 'input/text' }],
+              },
+            ],
+          },
+        ],
+      })
+    )
+
+    await page.goto('/reactive')
+
+    const typeSelect = getSelect(page, 'Type')
+    await typeSelect.click()
+    await page.getByRole('option', { name: 'List', exact: true }).click()
+    await expect(page.locator('fieldset[id="items"]')).toBeVisible()
+
+    await typeSelect.click()
+    await page.getByRole('option', { name: 'Simple', exact: true }).click()
+    await expect(page.locator('fieldset[id="items"]')).toHaveCount(0)
+
+    await page.evaluate(() => {
+      const write = (
+        window as Window & {
+          __lunaWrite?: (values: Record<string, unknown>) => void
+        }
+      ).__lunaWrite
+      if (!write) {
+        throw new Error('The page has no host to write with')
+      }
+      write({ items: [{ value: 'One' }, { value: 'Two' }] })
+    })
+
+    await typeSelect.click()
+    await page.getByRole('option', { name: 'List', exact: true }).click()
+
+    await expect(page.locator('input[name="items.0.value"]')).toHaveValue('One')
+    await expect(page.locator('input[name="items.1.value"]')).toHaveValue('Two')
+  })
+
   test('should render list when at least one internal field is visible', async ({
     page,
   }) => {
