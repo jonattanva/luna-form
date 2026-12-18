@@ -54,8 +54,8 @@ import {
   validateCustom,
   type Localization,
 } from '@luna-form/core'
-import type { Config, InputChange, ValueCause } from '../../type'
-import type { FieldHandle } from './use-apply'
+import type { Config, InputChange, RuleChain, ValueCause } from '../../type'
+import { FieldHandlesContext, type FieldHandle } from './use-apply'
 
 // One run of `state` rules, from the change that started it to the last field
 // it emptied. `visited` holds each field whose rules ran, so a chain that loops
@@ -134,6 +134,7 @@ export function useInputCore(
   // rows of a list around this field move, and only then: exactly when the
   // name the control carries has to change with them.
   const translateListPath = use(ListPathContext)
+  const getHandles = use(FieldHandlesContext)
 
   const { noteReported, setValue, value, setSource } = deps
 
@@ -247,15 +248,17 @@ export function useInputCore(
 
   // Writes an auto-filled value to a target and records it as ours, so a later
   // pass can still tell it apart from something the user typed.
-  function applyAutoFill(target: string, value: unknown, cause: ValueCause) {
+  //
+  // The target then runs its own change events on the value, as it would on a
+  // change of its own, so what they reveal, hide or write follows the value
+  // whoever wrote it. Within the chain that wrote it: a target whose rules have
+  // already run in it is written and goes no further, or two fields writing
+  // each other would never stop.
+  function applyAutoFill(target: string, value: unknown, chain: RuleChain) {
     setValues((previous) => ({
       ...previous,
       [target]: value,
     }))
-
-    // The target's own rules may run on this value when it first holds one,
-    // and what they do is this write's doing. See `ruleCauseAtom`.
-    noteCause(target, cause)
 
     setAppliedAutoFill((previous) => ({
       ...previous,
@@ -266,7 +269,16 @@ export function useInputCore(
     // never learns about the target's new value, so on reload (or any
     // re-render that drops the internal atom in favor of the value
     // prop) the auto-filled data is lost (Bug B).
-    reportTarget(target, value, cause)
+    reportTarget(target, value, chain.cause)
+
+    if (!chain.visited.has(target)) {
+      getHandles()
+        .get(target)
+        ?.runRules(value, {
+          cause: chain.cause,
+          visited: new Set([...chain.visited, target]),
+        })
+    }
   }
 
   // Takes a hidden target's value out of the form and tells the consumer it is
@@ -508,10 +520,10 @@ export function useInputCore(
 
   // The same, read from `onChange` and from the mount-time run of
   // `useReplayedChangeEvents`. Both reach it after the commit it belongs to: a
-  // layout effect is written before any effect of that commit runs. `cause` is
-  // what set the run off, and every report it makes carries it.
+  // layout effect is written before any effect of that commit runs. `chain` is
+  // the run this one belongs to: every report it makes carries its cause.
   const applyChangeEventsRef = useLatest(
-    (selected: unknown, cause: ValueCause) => {
+    (selected: unknown, chain: RuleChain) => {
       const events = props.field.event?.change
       if (!events) {
         return
@@ -531,7 +543,7 @@ export function useInputCore(
             language
           )
 
-          applyStates(selected, states, cause, false)
+          applyStates(selected, states, chain.cause, false)
         })
 
         // Outside the transition on purpose. Everything above rearranges the
@@ -570,7 +582,8 @@ export function useInputCore(
                 setPendingListRows((previous) => ({
                   ...previous,
                   [newTarget]: {
-                    report: { cause, source: 'event' },
+                    chain,
+                    report: { cause: chain.cause, source: 'event' },
                     rows: candidate,
                   },
                 }))
@@ -620,14 +633,14 @@ export function useInputCore(
             // auto-fill is postponed, never dropped (Bug C).
             if (isFieldFocused(newTarget, store.get(mountedListsAtom))) {
               setPendingAutoFill({
-                cause,
+                chain,
                 target: newTarget,
                 value: transformed,
               })
               return
             }
 
-            applyAutoFill(newTarget, transformed, cause)
+            applyAutoFill(newTarget, transformed, chain)
           },
           language
         )
@@ -705,7 +718,7 @@ export function useInputCore(
     // Only if the field is still untouched. Whatever the user typed while the
     // auto-fill was parked is theirs, and outranks it.
     if (isEmpty(store.get(valueAtom)[pending.target])) {
-      applyAutoFill(pending.target, pending.value, pending.cause)
+      applyAutoFill(pending.target, pending.value, pending.chain)
     }
   })
 

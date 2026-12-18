@@ -1,7 +1,7 @@
 import { FieldDescription } from './field-description'
 import { InputGroup } from '../../component/input-group'
 import { renderIfExists } from '../../lib/render-If-exists'
-import { use, useCallback } from 'react'
+import { use, useCallback, useEffect, useRef } from 'react'
 import { useInputCore, type InputCoreProps } from '../hook/use-input-core'
 import { useValue } from '../hook/use-value'
 import { useLatest } from '../hook/use-latest'
@@ -18,6 +18,7 @@ import {
   isInput,
   isString,
   isValidValue,
+  isValue,
   prepareInputProps,
   prepareInputValue,
   transformCaret,
@@ -30,7 +31,7 @@ import {
   type InputChangeEvent,
   type InputStrategies,
 } from './input-strategies'
-import type { ValueCause } from '../../type'
+import type { RuleChain } from '../../type'
 
 export function InputBase(
   props: InputCoreProps & {
@@ -180,15 +181,18 @@ export function InputBase(
       // once the typing stops: there is no typing to wait for. Still through
       // the timer, so a change that follows clears the one before it.
       if (props.field.event?.change) {
-        const cause: ValueCause = {
-          name: translateListPath(props.field.name),
-          source: apply ? 'agent' : 'user',
+        const chain: RuleChain = {
+          cause: {
+            name: translateListPath(props.field.name),
+            source: apply ? 'agent' : 'user',
+          },
+          visited: new Set([props.field.name]),
         }
         dispatchChange({
           data,
           entity,
           inputValue,
-          run: (selected) => applyChangeEventsRef.current(selected, cause),
+          run: (selected) => applyChangeEventsRef.current(selected, chain),
           setTimeoutRef: apply?.immediate
             ? (callback) => setTimeoutRef(callback, 0)
             : setTimeoutRef,
@@ -236,6 +240,40 @@ export function InputBase(
       ? commonPropsWithOptions.options
       : undefined
 
+  // What another field's rule wrote here, run through this field's change
+  // events as part of that rule's chain: on the next task, as a value written
+  // from outside, since there is no typing to wait for. A select whose options
+  // have not come yet holds it until they have, as the run at mount does, since
+  // its events read the option and not the bare value.
+  const waitingRef = useRef<Readonly<{ chain: RuleChain; value: Value }>>(null)
+  const runRulesRef = useLatest((value: Value, chain: RuleChain) => {
+    markReplayed()
+    if (!props.field.event?.change) {
+      return
+    }
+
+    if (isValidValue(value) && !isInitialReady(props.field, value, data)) {
+      waitingRef.current = { chain, value }
+      return
+    }
+
+    waitingRef.current = null
+    dispatchChange({
+      data,
+      entity,
+      inputValue: value,
+      run: (selected) => applyChangeEventsRef.current(selected, chain),
+      setTimeoutRef: (callback) => setTimeoutRef(callback, 0),
+    })
+  })
+
+  useEffect(() => {
+    const waiting = waitingRef.current
+    if (waiting) {
+      runRulesRef.current(waiting.value, waiting.chain)
+    }
+  }, [data, runRulesRef])
+
   useRegisterApply(
     props.field.name,
     {
@@ -243,6 +281,11 @@ export function InputBase(
       fetching,
       locked,
       options: () => options && flattenOptions(options),
+      runRules: (value, chain) => {
+        if (isValue(value)) {
+          runRulesRef.current(value, chain)
+        }
+      },
       // What the field holds, checked as leaving it checks it, and shown when
       // the form shows errors before a submit.
       validate: () =>

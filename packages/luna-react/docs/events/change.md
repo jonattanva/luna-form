@@ -97,6 +97,27 @@ The `value` action is used to explicitly set or update the value of one or more 
 }
 ```
 
+#### What the target does with it
+
+A field a `value` writes runs its own `change` events on the new value, as it
+would if a person had picked or typed it: what its `state` rules hide, what its
+`value` rules write and what its `source` rules fetch follow the value, the
+first time and every time after. A template that sets a kind hides what that
+kind hides, whether or not someone chose a kind by hand before.
+
+- **On the next task.** The target does not wait the 300 ms a typed field waits
+  for the typing to stop: nobody is typing.
+- **A select waits for its options.** A target whose options come from a
+  `source` runs its events once they have loaded, so `{label}` and the other
+  keys of the option are there to read, as at mount.
+- **A chain ends where it began.** A field whose events have already run in the
+  chain is written and goes no further. Two fields that write each other stop
+  after one round: `a` writing `{value}1` into `b`, and `b` writing `{value}2`
+  into `a`, leave `x12` and `x1` once `x` is typed into `a`.
+- **Rows it rewrites run theirs.** When a `value` assigns a list's rows, every
+  field of a row that stays whose value the rows changed runs its events, and a
+  new row's fields run theirs as they mount.
+
 #### Targeting a list
 
 A `list` is a valid target. Give it an array of objects and it becomes exactly those rows — one object per row, each key matching a field name inside the list:
@@ -497,9 +518,11 @@ knows it by, and what moved that field.
 | `mount`        | the form opened holding a value for it, from `value` or its `defaultValue`               |
 | `host`         | the host wrote a value into it after the form opened: an undo, a reset, a record swapped |
 
-One rule can set off another: a `state` that empties a field withdraws that
-field's own rules, a field a rule shows runs its rules on the value it appears
-with, and so do the fields of rows a `value` assigns or a person adds. The cause
+One rule can set off another: a field a `value` writes runs its own rules
+([What the target does with it](#what-the-target-does-with-it)), a `state` that
+empties a field withdraws that field's rules, a field a rule shows runs its
+rules on the value it appears with, and so do the fields of rows a `value`
+assigns or a person adds. The cause
 is the one at the start of the chain, however many fields it goes through, so a
 host can tell what follows from a person's choice from what the form did on
 opening, and keep the two apart -- in an undo history, say. A

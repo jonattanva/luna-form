@@ -150,9 +150,12 @@ export function useReplayedChangeEvents(
 
       applyChangeEventsRef.current(
         buildInitialSelected(hydratedValue, data, entity),
-        inherited ?? {
-          name: translateListPath(field.name),
-          source: deepEqual(held, openedRef.current.value) ? 'mount' : 'host',
+        {
+          cause: inherited ?? {
+            name: translateListPath(field.name),
+            source: deepEqual(held, openedRef.current.value) ? 'mount' : 'host',
+          },
+          visited: new Set([field.name]),
         }
       )
     })

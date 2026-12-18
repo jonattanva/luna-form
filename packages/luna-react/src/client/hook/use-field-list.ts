@@ -39,12 +39,18 @@ import {
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
 import { resolveValue } from '../lib/resolve-value'
+import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom } from './use-entry-atom'
 import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
 import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
 import { omitUnder } from '../lib/store-helper'
-import type { ValueCause, ValueChange, ValueOrigin } from '../../type'
+import type {
+  RuleChain,
+  ValueCause,
+  ValueChange,
+  ValueOrigin,
+} from '../../type'
 
 export function useFieldList(
   field: List,
@@ -435,7 +441,39 @@ export function useFieldList(
     useEntryAtom(pendingListRowsAtom, field.name)
   )
 
-  const applyRows = useEffectEvent(({ cause, report, rows }: PendingRows) => {
+  // A row that survives an assignment keeps its fields on screen, and each one
+  // whose value the assignment changed runs its change events on it, as a field
+  // a rule writes does. A row that is new runs them as it mounts. Rows the host
+  // put back are left out: their fields follow the host's value on their own.
+  const getHandles = use(FieldHandlesContext)
+  const runSurvivorRules = (
+    survivors: readonly number[],
+    previous: Readonly<Record<string, unknown>>,
+    next: Readonly<Record<string, unknown>>,
+    chain: RuleChain
+  ) => {
+    for (const stableId of survivors) {
+      for (const leaf of leaves) {
+        const key = itemKey(field.name, stableId, leaf.name)
+        if (
+          isList(leaf) ||
+          chain.visited.has(key) ||
+          deepEqual(previous[key], next[key])
+        ) {
+          continue
+        }
+
+        getHandles()
+          .get(key)
+          ?.runRules(next[key], {
+            cause: chain.cause,
+            visited: new Set([...chain.visited, key]),
+          })
+      }
+    }
+  }
+
+  const applyRows = useEffectEvent(({ chain, report, rows }: PendingRows) => {
     // What the assignment is worth once this list's own rules are applied:
     // every leaf spelled in, the count clamped to `min`/`max`, and a leaf that
     // is a list of its own carrying rows normalised against *its* fields. See
@@ -455,14 +493,13 @@ export function useFieldList(
       return
     }
 
-    const rowCause: ValueCause =
-      cause ??
-      (report?.source === 'event'
-        ? report.cause
-        : {
-            name: translatePathRef.current(field.name),
-            source: report?.source ?? 'host',
-          })
+    const rowChain: RuleChain = chain ?? {
+      cause: {
+        name: translatePathRef.current(field.name),
+        source: report?.source === 'agent' ? 'agent' : 'host',
+      },
+      visited: new Set([field.name]),
+    }
 
     // Positional reuse, so a row that survives the assignment keeps its
     // identity: React sees the same key, the inputs are not remounted, and a
@@ -515,7 +552,7 @@ export function useFieldList(
         // the inner list is not on screen to take it.
         if (isList(leaf)) {
           deliveries[key] = {
-            cause: rowCause,
+            chain: rowChain,
             report,
             rows: value as Array<Record<string, unknown>>,
           }
@@ -527,7 +564,13 @@ export function useFieldList(
       noteCount(itemsRef.current.length, nextItems.length)
     }
 
-    noteRowCause(nextItems, rowCause)
+    noteRowCause(
+      nextItems.filter((stableId) => !itemsRef.current.includes(stableId)),
+      rowChain.cause
+    )
+    const survivors = itemsRef.current.filter((stableId) =>
+      nextItems.includes(stableId)
+    )
     setValues(nextValues)
     setItems(nextItems)
 
@@ -546,6 +589,7 @@ export function useFieldList(
     // would read as a change of the user's: an undo recorded as a new edit.
     if (report) {
       emitRows(0, previousRows, assigned, report)
+      runSurvivorRules(survivors, currentValues, nextValues, rowChain)
     }
   })
 

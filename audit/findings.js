@@ -225,8 +225,8 @@ window.AUDIT = {
       sev: 'mejora',
       sevNote: 'el formulario envía un valor que su propia regla oculta',
       cat: 'contrato',
-      st: 'probado',
-      stLabel: 'Prueba fijada con test.fail',
+      st: 'corregido',
+      stLabel: 'Corregido en #225',
       audit: 'audit-2026-12-18',
       sections: [
         {
@@ -243,11 +243,11 @@ window.AUDIT = {
         },
         {
           label: 'Prueba',
-          html: '<p><code>tests/e2e/value-event-target-rules.spec.ts</code>. El primer caso pasa. El segundo está fijado con <code>test.fail</code>; sin él falla en Chromium, Firefox y WebKit en <code>toBeHidden</code> sobre <code>body</code> (recibe <code>visible</code>), con <code>kind</code> ya en «Hidden». Se quita el <code>.fail</code> con la corrección.</p>',
+          html: '<p><code>tests/e2e/value-event-target-rules.spec.ts</code>. Antes de la corrección, el segundo caso fallaba en Chromium, Firefox y WebKit en <code>toBeHidden</code> sobre <code>body</code> (recibía <code>visible</code>). Con la corrección pasa, junto con cuatro casos nuevos: el select que copia su etiqueta, el select con opciones remotas que espera a que lleguen, la fila que sobrevive a una asignación y el ciclo entre dos campos. Cada uno falla al romper a propósito la parte de la corrección que prueba.</p>',
         },
         {
-          label: 'Propuesta',
-          html: '<p>Pendiente de decisión. Qué hace el formulario cuando una regla escribe en un campo con reglas propias:</p><ul><li><b>A.</b> Corren todas sus reglas, como si alguien lo hubiera cambiado: es lo que ya pasa la primera vez, así que el comportamiento queda igual siempre. Necesita una guarda contra ciclos, como el registro de campos visitados de <code>withdrawStates</code>.</li><li><b>B.</b> Solo sus reglas de <code>state</code>, como con un valor que pone el host: sin ciclos de escritura, pero cambia lo que hoy pasa la primera vez.</li><li><b>C.</b> Ninguna: rompe el primer caso, que hoy funciona.</li></ul><p>Antes de decidir: qué pruebas y ejemplos dependen de que las reglas se encadenen, y cómo se comporta con un select (que necesita sus opciones para evaluar la regla), con filas de lista y con un ciclo armado a propósito.</p>',
+          label: 'Corrección',
+          html: '<p>Opción A: un campo que escribe una regla <code>value</code> corre todas sus reglas de <code>change</code>, como un cambio propio, en la tarea siguiente (<code>runRules</code> en el handle de cada campo, llamado desde <code>applyAutoFill</code>). Un select con opciones remotas espera a que lleguen. Las filas que sobreviven a una asignación corren las reglas de los campos cuyo valor cambió. La cadena lleva los campos visitados (<code>RuleChain</code>): un campo por el que ya pasó se escribe y no sigue.</p><p>Medido antes de elegir, con la suite e2e completa en Chromium: C (no correr nunca) rompe el primer caso; B (solo <code>state</code>) pasa la suite, pero deja mal las cadenas de <code>value</code>; A sin guarda entra en un ciclo sin fin entre dos campos que se escriben (749 escrituras en 4 s).</p>',
         },
       ],
     },

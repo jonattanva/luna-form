@@ -1,6 +1,6 @@
 import { atom } from 'jotai'
 import { createAtomStore, isUnder } from './store-helper'
-import type { ValueCause } from '../../type'
+import type { RuleChain, ValueCause } from '../../type'
 
 const store = createAtomStore<unknown>()
 
@@ -29,13 +29,13 @@ export const appliedAutoFillAtom = atom<Record<string, unknown>>({})
 // One at a time, not a record: only one field can hold the caret, so only one
 // delivery can ever be waiting on it.
 export const pendingAutoFillAtom = atom<{
-  cause: ValueCause
+  chain: RuleChain
   target: string
   value: unknown
 } | null>(null)
 
-// What set off the last write that can bring a field to run its rules without
-// a change of its own: a rule's value, rows a rule, an agent or the host
+// What set off the last write that brings a field onto the screen to run its
+// rules without a change of its own: rows a rule, an agent or the host
 // assigned, a row added by hand, a rule that shows a field. Keyed by the name
 // the write reached -- the field or the row -- and read by the run a field
 // makes when it first holds a value, so what that run sets off is reported with
