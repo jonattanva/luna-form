@@ -220,6 +220,34 @@ window.AUDIT = {
   ],
   findings: [
     {
+      code: 'FLK-03',
+      title:
+        'Una marca de agente en una fila de lista no apareció una vez en la suite completa de Chromium, con carga',
+      sev: 'optim',
+      sevNote: '1 de 3 corridas completas; 0 de 896 repeticiones dirigidas',
+      cat: 'pruebas',
+      st: 'investigar',
+      audit: 'analisis-teclas-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: "<p><code>tests/e2e/agent-tools.spec.ts:569</code>: <code>await expect(fieldOf('Note')).toHaveAttribute('data-agent-filled')</code>, después de que <code>preview_fill</code> llena la primera fila de <code>lines</code> en <code>/reactive</code>.</p>",
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Con la corrección de R-HE1 y la caja de su valor, producción con sondas, Chromium, 4 workers, <code>--retries=0</code>: falló 1 vez en la primera corrida completa (839 casos, carga 4,1 al empezar y 7,5 al terminar), con «attribute not present» a los 15 s. Las dos corridas completas siguientes, con carga 6,8–6,9, pasaron enteras. Sin reproducir: 30 de 30 corriendo el caso solo y 440 de 440 en dos corridas de la spec entera con <code>--repeat-each=8</code> y 4 workers (carga 5,5–5,7); lo mismo sobre <code>main</code>, 440 de 440 dos veces (carga 10,3). No aparece en ninguna otra corrida completa del día, con o sin la corrección. No se sabe si es de la prueba o de la aplicación.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/agent-tools.spec.ts :: should mark the field of a custom type with no name in the page</code>. Traza del fallo en el scratchpad de la sesión, sin publicar.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p>Fase 4. <b>Crear primero:</b> una corrida que lo haga fallar, con la suite completa repetida con carga o con la página frenada (<code>Emulation.setCPUThrottlingRate</code>), y la traza (<code>--trace=retain-on-failure</code>) para decidir si la marca no llegó (aplicación) o si la aserción buscó otra fila (prueba). <b>Antes:</b> 1 de 3 corridas completas. <b>Después:</b> 0 en las mismas condiciones.</p>',
+        },
+      ],
+    },
+    {
       code: 'R-HE1',
       title:
         'Cada escritura de un host controlado recalcula la entrada de todos los campos montados: una tecla cuesta más cuanto más grande es el formulario',
@@ -244,7 +272,7 @@ window.AUDIT = {
         },
         {
           label: 'Corrección',
-          html: '<p>Cada nombre tiene un átomo primitivo propio por formulario, compartido por sus lectores y soltado cuando el último se desmonta. Cuando el host escribe, se compara el registro anterior con el nuevo por identidad, bajando solo por las ramas que cambiaron, y se escriben solo los átomos de esos nombres; una clave plana igual a la ruta, que gana por diseño, se compara por su nombre. El paso del recorrido es <code>stepEntry</code>, sacado de <code>resolveEntry</code> en <code>luna-core</code>, para que las reglas vivan en un solo lugar. Un primer prototipo con oyentes propios y <code>useSyncExternalStore</code> rendía igual o peor (con carga 19–25: 6,1–8,5 ms con 1000 filas frente a 5,2–5,9) y agregaba un segundo mecanismo de suscripción; se descartó. Átomos de módulo: 14, sin cambio; desaparecen los derivados por campo (2·filas + 2).</p><p><b>Mutaciones</b>, cada una con la suite de Chromium: sin bajar por las ramas, sin claves planas o sin el nodo mismo rompen varias pruebas y el presupuesto de la fila; un árbol para todos los formularios rompe dos casos de <code>agent-tools.spec.ts</code> (el formulario que empieza de nuevo); no leer el registro al montarse rompe <code>list-nested-keep-value.spec.ts :: as it would have on screen, after the host puts back its own rows</code>; colgar el átomo del nodo que se podó rompe <code>empty-value.spec.ts :: should keep a row empty when a row above it is removed</code>, un fallo que tuvo la primera versión de la corrección y que esa prueba atrapó.</p>',
+          html: '<p>Cada nombre tiene un átomo primitivo propio por formulario, compartido por sus lectores y soltado cuando el último se desmonta. Cuando el host escribe, se compara el registro anterior con el nuevo por identidad, bajando solo por las ramas que cambiaron, y se escriben solo los átomos de esos nombres; una clave plana igual a la ruta, que gana por diseño, se compara por su nombre. El paso del recorrido es <code>stepEntry</code>, sacado de <code>resolveEntry</code> en <code>luna-core</code>, para que las reglas vivan en un solo lugar. Un primer prototipo con oyentes propios y <code>useSyncExternalStore</code> rendía igual o peor (con carga 19–25: 6,1–8,5 ms con 1000 filas frente a 5,2–5,9) y agregaba un segundo mecanismo de suscripción; se descartó. Átomos de módulo: 14, sin cambio; desaparecen los derivados por campo (2·filas + 2).</p><p><b>Mutaciones</b>, cada una con la suite de Chromium: sin bajar por las ramas, sin claves planas o sin el nodo mismo rompen varias pruebas y el presupuesto de la fila; un árbol para todos los formularios rompe dos casos de <code>agent-tools.spec.ts</code> (el formulario que empieza de nuevo); no leer el registro al montarse rompe <code>list-nested-keep-value.spec.ts :: as it would have on screen, after the host puts back its own rows</code>; colgar el átomo del nodo que se podó rompe <code>empty-value.spec.ts :: should keep a row empty when a row above it is removed</code>, un fallo que tuvo la primera versión de la corrección y que esa prueba atrapó.</p><p><b>Un valor que es una función.</b> La primera versión guardaba el valor del host tal cual en el átomo. Jotai toma una función como la lectura de un átomo, o como una actualización: con un host que escribe una función como valor de <code>plain</code> en <code>/reactive</code>, la corrección la llamaba (<code>called: 1</code>) y el campo mostraba lo que devolvía, donde <code>main</code> la tenía como valor sin llamarla. Cada entrada guarda ahora su valor en una caja, nueva solo cuando el valor cambia. Prueba: <code>tests/unit/host-value-store.spec.ts :: holds a function the host hands over as a value, without calling it</code>, que falla sin la caja.</p>',
         },
       ],
     },
