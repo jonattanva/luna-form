@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797707283838,
+  "lastUpdate": 1797707319345,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "189adf91d31a9b4a6f24dfbb232e441c095cb9c6",
-          "message": "Merge pull request #127 from jonattanva/claude/label-names-group-fields\n\nfix(label): name a group of controls after its label",
-          "timestamp": "2026-10-26T13:24:17-05:00",
-          "tree_id": "8ce9c32710682fdcc7f1ca4c0466ddaeedf08b03",
-          "url": "https://github.com/jonattanva/luna-form/commit/189adf91d31a9b4a6f24dfbb232e441c095cb9c6"
-        },
-        "date": 1793039136257,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 296,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 572,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "72da7749ca5fdc6e9047135f23e76c06f0e843e8",
           "message": "Merge pull request #131 from jonattanva/claude/fix-collapsible-preview-remove-name\n\ntest(list): name the remove button after the row label it shows",
           "timestamp": "2026-10-26T17:29:09-05:00",
@@ -9001,6 +8967,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 44.1,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e036a4141fc9402625707532c5f4d03a4aef62a9",
+          "message": "Merge pull request #230 from jonattanva/claude/list-render-keystroke\n\nperf(react): leave a list alone on a keystroke a controlled host hands back",
+          "timestamp": "2026-12-19T14:07:13-05:00",
+          "tree_id": "fc921c4328bcc6987c950492728f22aa1ffa815e",
+          "url": "https://github.com/jonattanva/luna-form/commit/e036a4141fc9402625707532c5f4d03a4aef62a9"
+        },
+        "date": 1797707319050,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 62.2,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 23.7,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 49.6,
             "unit": "ms"
           }
         ]
