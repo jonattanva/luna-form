@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797699788589,
+  "lastUpdate": 1797699821790,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "0a6eb1ab2f278c89b047d100deb3e5ddef081ec9",
-          "message": "Merge pull request #129 from jonattanva/claude/list-rows-steady-5fad83\n\nperf(list): a keystroke in a row renders no row of the list",
-          "timestamp": "2026-10-26T12:39:18-05:00",
-          "tree_id": "ddea5ff8ac2078e453301462c7cd0439c3c378e3",
-          "url": "https://github.com/jonattanva/luna-form/commit/0a6eb1ab2f278c89b047d100deb3e5ddef081ec9"
-        },
-        "date": 1793036423131,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 214,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 173,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "189adf91d31a9b4a6f24dfbb232e441c095cb9c6",
           "message": "Merge pull request #127 from jonattanva/claude/label-names-group-fields\n\nfix(label): name a group of controls after its label",
           "timestamp": "2026-10-26T13:24:17-05:00",
@@ -8996,6 +8962,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 51.8,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7a56a02374168c74ddf38fd5d1edbafaf0693fb6",
+          "message": "Merge pull request #227 from jonattanva/claude/uncontrolled-rows-transient\n\nfix(react): keep rule-given row values over the default and leave transient controls out of the submit",
+          "timestamp": "2026-12-19T12:02:16-05:00",
+          "tree_id": "7cb79f91f79355afee0fa059b6de7b815ff322e3",
+          "url": "https://github.com/jonattanva/luna-form/commit/7a56a02374168c74ddf38fd5d1edbafaf0693fb6"
+        },
+        "date": 1797699821733,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 52.1,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 18,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 44.1,
             "unit": "ms"
           }
         ]
