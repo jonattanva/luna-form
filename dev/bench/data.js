@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797710446586,
+  "lastUpdate": 1797710487246,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "b7ae4c526b419201cdfbc20b17d0263f280e732f",
-          "message": "Merge pull request #130 from jonattanva/claude/zod-optimization-react-luna-form-4ea521\n\nperf(schema): import zod as a namespace so bundlers can shake it",
-          "timestamp": "2026-10-26T19:11:50-05:00",
-          "tree_id": "cb258a50e9d1688ca5ff5233d8b0b2998594a588",
-          "url": "https://github.com/jonattanva/luna-form/commit/b7ae4c526b419201cdfbc20b17d0263f280e732f"
-        },
-        "date": 1793060353518,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 245,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 180,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "6c1cf502bce3772403a392c0bda2d15ec6ed849e",
           "message": "Merge pull request #133 from jonattanva/claude/stable-browser-benchmark\n\ntest(perf): measure the browser benchmark in-page, as a median",
           "timestamp": "2026-10-26T19:55:53-05:00",
@@ -9011,6 +8977,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 54,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3044e8eff9ddc0ff6fd1968437fdd501ccd3536f",
+          "message": "Merge pull request #233 from jonattanva/claude/value-entry-dispatch\n\nperf(react): set only the value entries a write changed",
+          "timestamp": "2026-12-19T14:59:56-05:00",
+          "tree_id": "05c92c0e4c1d724508d6c452e9200ffc7d761be1",
+          "url": "https://github.com/jonattanva/luna-form/commit/3044e8eff9ddc0ff6fd1968437fdd501ccd3536f"
+        },
+        "date": 1797710487130,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 46.9,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 14.4,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 45.1,
             "unit": "ms"
           }
         ]
