@@ -161,6 +161,19 @@ const BUDGETS: Budget[] = [
     },
   },
   {
+    id: 'list-host-keystroke',
+    title: 'a keystroke a controlled host hands back leaves a list alone',
+    // The host hands the whole record back on every keystroke, and the list is
+    // handed it too. It reads it only as it mounts, so a new record is no
+    // reason to draw it again.
+    counts: { list: 0 },
+    target: { list: 0 },
+    measure: async (page) => {
+      await openScenario(page, plainAndList(30), '/reactive')
+      return countPerKeystroke(page, 'plain')
+    },
+  },
+  {
     id: 'host-entry-row-keystroke',
     title: 'a keystroke in a row a nested host hands back works out that row',
     // A host that keeps the rows as objects hands back a new list on every

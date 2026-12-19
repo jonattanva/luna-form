@@ -1,7 +1,7 @@
 import { FieldDescription } from './field-description'
 import { InputGroup } from '../../component/input-group'
 import { renderIfExists } from '../../lib/render-If-exists'
-import { useCallback } from 'react'
+import { use, useCallback, useEffect, useRef } from 'react'
 import { useInputCore, type InputCoreProps } from '../hook/use-input-core'
 import { useValue } from '../hook/use-value'
 import { useLatest } from '../hook/use-latest'
@@ -10,6 +10,7 @@ import { useReplayedChangeEvents } from '../hook/use-replayed-change-events'
 import { deepEqual } from 'fast-equals'
 import { useSetAtom, useStore } from 'jotai'
 import { touchAtom, valueAtom } from '../lib/value-store'
+import { ListPathContext } from '../context/list-path-context'
 import {
   applyTransformToChange,
   flattenOptions,
@@ -17,6 +18,7 @@ import {
   isInput,
   isString,
   isValidValue,
+  isValue,
   prepareInputProps,
   prepareInputValue,
   transformCaret,
@@ -29,6 +31,7 @@ import {
   type InputChangeEvent,
   type InputStrategies,
 } from './input-strategies'
+import type { RuleChain } from '../../type'
 
 export function InputBase(
   props: InputCoreProps & {
@@ -75,6 +78,7 @@ export function InputBase(
 
   const { getField } = props
   const store = useStore()
+  const translateListPath = use(ListPathContext)
   const touch = useSetAtom(touchAtom)
 
   // Withheld when a `source` change event swapped the schema's array for a
@@ -158,8 +162,9 @@ export function InputBase(
       // transform rewrites all of it, not only what differs from the text the
       // control showed last.
       const shown = apply ? undefined : shownRef.current
+      const source = apply ? 'agent' : 'user'
       keepCaret(event.target, props.field, shown)
-      onValueChangeRef.current(inputValue, apply ? 'agent' : 'user', shown)
+      onValueChangeRef.current(inputValue, source, shown)
       if (!apply) {
         touch(props.field.name)
       }
@@ -173,18 +178,28 @@ export function InputBase(
       // undo what this change revealed.
       markReplayed()
 
-      // Written from outside, the events run on the next task rather than
-      // once the typing stops: there is no typing to wait for. Still through
-      // the timer, so a change that follows clears the one before it.
       if (props.field.event?.change) {
+        const chain: RuleChain = {
+          cause: {
+            name: translateListPath(props.field.name),
+            source,
+          },
+          visited: new Set([props.field.name]),
+        }
+        const runChangeEvents = (selected: unknown) =>
+          applyChangeEventsRef.current(selected, chain)
+        // Written from outside, the events run on the next task rather than
+        // once the typing stops: there is no typing to wait for. Still through
+        // the timer, so a change that follows clears the one before it.
+        const scheduleChangeEvents = apply?.immediate
+          ? (callback: () => void) => setTimeoutRef(callback, 0)
+          : setTimeoutRef
         dispatchChange({
-          applyChangeEventsRef,
           data,
           entity,
           inputValue,
-          setTimeoutRef: apply?.immediate
-            ? (callback) => setTimeoutRef(callback, 0)
-            : setTimeoutRef,
+          run: runChangeEvents,
+          setTimeoutRef: scheduleChangeEvents,
         })
       }
 
@@ -208,6 +223,7 @@ export function InputBase(
       shownRef,
       store,
       touch,
+      translateListPath,
       validated,
       valueRef,
     ]
@@ -228,6 +244,44 @@ export function InputBase(
       ? commonPropsWithOptions.options
       : undefined
 
+  // What another field's rule wrote here, run through this field's change
+  // events as part of that rule's chain: on the next task, as a value written
+  // from outside, since there is no typing to wait for. A select whose options
+  // have not come yet holds it until they have, as the run at mount does, since
+  // its events read the option and not the bare value.
+  const waitingRef = useRef<Readonly<{ chain: RuleChain; value: Value }>>(null)
+  const runRulesRef = useLatest((value: Value, chain: RuleChain) => {
+    markReplayed()
+    if (!props.field.event?.change) {
+      return
+    }
+
+    if (isValidValue(value) && !isInitialReady(props.field, value, data)) {
+      waitingRef.current = { chain, value }
+      return
+    }
+
+    waitingRef.current = null
+    const runChangeEvents = (selected: unknown) =>
+      applyChangeEventsRef.current(selected, chain)
+    const scheduleChangeEvents = (callback: () => void) =>
+      setTimeoutRef(callback, 0)
+    dispatchChange({
+      data,
+      entity,
+      inputValue: value,
+      run: runChangeEvents,
+      setTimeoutRef: scheduleChangeEvents,
+    })
+  })
+
+  useEffect(() => {
+    const waiting = waitingRef.current
+    if (waiting) {
+      runRulesRef.current(waiting.value, waiting.chain)
+    }
+  }, [data, runRulesRef])
+
   useRegisterApply(
     props.field.name,
     {
@@ -235,6 +289,11 @@ export function InputBase(
       fetching,
       locked,
       options: () => options && flattenOptions(options),
+      runRules: (value, chain) => {
+        if (isValue(value)) {
+          runRulesRef.current(value, chain)
+        }
+      },
       // What the field holds, checked as leaving it checks it, and shown when
       // the form shows errors before a submit.
       validate: () =>

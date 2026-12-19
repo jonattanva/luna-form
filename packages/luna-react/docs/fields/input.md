@@ -22,7 +22,7 @@ Luna Form's input fields inherit the standard logical properties available to al
 - **`name`** _(string, required)_: The unique identifier for the field in the form output.
 - **`type`** _(string, required)_: Evaluates the type of input to render (e.g., `"input/text"`, `"input/password"`).
 - **`label`** _(string, optional)_: The human-readable label shown to the user.
-- **`defaultValue`** _(any, optional)_: The initial value of the field when the form is mounted and no external value is provided.
+- **`defaultValue`** _(any, optional)_: The initial value of the field when the form is mounted and no external value is provided. A value the form already holds for the field when it appears counts as one: the values of a row a [`value` event](../events/change.md#1-value-action-valueevent) adds to a list stay as they were given, whether or not the host hands them back. Once the host names such a field, it decides: a key it empties or leaves out brings the default back, as for any field.
 - **`description`** _(string | object, optional)_: Help text or extra context for the form field. Supports **Markdown** (specifically links).
   - Can be a direct string.
   - Or an object payload: `{ title: string, message: string, collapsed?: boolean }`.
@@ -353,7 +353,9 @@ bound that is no number is neither: see
 [A bound that is no number](#a-bound-that-is-no-number).
 
 Like the `input/*` family, a declared `change` event on a `textarea` is
-debounced: it fires 300 ms after the last keystroke, not on every one.
+debounced: it fires 300 ms after the last keystroke, not on every one. A field
+that leaves the screen before then fires it as it goes: see
+[A field that leaves before the typing stops](../events/change.md#a-field-that-leaves-before-the-typing-stops).
 
 ---
 

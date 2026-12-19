@@ -8,7 +8,7 @@ import {
 import { useEntryAtom } from './use-entry-atom'
 import { valueAtom } from '../lib/value-store'
 import { useAtom, useStore } from 'jotai'
-import { useCallback, useEffect, useRef, useEffectEvent } from 'react'
+import { useCallback, useEffect, useRef, useEffectEvent, useState } from 'react'
 import { useHostEntry } from './use-host-entry'
 import { readEcho, rememberReport } from '../lib/late-echo'
 
@@ -27,6 +27,15 @@ export function useValue(field: Field) {
   const entryAtom = useEntryAtom(valueAtom, name)
   const [value, setValue] = useAtom(entryAtom)
   const store = useStore()
+
+  // What the form already held for this field when it came on screen: the
+  // values of a row a `value` rule added, written before its fields mount.
+  // Until the host names the field, that value is its own, and its
+  // `defaultValue` is only for a field that came with nothing. Once the host
+  // has named it, the host decides, and a key it empties or leaves out brings
+  // the default back as it does for any field.
+  const [heldOnMount] = useState(() => store.get(entryAtom))
+  const namedRef = useRef(false)
 
   // This field's entry, and nothing else.
   //
@@ -93,12 +102,20 @@ export function useValue(field: Field) {
   })
 
   const onEntryChange = useEffectEvent((found: boolean, newValue: unknown) => {
+    if (found) {
+      namedRef.current = true
+    }
+
     if (isLateEcho(found, newValue)) {
       return
     }
 
     if (isValidValue(newValue)) {
       applyValue(newValue)
+      return
+    }
+
+    if (!namedRef.current && isValidValue(heldOnMount)) {
       return
     }
 
