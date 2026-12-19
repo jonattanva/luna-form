@@ -41,8 +41,8 @@ export const InputSelectable = createInput({
       // empty, and `deepEqual([], [])` says so.
       (!inputValue || deepEqual(inputValue, valueRef.current))),
 
-  dispatchChange: ({ applyChangeEventsRef, data, entity, inputValue }) => {
-    applyChangeEventsRef.current(getEntity(inputValue, data, entity))
+  dispatchChange: ({ data, entity, inputValue, run }) => {
+    run(getEntity(inputValue, data, entity))
   },
 
   // What the mount-time replay hands to the change events: see

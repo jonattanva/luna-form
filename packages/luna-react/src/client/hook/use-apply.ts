@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { createContext, useCallback, useEffect, useRef } from 'react'
 import { useLatest } from './use-latest'
 import type { InputChangeEvent } from '../component/input-strategies'
 import type { Option, Value } from '@luna-form/core'
+import type { RuleChain } from '../../type'
 
 /**
  * How a value written from outside a field goes through it.
@@ -30,13 +31,15 @@ type Apply = (value: Value, options?: ApplyOptions) => boolean
  * change, asked whether it is locked, whether a request for its options has
  * not answered yet and which options it offers now, and validated. `validate`
  * answers the field's errors, and shows them when the form shows a person's
- * as they write or leave a field.
+ * as they write or leave a field. `runRules` runs the field's change events on
+ * a value another field's rule wrote into it, as part of that rule's chain.
  */
 export type FieldHandle = Readonly<{
   apply: Apply
   isFetching: () => boolean
   isLocked: () => boolean
   options: () => readonly Option[] | undefined
+  runRules: (value: unknown, chain: RuleChain) => void
   validate: () => readonly string[]
 }>
 
@@ -67,12 +70,21 @@ export function useApplyRegistry() {
   return [onRegisterApply, getHandles] as const
 }
 
+/**
+ * The registry's reader, for what reaches a field from inside the form: a rule
+ * that writes a field runs that field's change events through its handle.
+ */
+export const FieldHandlesContext = createContext<
+  () => ReadonlyMap<string, FieldHandle>
+>(() => new Map())
+
 /** What a field hands `useRegisterApply`, read afresh on every call. */
 export type FieldParts = Readonly<{
   change: (event: InputChangeEvent, apply?: ApplyOptions) => boolean
   fetching: boolean
   locked: boolean
   options: () => readonly Option[] | undefined
+  runRules: (value: unknown, chain: RuleChain) => void
   validate: () => readonly string[]
 }>
 
@@ -102,6 +114,7 @@ export function useRegisterApply(
       isFetching: () => partsRef.current.fetching,
       isLocked: () => partsRef.current.locked,
       options: () => partsRef.current.options(),
+      runRules: (value, chain) => partsRef.current.runRules(value, chain),
       validate: () => partsRef.current.validate(),
     })
   }, [name, onRegisterApply, partsRef])

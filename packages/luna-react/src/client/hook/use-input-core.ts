@@ -13,6 +13,7 @@ import {
 import {
   appliedAutoFillAtom,
   pendingAutoFillAtom,
+  ruleCauseAtom,
   valueAtom,
 } from '../lib/value-store'
 import { deepEqual } from 'fast-equals'
@@ -48,18 +49,21 @@ import {
   type DataSource,
   type Field,
   type FieldState,
+  hasOwn,
   type Schema,
   type Value,
   validateCustom,
   type Localization,
 } from '@luna-form/core'
-import type { Config, InputChange, ValueSource } from '../../type'
-import type { FieldHandle } from './use-apply'
+import type { Config, InputChange, RuleChain, ValueCause } from '../../type'
+import { FieldHandlesContext, type FieldHandle } from './use-apply'
 
 // One run of `state` rules, from the change that started it to the last field
 // it emptied. `visited` holds each field whose rules ran, so a chain that loops
-// back on itself ends; `fromHost` says whether the host's own value set it off.
+// back on itself ends; `fromHost` says whether the host's own value set it off;
+// `cause` is what set it off, and every report the run makes carries it.
 type StatePass = Readonly<{
+  cause: ValueCause
   fromHost: boolean
   visited: Set<string>
 }>
@@ -123,7 +127,13 @@ export function useInputCore(
   const store = useStore()
   const entity = props.field.advanced?.entity
 
-  const setTimeoutRef = useTimeout()
+  // What the field's change still owes when it leaves the screen is done if its
+  // value is still in the form. A transient field keeps none, and always acts.
+  const setTimeoutRef = useTimeout(
+    () =>
+      props.field.advanced?.transient === true ||
+      hasOwn(store.get(valueAtom), props.field.name)
+  )
   const [, startTransition] = useTransition()
 
   // Translates consumer-facing names from the list's stable id to the item's
@@ -131,6 +141,7 @@ export function useInputCore(
   // rows of a list around this field move, and only then: exactly when the
   // name the control carries has to change with them.
   const translateListPath = use(ListPathContext)
+  const getHandles = use(FieldHandlesContext)
 
   const { noteReported, setValue, value, setSource } = deps
 
@@ -147,6 +158,7 @@ export function useInputCore(
   const setPendingAutoFill = useSetAtom(pendingAutoFillAtom)
   const setPendingListRows = useSetAtom(pendingListRowsAtom)
   const setHeldListRows = useSetAtom(heldListRowsAtom)
+  const setRuleCause = useSetAtom(ruleCauseAtom)
 
   const schema = useInput(props.field, {
     lang: props.localization?.lang,
@@ -209,6 +221,12 @@ export function useInputCore(
     }
   }
 
+  // What set off a write that can bring `name` to run its own rules without a
+  // change of its own. See `ruleCauseAtom`.
+  function noteCause(name: string, cause: ValueCause) {
+    setRuleCause((previous) => ({ ...previous, [name]: cause }))
+  }
+
   // Names a target's new value for the consumer. What writes or clears a
   // target is a change event of another field, so that is the source it names.
   //
@@ -218,7 +236,7 @@ export function useInputCore(
   // unmount anyway. `translateListPath` is what turns a list's stable id back
   // into the position the consumer addresses rows by, and forgetting it is the
   // reason this lives in one place instead of at each call.
-  function reportTarget(target: string, value: unknown) {
+  function reportTarget(target: string, value: unknown, cause: ValueCause) {
     if (!props.onValueChange) {
       return
     }
@@ -226,6 +244,7 @@ export function useInputCore(
     const field = props.getField(target)
     if (field) {
       props.onValueChange({
+        cause,
         name: translateListPath(target),
         source: 'event',
         type: field.type,
@@ -236,7 +255,13 @@ export function useInputCore(
 
   // Writes an auto-filled value to a target and records it as ours, so a later
   // pass can still tell it apart from something the user typed.
-  function applyAutoFill(target: string, value: unknown) {
+  //
+  // The target then runs its own change events on the value, as it would on a
+  // change of its own, so what they reveal, hide or write follows the value
+  // whoever wrote it. Within the chain that wrote it: a target whose rules have
+  // already run in it is written and goes no further, or two fields writing
+  // each other would never stop.
+  function applyAutoFill(target: string, value: unknown, chain: RuleChain) {
     setValues((previous) => ({
       ...previous,
       [target]: value,
@@ -251,7 +276,16 @@ export function useInputCore(
     // never learns about the target's new value, so on reload (or any
     // re-render that drops the internal atom in favor of the value
     // prop) the auto-filled data is lost (Bug B).
-    reportTarget(target, value)
+    reportTarget(target, value, chain.cause)
+
+    if (!chain.visited.has(target)) {
+      getHandles()
+        .get(target)
+        ?.runRules(value, {
+          cause: chain.cause,
+          visited: new Set([...chain.visited, target]),
+        })
+    }
   }
 
   // Takes a hidden target's value out of the form and tells the consumer it is
@@ -279,7 +313,7 @@ export function useInputCore(
   // A user's change keeps announcing everything it empties: the host may not
   // have caught up with what the form reported a moment ago, and a value it
   // missed would come back from it.
-  function clearTargets(targets: string[], fromHost: boolean): string[] {
+  function clearTargets(targets: string[], pass: StatePass): string[] {
     const previous = store.get(valueAtom) as Record<string, unknown>
 
     // A target takes everything under it with it. See `isUnder`.
@@ -302,14 +336,14 @@ export function useInputCore(
       return cleared
     }
 
-    const held = fromHost ? store.get(hostValueAtom) : null
+    const held = pass.fromHost ? store.get(hostValueAtom) : null
 
     for (const key of cleared) {
       if (held && !holds(held, key)) {
         continue
       }
 
-      reportTarget(key, undefined)
+      reportTarget(key, undefined, pass.cause)
     }
 
     return cleared
@@ -320,6 +354,15 @@ export function useInputCore(
   function holds(record: Record<string, unknown>, key: string): boolean {
     const entry = resolveEntry(translateListPath(key), record)
     return entry.found && isValidValue(entry.value)
+  }
+
+  // Whether the host's record names a key at all, empty included.
+  function carries(key: string): boolean {
+    const record = store.get(hostValueAtom)
+    if (!record) {
+      return false
+    }
+    return resolveEntry(translateListPath(key), record).found
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field
@@ -333,6 +376,12 @@ export function useInputCore(
     pass: StatePass
   ) {
     const newTargets = targets.map((target) => resolveTarget(target, from))
+
+    // A target this shows runs its own rules once it is on screen holding a
+    // value, and what they do is this run's doing.
+    for (const target of newTargets) {
+      noteCause(target, pass.cause)
+    }
 
     setFieldStates((previous) => {
       if (state) {
@@ -381,7 +430,7 @@ export function useInputCore(
     })
 
     if (targetsToClear.length > 0) {
-      withdrawStates(clearTargets(targetsToClear, pass.fromHost), pass)
+      withdrawStates(clearTargets(targetsToClear, pass), pass)
     }
   }
 
@@ -427,10 +476,12 @@ export function useInputCore(
   function applyStates(
     selected: unknown,
     states: Parameters<typeof handleStateEvent>[1],
+    cause: ValueCause,
     fromHost: boolean
   ) {
     handleStateEvent(selected, states, (targets, state) => {
       applyState(props.field.name, targets, state, {
+        cause,
         fromHost,
         visited: new Set([props.field.name]),
       })
@@ -452,7 +503,7 @@ export function useInputCore(
   // change wrote is rewritten, and the text it kept stays as it was. `source`
   // is who made the change, for the consumer.
   const onValueChangeRef = useLatest(
-    (value: Value, source: ValueSource, shown?: string) => {
+    (value: Value, source: 'agent' | 'user', shown?: string) => {
       // A transient field acts and keeps nothing: neither its own stored value
       // nor a word to the consumer. Its change events still go out -- they are
       // the only reason it exists -- so this returns before the two writes and
@@ -485,119 +536,142 @@ export function useInputCore(
 
   // The same, read from `onChange` and from the mount-time run of
   // `useReplayedChangeEvents`. Both reach it after the commit it belongs to: a
-  // layout effect is written before any effect of that commit runs.
-  const applyChangeEventsRef = useLatest((selected: unknown) => {
-    const events = props.field.event?.change
-    if (!events) {
-      return
-    }
+  // layout effect is written before any effect of that commit runs. `chain` is
+  // the run this one belongs to: every report it makes carries its cause.
+  const applyChangeEventsRef = useLatest(
+    (selected: unknown, chain: RuleChain) => {
+      const events = props.field.event?.change
+      if (!events) {
+        return
+      }
 
-    // A filter in a payload formats in the form's language, as in a label.
-    const language = renderOptions(props.localization?.lang)
+      // A filter in a payload formats in the form's language, as in a label.
+      const language = renderOptions(props.localization?.lang)
 
-    handleProxyEvent(events, ({ sources, states, values }) => {
-      startTransition(() => {
-        handleSourceEvent(
+      handleProxyEvent(events, ({ sources, states, values }) => {
+        startTransition(() => {
+          handleSourceEvent(
+            selected,
+            sources,
+            (target, source) => {
+              setSource(resolveTarget(target, props.field.name), source)
+            },
+            language
+          )
+
+          applyStates(selected, states, chain.cause, false)
+        })
+
+        // Outside the transition on purpose. Everything above rearranges the
+        // form -- fields appearing, options being refetched -- and is better
+        // interrupted than rushed. This one writes into a field the user may be
+        // reaching for, and the focus test below is a decision about *now*, so it
+        // has to be painted now: as a transition React commits it whenever it
+        // likes -- 200ms later on a crowded form -- and by then the caret can be
+        // in the target. Writing a controlled input's value while it has focus
+        // collapses the selection to the end of the new text, so what is typed
+        // next lands behind it (`customeremail` + `customer_email`).
+        //
+        // Same work either way, once per debounced batch: what changes is the
+        // lane. It also splits the batch in two commits, so an event that both
+        // fills a field and hides it now paints the value first.
+        handleValueEvent(
           selected,
-          sources,
-          (target, source) => {
-            setSource(resolveTarget(target, props.field.name), source)
+          values,
+          (target, candidate, options) => {
+            const newTarget = resolveTarget(target, props.field.name)
+
+            // A list is written by handing its rows over, not by setting a value.
+            // It holds nothing under its own name -- its values are flat keys of
+            // the form `list.<id>.<leaf>` -- and how many rows it has is state
+            // inside the component that renders it, which is the only thing that
+            // can grow or shrink it. See `list-store`.
+            //
+            // Everything below is about a single value and does not carry over: a
+            // list has no `transform`, cannot hold the caret, and gives
+            // `onlyIfTargetEmpty` nothing to call empty. So this returns either
+            // way -- a candidate that is not a list's worth of rows is a
+            // definition pointing a list at the wrong shape, and there is no
+            // sensible second place to put it.
+            if (store.get(mountedListsAtom)[newTarget]) {
+              if (isRows(candidate)) {
+                setPendingListRows((previous) => ({
+                  ...previous,
+                  [newTarget]: {
+                    chain,
+                    report: { cause: chain.cause, source: 'event' },
+                    rows: candidate,
+                  },
+                }))
+              }
+              return
+            }
+
+            // Held the way the target holds a value it is given, a date as
+            // `yyyy-MM-dd`, so a value the user did not type is no different.
+            const transform = getTransform(newTarget)
+            const targetField = props.getField(newTarget)
+            const written = transform
+              ? applyTransform(candidate, transform)
+              : candidate
+            const transformed = targetField
+              ? holdValue(targetField, written)
+              : written
+
+            const previousValues = store.get(valueAtom) as Record<
+              string,
+              unknown
+            >
+            const current = previousValues[newTarget]
+
+            // Only honor `onlyIfTargetEmpty` when the user has actually changed
+            // the target since our last auto-fill. If `current` still equals the
+            // value we wrote, the field is still in "auto-fill" mode and we
+            // should keep mirroring the source — otherwise targets with
+            // transforms freeze after the first character (Bug A).
+            if (options.onlyIfTargetEmpty && !isEmpty(current)) {
+              const applied = store.get(appliedAutoFillAtom)[newTarget]
+              if (!Object.is(applied, current)) {
+                return
+              }
+            }
+
+            // A run the form opening or the host set off takes the host's
+            // record as the last word: a target it holds empty was emptied by
+            // someone, and is not filled in again. One it never held is.
+            const fromRecord =
+              chain.cause.source === 'mount' || chain.cause.source === 'host'
+            if (options.onlyIfTargetEmpty && fromRecord && carries(newTarget)) {
+              return
+            }
+
+            // Equal, not identical: a range is an array, held anew each time.
+            if (deepEqual(transformed, current)) {
+              return
+            }
+
+            // Held back rather than written, because the user is inside the
+            // target: setting a controlled input's value while it has focus
+            // collapses the selection to the end of the new text, so everything
+            // typed next lands behind it -- `customeremail` + `customer_email`.
+            // `onBlur` releases this the moment they leave the field, so the
+            // auto-fill is postponed, never dropped (Bug C).
+            if (isFieldFocused(newTarget, store.get(mountedListsAtom))) {
+              setPendingAutoFill({
+                chain,
+                target: newTarget,
+                value: transformed,
+              })
+              return
+            }
+
+            applyAutoFill(newTarget, transformed, chain)
           },
           language
         )
-
-        applyStates(selected, states, false)
       })
-
-      // Outside the transition on purpose. Everything above rearranges the
-      // form -- fields appearing, options being refetched -- and is better
-      // interrupted than rushed. This one writes into a field the user may be
-      // reaching for, and the focus test below is a decision about *now*, so it
-      // has to be painted now: as a transition React commits it whenever it
-      // likes -- 200ms later on a crowded form -- and by then the caret can be
-      // in the target. Writing a controlled input's value while it has focus
-      // collapses the selection to the end of the new text, so what is typed
-      // next lands behind it (`customeremail` + `customer_email`).
-      //
-      // Same work either way, once per debounced batch: what changes is the
-      // lane. It also splits the batch in two commits, so an event that both
-      // fills a field and hides it now paints the value first.
-      handleValueEvent(
-        selected,
-        values,
-        (target, candidate, options) => {
-          const newTarget = resolveTarget(target, props.field.name)
-
-          // A list is written by handing its rows over, not by setting a value.
-          // It holds nothing under its own name -- its values are flat keys of
-          // the form `list.<id>.<leaf>` -- and how many rows it has is state
-          // inside the component that renders it, which is the only thing that
-          // can grow or shrink it. See `list-store`.
-          //
-          // Everything below is about a single value and does not carry over: a
-          // list has no `transform`, cannot hold the caret, and gives
-          // `onlyIfTargetEmpty` nothing to call empty. So this returns either
-          // way -- a candidate that is not a list's worth of rows is a
-          // definition pointing a list at the wrong shape, and there is no
-          // sensible second place to put it.
-          if (store.get(mountedListsAtom)[newTarget]) {
-            if (isRows(candidate)) {
-              setPendingListRows((previous) => ({
-                ...previous,
-                [newTarget]: { rows: candidate, source: 'event' },
-              }))
-            }
-            return
-          }
-
-          // Held the way the target holds a value it is given, a date as
-          // `yyyy-MM-dd`, so a value the user did not type is no different.
-          const transform = getTransform(newTarget)
-          const targetField = props.getField(newTarget)
-          const written = transform
-            ? applyTransform(candidate, transform)
-            : candidate
-          const transformed = targetField
-            ? holdValue(targetField, written)
-            : written
-
-          const previousValues = store.get(valueAtom) as Record<string, unknown>
-          const current = previousValues[newTarget]
-
-          // Only honor `onlyIfTargetEmpty` when the user has actually changed
-          // the target since our last auto-fill. If `current` still equals the
-          // value we wrote, the field is still in "auto-fill" mode and we
-          // should keep mirroring the source — otherwise targets with
-          // transforms freeze after the first character (Bug A).
-          if (options.onlyIfTargetEmpty && !isEmpty(current)) {
-            const applied = store.get(appliedAutoFillAtom)[newTarget]
-            if (!Object.is(applied, current)) {
-              return
-            }
-          }
-
-          // Equal, not identical: a range is an array, held anew each time.
-          if (deepEqual(transformed, current)) {
-            return
-          }
-
-          // Held back rather than written, because the user is inside the
-          // target: setting a controlled input's value while it has focus
-          // collapses the selection to the end of the new text, so everything
-          // typed next lands behind it -- `customeremail` + `customer_email`.
-          // `onBlur` releases this the moment they leave the field, so the
-          // auto-fill is postponed, never dropped (Bug C).
-          if (isFieldFocused(newTarget, store.get(mountedListsAtom))) {
-            setPendingAutoFill({ target: newTarget, value: transformed })
-            return
-          }
-
-          applyAutoFill(newTarget, transformed)
-        },
-        language
-      )
-    })
-  })
+    }
+  )
 
   // The `state` rules alone, for a value the host put in the field rather than
   // one the user chose: an undo, a reset. What is revealed and hidden has to
@@ -605,18 +679,20 @@ export function useInputCore(
   // it no longer holds. The other actions stay with a change: a `value` action
   // would write into a host that has just said what every field holds, and a
   // `source` fetches for a choice someone made, not for one put back.
-  const applyStateEventsRef = useLatest((selected: unknown) => {
-    const events = props.field.event?.change
-    if (!events) {
-      return
-    }
+  const applyStateEventsRef = useLatest(
+    (selected: unknown, cause: ValueCause) => {
+      const events = props.field.event?.change
+      if (!events) {
+        return
+      }
 
-    handleProxyEvent(events, ({ states }) => {
-      startTransition(() => {
-        applyStates(selected, states, true)
+      handleProxyEvent(events, ({ states }) => {
+        startTransition(() => {
+          applyStates(selected, states, cause, true)
+        })
       })
-    })
-  })
+    }
+  )
 
   // `Value`, not `string`: a `chips` field validates the array it holds, and
   // `getSchema` already builds it one that reads arrays (`getArraySchema`
@@ -667,7 +743,7 @@ export function useInputCore(
     // Only if the field is still untouched. Whatever the user typed while the
     // auto-fill was parked is theirs, and outranks it.
     if (isEmpty(store.get(valueAtom)[pending.target])) {
-      applyAutoFill(pending.target, pending.value)
+      applyAutoFill(pending.target, pending.value, pending.chain)
     }
   })
 

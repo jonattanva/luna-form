@@ -310,7 +310,10 @@ function createFormHost(
       }
       store().set(pendingListRowsAtom, {
         ...store().get(pendingListRowsAtom),
-        [name]: { rows: rows.map((row) => ({ ...row })), source: 'agent' },
+        [name]: {
+          report: { source: 'agent' },
+          rows: rows.map((row) => ({ ...row })),
+        },
       })
       return true
     },

@@ -58,10 +58,10 @@ export type InputStrategies = Readonly<{
 
   dispatchChange: (
     ctx: Readonly<{
-      applyChangeEventsRef: React.RefObject<(s: unknown) => void>
       data: Nullable<unknown[]>
       entity?: string
       inputValue: Value
+      run: (selected: unknown) => void
       setTimeoutRef: (cb: () => void, ms: number) => void
     }>
   ) => void
@@ -85,12 +85,12 @@ export type InputStrategies = Readonly<{
  * since there is no option behind it.
  */
 export const dispatchTypedChange: InputStrategies['dispatchChange'] = ({
-  applyChangeEventsRef,
   inputValue,
+  run,
   setTimeoutRef,
 }) => {
   setTimeoutRef(() => {
-    applyChangeEventsRef.current({ value: inputValue })
+    run({ value: inputValue })
   }, 300)
 }
 
