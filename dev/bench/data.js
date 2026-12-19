@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797659744169,
+  "lastUpdate": 1797659788455,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "e05d0377af5a70c4fc595bba89e67cbd145ce8c5",
-          "message": "Merge pull request #126 from jonattanva/claude/host-put-back-defaults\n\nfix(state): tell a host putting values back only about what it holds",
-          "timestamp": "2026-10-25T23:58:07-05:00",
-          "tree_id": "b8ae9183abb6eb578935129679603720fa2d2f85",
-          "url": "https://github.com/jonattanva/luna-form/commit/e05d0377af5a70c4fc595bba89e67cbd145ce8c5"
-        },
-        "date": 1792990931021,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 232,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 156,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan Velasquez",
             "username": "jonattanva"
           },
@@ -8981,6 +8947,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 32.8,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a98f409a0df58ecf589c88f7b37f85534fcf656d",
+          "message": "Merge pull request #226 from jonattanva/claude/value-change-cause\n\nfeat(react): say what set off a write a change event makes",
+          "timestamp": "2026-12-19T00:54:55-05:00",
+          "tree_id": "dc8066b55fd2aa09db6a1613d3f12c32271bb3de",
+          "url": "https://github.com/jonattanva/luna-form/commit/a98f409a0df58ecf589c88f7b37f85534fcf656d"
+        },
+        "date": 1797659788420,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 47.1,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 17.2,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 37.5,
             "unit": "ms"
           }
         ]
