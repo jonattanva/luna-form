@@ -49,6 +49,7 @@ import {
   type DataSource,
   type Field,
   type FieldState,
+  hasOwn,
   type Schema,
   type Value,
   validateCustom,
@@ -126,7 +127,13 @@ export function useInputCore(
   const store = useStore()
   const entity = props.field.advanced?.entity
 
-  const setTimeoutRef = useTimeout()
+  // What the field's change still owes when it leaves the screen is done if its
+  // value is still in the form. A transient field keeps none, and always acts.
+  const setTimeoutRef = useTimeout(
+    () =>
+      props.field.advanced?.transient === true ||
+      hasOwn(store.get(valueAtom), props.field.name)
+  )
   const [, startTransition] = useTransition()
 
   // Translates consumer-facing names from the list's stable id to the item's
@@ -347,6 +354,15 @@ export function useInputCore(
   function holds(record: Record<string, unknown>, key: string): boolean {
     const entry = resolveEntry(translateListPath(key), record)
     return entry.found && isValidValue(entry.value)
+  }
+
+  // Whether the host's record names a key at all, empty included.
+  function carries(key: string): boolean {
+    const record = store.get(hostValueAtom)
+    if (!record) {
+      return false
+    }
+    return resolveEntry(translateListPath(key), record).found
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field
@@ -618,6 +634,15 @@ export function useInputCore(
               if (!Object.is(applied, current)) {
                 return
               }
+            }
+
+            // A run the form opening or the host set off takes the host's
+            // record as the last word: a target it holds empty was emptied by
+            // someone, and is not filled in again. One it never held is.
+            const fromRecord =
+              chain.cause.source === 'mount' || chain.cause.source === 'host'
+            if (options.onlyIfTargetEmpty && fromRecord && carries(newTarget)) {
+              return
             }
 
             // Equal, not identical: a range is an array, held anew each time.
