@@ -40,7 +40,7 @@ test.describe('List - Duplicate Preview Keys', { tag: ['@e2e'] }, () => {
     // Both items have the same name "Same Name" which is used as preview label
     // In collapsed mode, the preview is visible in the row header
     // Use the role-based selector to be more robust
-    const previews = page.getByText('Same Name')
+    const previews = page.getByText('Same Name', { exact: true })
     await expect(previews).toHaveCount(2)
 
     // Check if both are visible

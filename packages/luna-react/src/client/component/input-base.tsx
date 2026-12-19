@@ -177,9 +177,6 @@ export function InputBase(
       // undo what this change revealed.
       markReplayed()
 
-      // Written from outside, the events run on the next task rather than
-      // once the typing stops: there is no typing to wait for. Still through
-      // the timer, so a change that follows clears the one before it.
       if (props.field.event?.change) {
         const chain: RuleChain = {
           cause: {
@@ -188,14 +185,20 @@ export function InputBase(
           },
           visited: new Set([props.field.name]),
         }
+        const runChangeEvents = (selected: unknown) =>
+          applyChangeEventsRef.current(selected, chain)
+        // Written from outside, the events run on the next task rather than
+        // once the typing stops: there is no typing to wait for. Still through
+        // the timer, so a change that follows clears the one before it.
+        const scheduleChangeEvents = apply?.immediate
+          ? (callback: () => void) => setTimeoutRef(callback, 0)
+          : setTimeoutRef
         dispatchChange({
           data,
           entity,
           inputValue,
-          run: (selected) => applyChangeEventsRef.current(selected, chain),
-          setTimeoutRef: apply?.immediate
-            ? (callback) => setTimeoutRef(callback, 0)
-            : setTimeoutRef,
+          run: runChangeEvents,
+          setTimeoutRef: scheduleChangeEvents,
         })
       }
 
