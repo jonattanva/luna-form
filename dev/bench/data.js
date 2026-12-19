@@ -1,62 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797540457012,
+  "lastUpdate": 1797656063658,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "72da7749ca5fdc6e9047135f23e76c06f0e843e8",
-          "message": "Merge pull request #131 from jonattanva/claude/fix-collapsible-preview-remove-name\n\ntest(list): name the remove button after the row label it shows",
-          "timestamp": "2026-10-26T17:29:09-05:00",
-          "tree_id": "880877dc0a432536ef11e00c358c98bd68da87d7",
-          "url": "https://github.com/jonattanva/luna-form/commit/72da7749ca5fdc6e9047135f23e76c06f0e843e8"
-        },
-        "date": 1793053791404,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "prepare: simple form (10 fields)",
-            "value": 0.00020939673999999996,
-            "unit": "ms"
-          },
-          {
-            "name": "prepare: large form (50 fields)",
-            "value": 0.0006579489800000004,
-            "unit": "ms"
-          },
-          {
-            "name": "prepare: large form (50 fields) with definition",
-            "value": 0.00009888230000000022,
-            "unit": "ms"
-          },
-          {
-            "name": "prepare: sections (3 sections x 10 fields)",
-            "value": 0.00022375293999999998,
-            "unit": "ms"
-          },
-          {
-            "name": "prepare: sections (5 sections x 20 fields)",
-            "value": 0.0003748244400000004,
-            "unit": "ms"
-          },
-          {
-            "name": "resolveRefs: array with $ref (20 items)",
-            "value": 0.01300399948,
-            "unit": "ms"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -5399,6 +5345,60 @@ window.BENCHMARK_DATA = {
           {
             "name": "resolveRefs: array with $ref (20 items)",
             "value": 0.01608636274,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fa324b75f3d823befae28b42479f59b3f6591648",
+          "message": "Merge pull request #228 from jonattanva/claude/flk-editor-text\n\ntest(e2e): match form text exactly, not the code editor's JSON",
+          "timestamp": "2026-12-18T23:53:45-05:00",
+          "tree_id": "f9f9f660e01f9abcc96fdad342182b15c21b0241",
+          "url": "https://github.com/jonattanva/luna-form/commit/fa324b75f3d823befae28b42479f59b3f6591648"
+        },
+        "date": 1797656062466,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "prepare: simple form (10 fields)",
+            "value": 0.000279182219999999,
+            "unit": "ms"
+          },
+          {
+            "name": "prepare: large form (50 fields)",
+            "value": 0.0009688468599999999,
+            "unit": "ms"
+          },
+          {
+            "name": "prepare: large form (50 fields) with definition",
+            "value": 0.00013635526000000027,
+            "unit": "ms"
+          },
+          {
+            "name": "prepare: sections (3 sections x 10 fields)",
+            "value": 0.0003658149199999991,
+            "unit": "ms"
+          },
+          {
+            "name": "prepare: sections (5 sections x 20 fields)",
+            "value": 0.0005650077599999997,
+            "unit": "ms"
+          },
+          {
+            "name": "resolveRefs: array with $ref (20 items)",
+            "value": 0.021717009279999998,
             "unit": "ms"
           }
         ]
