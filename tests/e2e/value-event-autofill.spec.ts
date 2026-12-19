@@ -37,14 +37,9 @@ async function typeWithoutFocusing(page: Page, name: string, text: string) {
 
 // Types into a field and, in the same task, presses `button`: the field leaves
 // the screen long before the 300ms a typed field waits for the typing to stop.
-async function typeThenPress(
-  page: Page,
-  name: string,
-  text: string,
-  button: Locator
-) {
+async function typeThenPress(name: string, text: string, button: Locator) {
   const pressed = await button.elementHandle()
-  await page.evaluate(
+  await button.page().evaluate(
     ({ name, pressed, text }) => {
       const setValue = Object.getOwnPropertyDescriptor(
         window.HTMLInputElement.prototype,
@@ -502,7 +497,6 @@ test.describe(
       )
 
       await typeThenPress(
-        page,
         'field.0.label',
         'Customer phone',
         page.getByRole('button', { name: 'Open b', exact: true })
@@ -545,7 +539,6 @@ test.describe(
       await page.getByRole('button', { name: 'Open a', exact: true }).click()
 
       await typeThenPress(
-        page,
         'label',
         'Customer phone',
         page.getByRole('button', { name: 'Open b', exact: true })
@@ -648,7 +641,6 @@ test.describe(
       )
 
       await typeThenPress(
-        page,
         'field.1.label',
         'Second',
         page.getByRole('button', {
