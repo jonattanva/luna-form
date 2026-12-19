@@ -217,6 +217,42 @@ window.AUDIT = {
         '<div class="table-wrap"><table><thead><tr><th>Mediana por tecla (p90)</th><th>30 filas</th><th>200 filas</th><th>1000 filas</th></tr></thead><tbody><tr><td><code>main</code></td><td>0,3–0,4 ms (0,4–0,6)</td><td>1,1–1,2 ms (2,0–2,4)</td><td>7,3–8,8 ms (9,7–11,5)</td></tr><tr><td>Con la lista en <code>memo</code> (R-LH1, #230)</td><td>0,3 ms (0,4)</td><td>0,9–1,0 ms (1,8–1,9)</td><td>6,0–7,4 ms (9,2–10,5)</td></tr><tr><td>Con esta corrección</td><td>0,3 ms (0,4)</td><td>0,7–0,9 ms (1,2–1,5)</td><td>3,0–3,5 ms (5,9–6,7)</td></tr><tr><td>Con las dos</td><td>0,3 ms (0,3–0,4)</td><td>0,6–1,0 ms (0,7–1,2)</td><td>2,2–3,0 ms (5,5–6,4)</td></tr></tbody></table></div>' +
         '<p><b>1 hallazgo:</b> cada campo derivaba su entrada en el registro del host del registro entero, y cada escritura del host las recalculaba todas (R-HE1). El perfil de CPU con la corrección muestra el mismo patrón en el almacén de valores del formulario, que queda para el análisis de Jotai.</p>',
     },
+    {
+      id: 'audit-2026-12-18-stack',
+      title:
+        'Auditoría de los cambios que esperan PR (cause, BUG-05, desmontes y FLK-02)',
+      date: '2026-12-18',
+      summary:
+        '<p>Auditoría de lo que todavía no tiene PR, sobre el árbol que queda al integrarlo todo: <code>claude/keep-stored-empty-target</code> (<code>551ae0e</code>, con <code>9a33fd4</code>, <code>6fca02a</code> y <code>d68869a</code> debajo) con <code>claude/flk-editor-text</code> (<code>150f4b5</code>) fusionada, comparado con <code>main</code> (<code>eedd50c</code>). La librería cambia 14 archivos (+563 −188). Las ramas chocan en <code>audit/findings.js</code> al fusionarse, porque las dos agregan una auditoría y un hallazgo en el mismo lugar: se resuelve conservando los dos lados.</p>' +
+        '<div class="table-wrap"><table><thead><tr><th>Qué</th><th>Resultado</th><th>Condiciones</th></tr></thead><tbody>' +
+        '<tr><td>Suite e2e completa</td><td>2538 de 2538 (842 Chromium, 1682 Firefox y WebKit, 14 WebMCP)</td><td>Chromium y WebMCP sobre <code>next dev</code>, Firefox y WebKit sobre <code>next start</code>, como CI; <code>--workers=4 --retries=0</code>; carga de 2,7 a 9,3</td></tr>' +
+        '<tr><td>Presupuestos <code>@render</code></td><td>16 de 16, sin cambios</td><td>producción con sondas (<code>--strict</code>), Chromium, 1 worker</td></tr>' +
+        '<tr><td>Renders de reglas, por interacción</td><td>iguales a <code>main</code>; solo <code>lookup</code> baja de 12 a 11 al asignar tres filas</td><td>regla <code>value</code> al escribir, regla <code>state</code> que oculta y muestra, regla que asigna 3 filas, fila agregada a mano; 20 campos más; <code>/reactive</code>; 5 corridas por caso, sin variación</td></tr>' +
+        '<tr><td>Bundle total</td><td>434,7 → 439,7 kB (+4,95), margen 10,3 kB de 450</td><td>mismo cálculo que el job <code>bundle-size</code></td></tr>' +
+        '<tr><td>Camino principal, gzip</td><td>33,5 → 34,4 kB (+0,88), margen 15,6 kB de 50</td><td>ídem</td></tr>' +
+        '<tr><td>Herramientas del agente, gzip</td><td>15,5 → 15,6 kB (+0,01), margen 9,4 kB de 25</td><td>ídem</td></tr>' +
+        '<tr><td>Átomos de la librería</td><td>14 → 15: <code>ruleCauseAtom</code></td><td>8 <code>atom</code> y 6 <code>createAtomStore</code> en <code>main</code></td></tr>' +
+        '<tr><td><code>knip</code></td><td>sin hallazgos</td><td></td></tr>' +
+        '</tbody></table></div>' +
+        '<p>Se probaron y no se sostienen: que una causa anotada por una regla <code>state</code> o por una fila agregada a mano etiquete mal una escritura posterior del host (el host recibe <code>host</code> en Chromium y Firefox); que un nombre de campo <code>__proto__</code> toque el prototipo del registro de causas; que la regla pendiente que corre al desmontar se dispare mal en el doble montaje de StrictMode (la suite de Chromium corre en <code>next dev</code>). Las 8 pruebas de <code>value-change-cause.spec.ts</code> que no dependen de que el host escriba pasan igual en <code>/</code>, un host no controlado.</p>' +
+        '<p><b>3 hallazgos, ninguno crítico, y 1 punto investigado y descartado:</b> uno de las ramas, la nota del CHANGELOG sobre <code>ValueChange</code> (C-VC1), y dos de <code>main</code> encontrados al probar el host no controlado: las filas que asigna una regla pierden su valor después de la primera (BUG-VC1) y un campo <code>transient</code> se envía vacío (C-VC2). Al corregir BUG-VC1 se investigó si un host que vacía la clave de una fila asignada deja el campo como estaba (INV-VC1): lo causa el host plano de la página de pruebas, no la librería. Sin regresiones: las pruebas de los hallazgos corregidos pasan dentro de la suite completa, y las 5 fallas de Firefox de las corridas anteriores (FLK-02) ya no aparecen.</p>',
+    },
+    {
+      id: 'audit-2026-12-18',
+      title: 'Revisión de las reglas que escriben en otro campo',
+      date: '2026-12-18',
+      summary:
+        '<p>Revisión hecha al estudiar qué originó cada cambio que <code>onValueChange</code> informa al host. Con un registro temporal de qué disparó cada escritura, en <code>/reactive</code> (host controlado), se midieron tres cadenas: una regla <code>value</code> que escribe en un campo que nunca tuvo valor, la misma regla sobre un campo que ya lo tuvo, y una regla que asigna filas a una lista cuyas filas tienen reglas propias.</p>' +
+        '<p><b>1 hallazgo:</b> las reglas del campo que escribe una regla <code>value</code> corren la primera vez y no las siguientes (BUG-05).</p>',
+    },
+    {
+      id: 'test-audit-2026-12-18-editor',
+      title: 'Pruebas que encuentran el texto del editor de código',
+      date: '2026-12-18',
+      summary:
+        '<p>Revisión de las fallas de Firefox que se repetían en las suites completas, sobre compilaciones de producción servidas con <code>next start</code>. En las dos corridas completas de los tres navegadores (<code>--workers=4 --retries=0</code>, 2526 y 2538 casos) fallaron 3 y 5 casos, todos en Firefox, todos de <code>cols.spec.ts</code>, <code>failed-submit-focus.spec.ts</code> y <code>list-duplicate-keys.spec.ts</code>, y todos porque <code>getByText</code> encontraba además el mismo texto en el JSON que muestra el editor Monaco.</p>' +
+        '<p><b>1 hallazgo, de <code>main</code>:</b> seis búsquedas por texto chocan con el editor de código cuando este se dibuja antes que la aserción (FLK-02).</p>',
+    },
   ],
   findings: [
     {
@@ -351,6 +387,190 @@ window.AUDIT = {
         {
           label: 'Corrección',
           html: '<p>Cada nombre tiene un átomo primitivo propio por formulario, compartido por sus lectores y soltado cuando el último se desmonta. Cuando el host escribe, se compara el registro anterior con el nuevo por identidad, bajando solo por las ramas que cambiaron, y se escriben solo los átomos de esos nombres; una clave plana igual a la ruta, que gana por diseño, se compara por su nombre. El paso del recorrido es <code>stepEntry</code>, sacado de <code>resolveEntry</code> en <code>luna-core</code>, para que las reglas vivan en un solo lugar. Un primer prototipo con oyentes propios y <code>useSyncExternalStore</code> rendía igual o peor (con carga 19–25: 6,1–8,5 ms con 1000 filas frente a 5,2–5,9) y agregaba un segundo mecanismo de suscripción; se descartó. Átomos de módulo: 14, sin cambio; desaparecen los derivados por campo (2·filas + 2).</p><p><b>Mutaciones</b>, cada una con la suite de Chromium: sin bajar por las ramas, sin claves planas o sin el nodo mismo rompen varias pruebas y el presupuesto de la fila; un árbol para todos los formularios rompe dos casos de <code>agent-tools.spec.ts</code> (el formulario que empieza de nuevo); no leer el registro al montarse rompe <code>list-nested-keep-value.spec.ts :: as it would have on screen, after the host puts back its own rows</code>; colgar el átomo del nodo que se podó rompe <code>empty-value.spec.ts :: should keep a row empty when a row above it is removed</code>, un fallo que tuvo la primera versión de la corrección y que esa prueba atrapó.</p><p><b>Un valor que es una función.</b> La primera versión guardaba el valor del host tal cual en el átomo. Jotai toma una función como la lectura de un átomo, o como una actualización: con un host que escribe una función como valor de <code>plain</code> en <code>/reactive</code>, la corrección la llamaba (<code>called: 1</code>) y el campo mostraba lo que devolvía, donde <code>main</code> la tenía como valor sin llamarla. Cada entrada guarda ahora su valor en una caja, nueva solo cuando el valor cambia. Prueba: <code>tests/unit/host-value-store.spec.ts :: holds a function the host hands over as a value, without calling it</code>, que falla sin la caja.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-VC1',
+      title:
+        'En un formulario no controlado, las filas que asigna una regla value pierden su valor después de la primera: muestran y envían el valor por defecto del campo',
+      sev: 'mejora',
+      sevNote: 'el formulario envía un valor que nadie eligió; viene de main',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/uncontrolled-rows-transient',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts</code>, <code>onEntryChange</code>: al montarse, un campo que el host no nombra toma su <code>defaultValue</code> sin mirar lo que el formulario ya guarda para él. Pasa con una lista que recibe sus filas de una regla <code>value</code> (<code>{rows}</code>) en un host que no devuelve <code>value</code> (<code>/</code>), cuando un campo de la fila tiene <code>defaultValue</code>. La fila 0 conserva lo asignado; desde la fila 1, el campo muestra su <code>defaultValue</code>. Sin <code>defaultValue</code>, las filas conservan lo asignado. En <code>/reactive</code> el host devuelve <code>value</code> y lo restaura, pero el campo pasa un instante por el valor por defecto.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Una regla asigna <code>[{ kind: 'first', detail: 'One' }, { kind: 'second', detail: 'Two' }]</code> a una lista vacía cuyo <code>kind</code> tiene <code>defaultValue: 'auto'</code>. La pantalla muestra <code>first</code> y <code>auto</code>, y el envío lleva <code>{ \"kind\": \"auto\", \"detail\": \"Two\" }</code>: el valor que dio la regla se pierde sin aviso. Con tres filas, la 1 y la 2 muestran <code>auto</code>. Igual en <code>main</code> (<code>eedd50c</code>) y en las ramas, en Chromium y Firefox, y en WebKit con la prueba.</p>",
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-rule-rows-uncontrolled.spec.ts</code>: <code>keep their values when the form holds them itself</code> y <code>send the values they were given</code> en <code>/</code>; <code>keep their values when the host feeds them back</code>, <code>take their default when the host empties one</code> y <code>take their default when the host leaves one out</code> en <code>/reactive</code>, los dos últimos con el host anidado. Antes de la corrección las dos primeras fallaban con <code>Received: "auto"</code> y con un envío sin <code>"kind": "second"</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Un registro temporal en <code>onEntryChange</code> mostró la causa: la fila 0 ya existía vacía y sobrevive a la asignación, y el campo de la fila 1, nuevo, se monta con <code>second</code> en el almacén y <code>found: false</code>, y aplicaba <code>auto</code>. Ahora el campo recuerda lo que el formulario guardaba al montarse (<code>heldOnMount</code>) y, mientras el host no lo haya nombrado nunca (<code>namedRef</code>), no lo cambia por su <code>defaultValue</code>. Un host que ya lo nombró decide, y una clave que vacía o deja fuera trae el valor por defecto, como en <code>main</code> (medido con el host anidado de <code>/reactive</code>, en Chromium y Firefox: <code>auto</code> en los dos casos). 0 átomos nuevos. <b>Antes:</b> <code>auto</code> en las filas 1 en adelante. <b>Después:</b> cada fila muestra y envía lo que dio la regla. <b>Mutaciones:</b> sin la guarda fallan los dos casos de <code>/</code>; sin <code>namedRef</code> fallan los dos casos del host que vacía o deja fuera la clave; con <code>!found</code> en vez de <code>namedRef</code> falla el de la clave que falta. Documentado en <code>docs/fields/input.md</code> y en el CHANGELOG.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p>Fase 2 (valores que se pierden o se falsean). <b>Crear primero:</b> la prueba de arriba, que ya existe. Ubicar dónde una fila nueva de un host no controlado toma su valor inicial: todo indica que lee el registro del host, que no tiene esa fila, y cae al <code>defaultValue</code> en vez de lo que dejó la asignación. <b>Antes:</b> <code>auto</code> en las filas 1 en adelante. <b>Después:</b> cada fila muestra y envía lo que dio la regla, en los dos hosts. <b>Mejora esperada:</b> ningún valor asignado por una regla se reemplaza por el de por defecto.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-05',
+      title:
+        'Una regla value que escribe en un campo hace correr las reglas de ese campo solo la primera vez: después, el formulario muestra y envía lo que esas reglas ocultan',
+      sev: 'mejora',
+      sevNote: 'el formulario envía un valor que su propia regla oculta',
+      cat: 'contrato',
+      st: 'corregido',
+      stLabel: 'Corregido en #225',
+      audit: 'audit-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-replayed-change-events.ts</code>: las reglas de un campo corren sin un cambio propio solo al montar, una vez (<code>replayedRef</code>), y después solo las de <code>state</code>, cuando el host pone un valor (<code>takeHostChange</code>). Lo que escribe una regla <code>value</code> (<code>applyAutoFill</code> en <code>use-input-core.ts</code>) no hace correr las reglas del campo destino. La primera vez corren de rebote: el valor nuevo dispara la corrida de montaje que el campo tenía pendiente. Un campo que ya la hizo, por ejemplo porque alguien lo eligió a mano, no corre nada.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un formulario con tres campos: <code>template</code> tiene una regla <code>value</code> que copia a <code>kind</code> el tipo de la opción elegida, y <code>kind</code> tiene una regla <code>state</code> que oculta y vacía <code>body</code> cuando vale <code>hidden</code>.</p><ul><li>Sin tocar <code>kind</code>, elegir la plantilla «Without body» pone <code>kind</code> en <code>hidden</code> y <code>body</code> se oculta y se vacía.</li><li>Con <code>kind</code> elegido antes a mano, la misma plantilla pone <code>kind</code> en <code>hidden</code>, pero <code>body</code> sigue en pantalla con su texto.</li></ul>',
+        },
+        {
+          label: 'Riesgo',
+          html: '<p>En el segundo caso el formulario envía <code>{ "template": "without", "kind": "hidden", "body": "Hello, this is the body" }</code>: un valor que su propia regla debía quitar. Lo mismo pasaría con cualquier regla que encadene <code>value</code> y <code>state</code>; depende de la historia del campo, no de su valor. Medido con host controlado; con un host que no guarda los valores no se midió.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/value-event-target-rules.spec.ts</code>. Antes de la corrección, el segundo caso fallaba en Chromium, Firefox y WebKit en <code>toBeHidden</code> sobre <code>body</code> (recibía <code>visible</code>). Con la corrección pasa, junto con cuatro casos nuevos: el select que copia su etiqueta, el select con opciones remotas que espera a que lleguen, la fila que sobrevive a una asignación y el ciclo entre dos campos. Cada uno falla al romper a propósito la parte de la corrección que prueba.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Opción A: un campo que escribe una regla <code>value</code> corre todas sus reglas de <code>change</code>, como un cambio propio, en la tarea siguiente (<code>runRules</code> en el handle de cada campo, llamado desde <code>applyAutoFill</code>). Un select con opciones remotas espera a que lleguen. Las filas que sobreviven a una asignación corren las reglas de los campos cuyo valor cambió. La cadena lleva los campos visitados (<code>RuleChain</code>): un campo por el que ya pasó se escribe y no sigue.</p><p>Medido antes de elegir, con la suite e2e completa en Chromium: C (no correr nunca) rompe el primer caso; B (solo <code>state</code>) pasa la suite, pero deja mal las cadenas de <code>value</code>; A sin guarda entra en un ciclo sin fin entre dos campos que se escriben (749 escrituras en 4 s).</p>',
+        },
+      ],
+    },
+    {
+      code: 'C-VC1',
+      title:
+        'El CHANGELOG de 0.1.8 presenta ValueChange como unión bajo Added, sin avisar que el código que construye o copia uno deja de compilar',
+      sev: 'mejora',
+      cat: 'contrato',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/value-change-cause (9b1983c)',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/CHANGELOG.md</code>, sección <code>0.1.8</code>, <code>### Added</code>, el párrafo que empieza en <code>ValueChange</code> is now a union on <code>source</code>. El cambio está en <code>packages/luna-react/src/type.ts</code> (<code>ValueChange = {name, value} &amp; ValueOrigin</code>).</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Antes <code>source</code> era un <code>ValueSource</code> cualquiera. Ahora <code>source: 'event'</code> exige <code>cause</code>, y los otros no lo admiten. El CHANGELOG lo cuenta como algo agregado, pero un host que compila con <code>strict</code> se encuentra con dos errores TS2322 que nadie le anunció: construir un <code>ValueChange</code> con <code>source: 'event'</code> sin <code>cause</code> (un mock, una prueba) y copiar uno cambiándole el <code>source</code> por un <code>ValueSource</code> (<code>{ ...change, source }</code>). Leer un <code>ValueChange</code> sigue compilando. luna-flow no construye ni copia ninguno.</p>",
+        },
+        {
+          label: 'Evidencia',
+          html: "<p>Un archivo de prueba fuera del paquete, compilado con <code>tsc --noEmit --strict</code> contra <code>src/client/index.ts</code>: <code>const c: ValueChange = { name: 'a', source: 'event', value: 1 }</code> y <code>({ ...change, source })</code> con <code>source: ValueSource</code> dan TS2322; <code>change.source === 'event' ? change.cause.name : change.source</code> compila.</p>",
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Commit <code>9b1983c</code> en <code>claude/value-change-cause</code>: el párrafo pasa a <code>### Changed</code> y nombra los dos usos que dejan de compilar y cómo quedan. Las dos formas de copiar que recomienda, <code>{ ...change, ...origin }</code> y <code>{ name, value, ...origin }</code> con <code>origin: ValueOrigin</code>, compilan con <code>tsc --strict</code>.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p>Fase 3 (contrato y documentación). Mover el párrafo a <code>### Changed</code> y decir los dos casos que dejan de compilar y cómo quedan (<code>cause</code> para <code>event</code>; para copiar, <code>ValueOrigin</code> en vez de <code>ValueSource</code>). <b>Crear primero:</b> no hace falta prueba, es texto. <b>Antes:</b> el cambio de tipo aparece como agregado. <b>Después:</b> quien actualiza sabe qué tiene que tocar.</p>',
+        },
+      ],
+    },
+    {
+      code: 'C-VC2',
+      title:
+        'Un campo transient, que según la documentación no guarda nada, se envía como cadena vacía bajo su nombre',
+      sev: 'optim',
+      sevNote: 'una clave vacía en el envío; viene de main',
+      cat: 'contrato',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/uncontrolled-rows-transient',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/docs/events/change.md</code>, «Transient controls»: el control «keeps nothing: it is not stored», y sin <code>transient</code> su valor «ends up in the submitted form». El envío sale del <code>FormData</code> del DOM (<code>packages/luna-react/src/client/hook/use-form-action.ts</code>), y el control tiene <code>name</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un <code>input/text</code> o un <code>select</code> con <code>advanced.transient</code> se envía siempre como <code>"preset": ""</code>, se haya usado o no, en <code>/</code> y en <code>/reactive</code>, en <code>main</code> y en las ramas. El valor no se filtra, pero la clave sí: un host que guarda el envío tal cual guarda una clave que el formulario dice no tener.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/transient-submit.spec.ts</code>: <code>is left out of what the form submits</code> y <code>is left out of every row of a list</code>, esta con una fila quitada antes, para que la posición de cada fila no coincida con su id. Antes de la corrección las dos fallaban porque el envío contenía <code>"preset"</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Al enviar, <code>withoutTransient</code> quita del <code>FormData</code> cada campo registrado con <code>advanced.transient</code>, con su nombre traducido a la posición de su fila (<code>translateRows</code>), antes de los dos caminos, el validado y el que entrega el <code>FormData</code> sin validar. 0 átomos nuevos. <b>Mutaciones:</b> sin la llamada fallan los dos casos; con el id de la fila en vez de su posición falla el de la lista. Documentado en <code>docs/events/change.md</code> y en el CHANGELOG.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p>Fase 3. Decidir qué es lo correcto y dejarlo escrito: o el envío omite los controles <code>transient</code>, o la documentación dice que llegan vacíos. <b>Crear primero:</b> la prueba de arriba. <b>Antes:</b> <code>"preset": ""</code> en cada envío. <b>Después:</b> el envío y la documentación dicen lo mismo.</p>',
+        },
+      ],
+    },
+    {
+      code: 'INV-VC1',
+      title:
+        'Un host controlado que vacía la clave de una fila que asignó una regla no vacía el campo: sigue mostrando lo que asignó la regla',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'descartado',
+      stLabel: 'Descartado: lo causa el host plano de la página de pruebas',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Qué pasa',
+          html: "<p>En <code>/reactive</code>, una regla asigna <code>[{ kind: 'first' }, { kind: 'second' }]</code>; después el host escribe <code>{ items: [{ kind: 'first', detail: 'One' }, { kind: '', detail: 'Two' }] }</code>, y <code>items.1.kind</code> sigue en <code>second</code>. Igual en <code>main</code> y con la corrección de BUG-VC1.</p>",
+        },
+        {
+          label: 'Causa',
+          html: "<p>No es de la librería. El host por defecto de <code>/reactive</code> guarda cada reporte con su propia clave (<code>items.1.kind: 'second'</code>), y <code>__lunaWrite</code> mezcla <code>items</code> encima sin quitarla. La búsqueda prefiere una clave plana igual a la ruta (<code>resolveEntry</code>, documentado en <code>docs/setup.md</code>), así que el host sigue diciendo <code>second</code>. Un registro temporal en <code>onEntryChange</code> lo mostró: tras la escritura, ningún campo de la fila 1 recibe una entrada nueva, y tampoco cambia <code>detail</code>. Con el host escribiendo las claves planas, o con el host anidado (<code>host.nested</code>), el campo cambia.</p>",
+        },
+        {
+          label: 'Lo que sí encontró',
+          html: '<p>Al investigarlo con el host anidado apareció un fallo de la primera versión de la corrección de BUG-VC1: un host que vaciaba o dejaba fuera la clave no traía el valor por defecto, cuando <code>main</code> sí lo trae. Corregido en la misma rama y cubierto por <code>take their default when the host empties one</code> y <code>take their default when the host leaves one out</code>. Ver BUG-VC1.</p>',
+        },
+      ],
+    },
+    {
+      code: 'FLK-02',
+      title:
+        'Seis búsquedas por texto encuentran también el JSON del editor de código y fallan cuando el editor se dibuja primero',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/flk-editor-text',
+      audit: 'test-audit-2026-12-18-editor',
+      sections: [
+        { label: 'Área', html: '<p>Inestables.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>cols.spec.ts</code> (líneas 77, 150 y 204), <code>failed-submit-focus.spec.ts</code> (82 y 247) y <code>list-duplicate-keys.spec.ts</code> (43): <code>getByText</code> sin <code>exact</code> con un texto que el formulario muestra y que también está escrito en su definición.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La página de pruebas muestra la definición del formulario en el editor Monaco, que se descarga de <code>cdn.jsdelivr.net</code> (<code>@monaco-editor/loader</code>). Si el editor se dibuja antes de la aserción, <code>getByText</code> encuentra el texto dos veces: en el formulario y entre comillas en el JSON (<code>span.mtk5</code>). <code>toBeVisible</code> falla por modo estricto y <code>toHaveCount(2)</code> recibe 4. Es una carrera: en Firefox el editor suele ganarla y en Chromium casi nunca.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Con una prueba temporal sobre la definición de <code>list-duplicate-keys.spec.ts</code>, 10 corridas por navegador: como la hace la suite, Chromium 10 de 10 y Firefox 2 de 10; esperando antes a que el editor muestre el texto, 0 de 10 en los dos; con el CDN del editor bloqueado (<code>page.route</code> con <code>abort</code>), 10 de 10 en los dos. Con la misma espera forzada antes de cada una de las seis aserciones, los localizadores de <code>main</code> fallan 12 de 12 casos en Chromium y Firefox, todos por el texto del editor.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Las seis búsquedas piden <code>{ exact: true }</code>, como se hizo en <code>list-preview-object.spec.ts</code>: el editor muestra el texto entre comillas o dentro de una línea más larga, y una coincidencia exacta lo deja fuera. La búsqueda de <code>failed-submit-focus.spec.ts:48</code> queda igual, porque su texto lo genera la librería y no está en la definición. Con la espera forzada, los seis casos pasan en Chromium y Firefox (32 de 32 con el resto de los dos archivos); sin forzar, las tres pruebas pasan 480 de 480 con <code>--repeat-each=10 --retries=0</code> en Chromium, Firefox y WebKit.</p>',
         },
       ],
     },
@@ -1426,7 +1646,8 @@ window.AUDIT = {
       sev: 'optim',
       sevNote: 'medido: una fracción de un cuadro',
       cat: 'renders',
-      st: 'medido',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/list-render-keystroke',
       audit: 'audit-pr224',
       sections: [
         {
@@ -1444,6 +1665,14 @@ window.AUDIT = {
         {
           label: 'Costo',
           html: '<p>La tecla completa tarda de 0,3 a 0,6 ms en el mismo escenario, y el dibujado de la lista es una parte de eso, porque las filas se lo saltan. Un cuadro dura 16 ms.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/render-budget.spec.ts :: list-host-keystroke: a keystroke a controlled host hands back leaves a list alone</code>, con una sonda <code>list</code> nueva en <code>benchmark/render/probes.ts</code>: daba <code>list: 1</code> sobre <code>main</code>. <code>tests/e2e/list-visibility.spec.ts :: starts from the rows the host holds when a rule shows it again</code>: una lista que una regla oculta y vuelve a mostrar arranca con las filas que el host escribió mientras estaba oculta. Pasa en <code>main</code> y con la corrección; está para que nadie suba el corte a <code>ListGuard</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>FieldList</code> va envuelta en <code>memo</code> con una comparación que ignora solo <code>value</code> y compara el resto de sus props. 0 átomos nuevos (14). El corte va en <code>FieldList</code> y no más arriba: sin <code>keepValue</code>, <code>VisibilityGuard</code> desmonta la lista oculta, y al mostrarla otra vez la monta con el registro del último dibujado de <code>ListGuard</code>; fijado más arriba, volvería con uno viejo. En <code>slot-base.tsx</code> no se puede fijar porque lo comparte el formulario de servidor, que no tiene <code>useState</code>.</p><div class="table-wrap"><table><thead><tr><th>Por tecla, host controlado</th><th>Antes</th><th>Después</th></tr></thead><tbody><tr><td><code>list</code>, escribiendo fuera de una lista de 30 filas</td><td>1</td><td>0</td></tr><tr><td><code>list</code>, escribiendo en una fila de una lista anidada de 20</td><td>1</td><td>0</td></tr><tr><td><code>ListGuard</code> y <code>List</code></td><td>1</td><td>1</td></tr><tr><td>Filas y campos</td><td>0</td><td>0</td></tr><tr><td>Tiempo ocupado, 30 filas (mediana)</td><td>0,3–0,4 ms</td><td>0,3 ms</td></tr><tr><td>Tiempo ocupado, 200 filas (mediana)</td><td>1,0–1,1 ms</td><td>1,0 ms</td></tr></tbody></table></div><p>Producción con sondas, Chromium, 3 corridas iguales, carga 2,8–5,1. <b>Mutaciones:</b> <code>memo</code> sin la comparación, o comparando también <code>value</code>, hacen fallar el presupuesto; el corte subido a <code>ListGuard</code> hace fallar el caso de la lista que vuelve a mostrarse; una comparación que lo da todo por igual hace fallar <code>definition-swap.spec.ts :: should require a field in a list row made required in place</code>.</p>',
         },
         {
           label: 'Plan de corrección',

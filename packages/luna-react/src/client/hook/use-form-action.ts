@@ -70,6 +70,7 @@ export function useFormState<T, F = Record<string, unknown>>(
     ): Promise<FormState<T>> => {
       const [schemas, fields, options] = getSchema()
       const schema = buildSchema(schemas, fields, translations)
+      withoutTransient(formData, fields, store.get(mountedListsAtom))
 
       // What the action answers ends the submission the same way whether the
       // form checked what it sends or not: a success is told and starts the
@@ -197,6 +198,24 @@ function withoutPutAway(formData: FormData, form: HTMLFormElement): FormData {
     }
   }
   return formData
+}
+
+// A transient control writes into other fields and keeps nothing of its own,
+// so it sends nothing either: its control still carries a name, and would go
+// out empty under it. Named in the form the way it is on screen, with each row
+// at its position.
+function withoutTransient(
+  formData: FormData,
+  fields: readonly Field[],
+  mounted: Readonly<Record<string, MountedList>>
+) {
+  for (const field of fields) {
+    if (field.advanced?.transient) {
+      formData.delete(
+        translateRows(field.name, mounted, 'position') ?? field.name
+      )
+    }
+  }
 }
 
 // What the form sends, under the names the store and the schema know it by.

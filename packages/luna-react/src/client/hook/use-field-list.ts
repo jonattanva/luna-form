@@ -40,12 +40,33 @@ import {
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
 import { resolveValue } from '../lib/resolve-value'
+import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
 import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
-import { touchAtom, valueAtom } from '../lib/value-store'
+import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
 import { omitUnder } from '../lib/store-helper'
-import type { ValueChange, ValueSource } from '../../type'
+import type {
+  RuleChain,
+  ValueCause,
+  ValueChange,
+  ValueOrigin,
+} from '../../type'
+
+// Rows rewritten from `from` on: what they held, and what they hold now.
+type RowsRewrite = Readonly<{
+  from: number
+  next: ListRows
+  previous: ListRows
+}>
+
+// The rows that outlived an assignment, and the form's values before and after
+// it.
+type SurvivorValues = Readonly<{
+  next: Readonly<Record<string, unknown>>
+  previous: Readonly<Record<string, unknown>>
+  survivors: readonly number[]
+}>
 
 export function useFieldList(
   field: List,
@@ -248,11 +269,27 @@ export function useFieldList(
     [field.name, initialValue, leafNames, store]
   )
 
+  // What brought these rows, for the rules their fields run once they first
+  // hold a value. See `ruleCauseAtom`.
+  const setRuleCause = useSetAtom(ruleCauseAtom)
+  const noteRowCause = useCallback(
+    (stableIds: readonly number[], cause: ValueCause) => {
+      setRuleCause((previous) => {
+        const next = { ...previous }
+        for (const stableId of stableIds) {
+          next[`${field.name}.${stableId}`] = cause
+        }
+        return next
+      })
+    },
+    [field.name, setRuleCause]
+  )
+
   const emitChange = useCallback(
-    (rows: ListRows, source: ValueSource) => {
+    (rows: ListRows, origin: ValueOrigin) => {
       onValueChangeRef.current?.({
+        ...origin,
         name: translatePathRef.current(field.name),
-        source,
         value: rows,
       })
     },
@@ -269,8 +306,8 @@ export function useFieldList(
   // construction. Adding a row rewrites nothing that was there, and keeps to the
   // array.
   const emitRows = useCallback(
-    (from: number, previous: ListRows, next: ListRows, source: ValueSource) => {
-      emitChange(next, source)
+    ({ from, previous, next }: RowsRewrite, origin: ValueOrigin) => {
+      emitChange(next, origin)
 
       const report = onValueChangeRef.current
       if (!report) {
@@ -279,7 +316,7 @@ export function useFieldList(
 
       const base = translatePathRef.current(field.name)
       for (const entry of positionalEntries(base, from, previous, next)) {
-        report({ ...entry, source })
+        report({ ...entry, ...origin })
       }
     },
     [emitChange, field.name, onValueChangeRef, translatePathRef]
@@ -294,9 +331,15 @@ export function useFieldList(
     const nextItems = [...itemsRef.current, id]
 
     noteCount(itemsRef.current.length, nextItems.length)
+    noteRowCause([id], {
+      name: translatePathRef.current(field.name),
+      source: 'user',
+    })
     setItems(nextItems)
     touch(field.name)
-    emitChange(computeListValue(nextItems, store.get(valueAtom)), 'user')
+    emitChange(computeListValue(nextItems, store.get(valueAtom)), {
+      source: 'user',
+    })
   }, [
     computeListValue,
     emitChange,
@@ -304,8 +347,10 @@ export function useFieldList(
     itemsRef,
     max,
     noteCount,
+    noteRowCause,
     store,
     touch,
+    translatePathRef,
   ])
 
   const handleRemove = useCallback(
@@ -333,7 +378,10 @@ export function useFieldList(
       setItems(nextItems)
       setValues(nextValues)
       touch(field.name)
-      emitRows(index, previousRows, nextRows, 'user')
+      emitRows(
+        { from: index, previous: previousRows, next: nextRows },
+        { source: 'user' }
+      )
     },
     [
       computeListValue,
@@ -412,7 +460,37 @@ export function useFieldList(
     useSharedEntryAtom(pendingListRowsEntryAtom, field.name)
   )
 
-  const applyRows = useEffectEvent(({ rows, source, silent }: PendingRows) => {
+  // A row that survives an assignment keeps its fields on screen, and each one
+  // whose value the assignment changed runs its change events on it, as a field
+  // a rule writes does. A row that is new runs them as it mounts. Rows the host
+  // put back are left out: their fields follow the host's value on their own.
+  const getHandles = use(FieldHandlesContext)
+  const runSurvivorRules = (
+    { next, previous, survivors }: SurvivorValues,
+    chain: RuleChain
+  ) => {
+    for (const stableId of survivors) {
+      for (const leaf of leaves) {
+        const key = itemKey(field.name, stableId, leaf.name)
+        if (
+          isList(leaf) ||
+          chain.visited.has(key) ||
+          deepEqual(previous[key], next[key])
+        ) {
+          continue
+        }
+
+        getHandles()
+          .get(key)
+          ?.runRules(next[key], {
+            cause: chain.cause,
+            visited: new Set([...chain.visited, key]),
+          })
+      }
+    }
+  }
+
+  const applyRows = useEffectEvent(({ chain, report, rows }: PendingRows) => {
     // What the assignment is worth once this list's own rules are applied:
     // every leaf spelled in, the count clamped to `min`/`max`, and a leaf that
     // is a list of its own carrying rows normalised against *its* fields. See
@@ -430,6 +508,15 @@ export function useFieldList(
     // a whole document again for nothing.
     if (deepEqual(previousRows, assigned)) {
       return
+    }
+
+    const source = report?.source === 'agent' ? 'agent' : 'host'
+    const rowChain: RuleChain = chain ?? {
+      cause: {
+        name: translatePathRef.current(field.name),
+        source,
+      },
+      visited: new Set([field.name]),
     }
 
     // Positional reuse, so a row that survives the assignment keeps its
@@ -483,18 +570,25 @@ export function useFieldList(
         // the inner list is not on screen to take it.
         if (isList(leaf)) {
           deliveries[key] = {
+            chain: rowChain,
+            report,
             rows: value as Array<Record<string, unknown>>,
-            silent,
-            source,
           }
         }
       }
     })
 
-    if (!silent) {
+    if (report) {
       noteCount(itemsRef.current.length, nextItems.length)
     }
 
+    noteRowCause(
+      nextItems.filter((stableId) => !itemsRef.current.includes(stableId)),
+      rowChain.cause
+    )
+    const survivors = itemsRef.current.filter((stableId) =>
+      nextItems.includes(stableId)
+    )
     setValues(nextValues)
     setItems(nextItems)
 
@@ -511,8 +605,12 @@ export function useFieldList(
     //
     // Rows the host put back are already the host's, and telling it again
     // would read as a change of the user's: an undo recorded as a new edit.
-    if (!silent) {
-      emitRows(0, previousRows, assigned, source)
+    if (report) {
+      emitRows({ from: 0, previous: previousRows, next: assigned }, report)
+      runSurvivorRules(
+        { next: nextValues, previous: currentValues, survivors },
+        rowChain
+      )
     }
   })
 
@@ -547,7 +645,7 @@ export function useFieldList(
         return
       }
 
-      applyRows({ rows: readHostRows(), silent: true, source: 'event' })
+      applyRows({ rows: readHostRows() })
     }
   )
 

@@ -1,9 +1,14 @@
 import { holdValue, isValidValue, type Field } from '@luna-form/core'
-import { useCallback, useEffect, useRef } from 'react'
+import { deepEqual } from 'fast-equals'
+import { useSetAtom, useStore } from 'jotai'
+import { use, useCallback, useEffect, useRef } from 'react'
+import { ListPathContext } from '../context/list-path-context'
+import { dropRuleCause, findRuleCause, ruleCauseAtom } from '../lib/value-store'
 import { useHostEntryReader } from './use-host-entry'
 import type { InputCoreProps, useInputCore } from './use-input-core'
 import type { InputStrategies } from '../component/input-strategies'
 import type { useValue } from './use-value'
+import type { ValueCause } from '../../type'
 
 type InputCore = ReturnType<typeof useInputCore>
 type Value = ReturnType<typeof useValue>
@@ -56,6 +61,21 @@ export function useReplayedChangeEvents(
 
   const replayedRef = useRef(false)
 
+  // What the host held for the field the first time the run looked: a run on
+  // that value is the form opening, and one on a value the host wrote in later
+  // is the host's doing.
+  const openedRef = useRef<Readonly<{ value: unknown }>>(null)
+
+  const store = useStore()
+  const setRuleCause = useSetAtom(ruleCauseAtom)
+  const translateListPath = use(ListPathContext)
+
+  useEffect(() => {
+    return () => {
+      setRuleCause((previous) => dropRuleCause(previous, field.name))
+    }
+  }, [field.name, setRuleCause])
+
   // Read only to know when to look again. The first effect looks whenever the
   // host's entry moves until it has run: a host that names the field from the
   // start, empty, fills it in later, and only the value says when. The second
@@ -66,6 +86,11 @@ export function useReplayedChangeEvents(
     if (replayedRef.current) {
       return
     }
+
+    // Read here rather than in the microtask: the write that brought the field
+    // noted it before this commit, and leaving the screen drops it. See
+    // `ruleCauseAtom`.
+    const inherited = findRuleCause(store.get(ruleCauseAtom), field.name)
 
     // The whole decision runs in the microtask, not here, and that is the point
     // rather than a detail. This reader latches: it decides once and marks
@@ -85,6 +110,8 @@ export function useReplayedChangeEvents(
       }
 
       const { found, value: hostValue } = readHostEntry()
+      const held = found ? hostValue : undefined
+      openedRef.current ??= { value: held }
 
       const hasInitialSource = found || isValidValue(field.defaultValue)
       if (!hasInitialSource) {
@@ -122,9 +149,16 @@ export function useReplayedChangeEvents(
         return
       }
 
-      applyChangeEventsRef.current(
-        buildInitialSelected(hydratedValue, data, entity)
-      )
+      const selected = buildInitialSelected(hydratedValue, data, entity)
+      const source = deepEqual(held, openedRef.current.value) ? 'mount' : 'host'
+      const cause: ValueCause = inherited ?? {
+        name: translateListPath(field.name),
+        source,
+      }
+      applyChangeEventsRef.current(selected, {
+        cause,
+        visited: new Set([field.name]),
+      })
     })
   }, [
     applyChangeEventsRef,
@@ -137,6 +171,8 @@ export function useReplayedChangeEvents(
     hostValue,
     isInitialReady,
     readHostEntry,
+    store,
+    translateListPath,
   ])
 
   // Until the mount-time run has happened, that run reads the host itself.
@@ -151,13 +187,16 @@ export function useReplayedChangeEvents(
     applyStateEventsRef.current(
       isValidValue(change.value)
         ? buildInitialSelected(change.value, data, entity)
-        : null
+        : null,
+      { name: translateListPath(field.name), source: 'host' }
     )
   }, [
     applyStateEventsRef,
     buildInitialSelected,
     data,
     entity,
+    field.name,
+    translateListPath,
     // `useValue` takes a new default the way it takes the host's value.
     field.defaultValue,
     hostFound,

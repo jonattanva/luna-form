@@ -65,12 +65,42 @@ export type Config = BaseConfig<React.ComponentProps<React.ElementType>> & {
  */
 export type ValueSource = 'agent' | 'event' | 'user'
 
+/**
+ * What set off a change event: the field whose rule ran, under the name the
+ * host knows it by, and what moved that field -- a person (`user`), an agent
+ * (`agent`), the form opening on a value (`mount`) or the host writing one
+ * (`host`). A rule can set off another, so this is the field at the start of
+ * the chain, whichever field the last rule belonged to.
+ */
+export type ValueCause = Readonly<{
+  name: string
+  source: 'agent' | 'host' | 'mount' | 'user'
+}>
+
+/**
+ * Who made a change, as a report carries it: a person or an agent, or a change
+ * event together with what set it off.
+ */
+export type ValueOrigin =
+  | Readonly<{ source: 'agent' | 'user' }>
+  | Readonly<{ source: 'event'; cause: ValueCause }>
+
+/**
+ * One run of change events from what set it off to the last field it reached:
+ * the `cause` every report of it carries, and the fields whose rules have run
+ * in it, so a run that comes back to one of them writes it and stops there.
+ */
+export type RuleChain = Readonly<{
+  cause: ValueCause
+  visited: ReadonlySet<string>
+}>
+
 /** A value that changed, as `onValueChange` hands it to the host. */
 export type ValueChange = Readonly<{
   name: string
-  source: ValueSource
   value: unknown
-}>
+}> &
+  ValueOrigin
 
 export type InputChange = ValueChange &
   Readonly<{
