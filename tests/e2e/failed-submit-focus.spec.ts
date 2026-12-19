@@ -79,7 +79,9 @@ test.describe('Focus after a failed submit', { tag: ['@e2e'] }, () => {
     await last.fill('Lovelace')
     await last.press('Enter')
 
-    await expect(page.getByText('first is required')).toBeVisible()
+    await expect(
+      page.getByText('first is required', { exact: true })
+    ).toBeVisible()
     await expect(page.locator('input[name="first"]')).toBeFocused()
   })
 
@@ -244,7 +246,9 @@ test.describe('Focus after a failed submit', { tag: ['@e2e'] }, () => {
       submit?.form?.requestSubmit(submit)
     })
 
-    await expect(page.getByText('first is required')).toBeVisible()
+    await expect(
+      page.getByText('first is required', { exact: true })
+    ).toBeVisible()
     await expect(page.locator('#outside')).toBeFocused()
   })
 })

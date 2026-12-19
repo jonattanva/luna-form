@@ -208,8 +208,45 @@ window.AUDIT = {
         '<p>Medición del costo del PR #224 (la lista sigue cuántas filas le pasa un host controlado), sobre compilaciones de producción con sondas de <code>main</code> (<code>ef2adfd</code>) y de la rama, en Chromium. Los 16 presupuestos de <code>@render</code> dan los mismos conteos en las dos. Con un host que guarda las filas como arreglo (<code>nested</code> y <code>declared</code>, 20 filas, plana y anidada), cada tecla en una fila dibuja la lista una vez y ninguna fila, campo ni esquema, igual en las dos; el tiempo por tecla es de 0,3 a 0,6 ms en las dos.</p>' +
         '<p><b>1 hallazgo, de <code>main</code> y no del PR:</b> la lista se dibuja con cada tecla aunque solo usa al montarse el valor que recibe (R-LH1).</p>',
     },
+    {
+      id: 'test-audit-2026-12-18-editor',
+      title: 'Pruebas que encuentran el texto del editor de código',
+      date: '2026-12-18',
+      summary:
+        '<p>Revisión de las fallas de Firefox que se repetían en las suites completas, sobre compilaciones de producción servidas con <code>next start</code>. En las dos corridas completas de los tres navegadores (<code>--workers=4 --retries=0</code>, 2526 y 2538 casos) fallaron 3 y 5 casos, todos en Firefox, todos de <code>cols.spec.ts</code>, <code>failed-submit-focus.spec.ts</code> y <code>list-duplicate-keys.spec.ts</code>, y todos porque <code>getByText</code> encontraba además el mismo texto en el JSON que muestra el editor Monaco.</p>' +
+        '<p><b>1 hallazgo, de <code>main</code>:</b> seis búsquedas por texto chocan con el editor de código cuando este se dibuja antes que la aserción (FLK-02).</p>',
+    },
   ],
   findings: [
+    {
+      code: 'FLK-02',
+      title:
+        'Seis búsquedas por texto encuentran también el JSON del editor de código y fallan cuando el editor se dibuja primero',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/flk-editor-text',
+      audit: 'test-audit-2026-12-18-editor',
+      sections: [
+        { label: 'Área', html: '<p>Inestables.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>cols.spec.ts</code> (líneas 77, 150 y 204), <code>failed-submit-focus.spec.ts</code> (82 y 247) y <code>list-duplicate-keys.spec.ts</code> (43): <code>getByText</code> sin <code>exact</code> con un texto que el formulario muestra y que también está escrito en su definición.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La página de pruebas muestra la definición del formulario en el editor Monaco, que se descarga de <code>cdn.jsdelivr.net</code> (<code>@monaco-editor/loader</code>). Si el editor se dibuja antes de la aserción, <code>getByText</code> encuentra el texto dos veces: en el formulario y entre comillas en el JSON (<code>span.mtk5</code>). <code>toBeVisible</code> falla por modo estricto y <code>toHaveCount(2)</code> recibe 4. Es una carrera: en Firefox el editor suele ganarla y en Chromium casi nunca.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Con una prueba temporal sobre la definición de <code>list-duplicate-keys.spec.ts</code>, 10 corridas por navegador: como la hace la suite, Chromium 10 de 10 y Firefox 2 de 10; esperando antes a que el editor muestre el texto, 0 de 10 en los dos; con el CDN del editor bloqueado (<code>page.route</code> con <code>abort</code>), 10 de 10 en los dos. Con la misma espera forzada antes de cada una de las seis aserciones, los localizadores de <code>main</code> fallan 12 de 12 casos en Chromium y Firefox, todos por el texto del editor.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Las seis búsquedas piden <code>{ exact: true }</code>, como se hizo en <code>list-preview-object.spec.ts</code>: el editor muestra el texto entre comillas o dentro de una línea más larga, y una coincidencia exacta lo deja fuera. La búsqueda de <code>failed-submit-focus.spec.ts:48</code> queda igual, porque su texto lo genera la librería y no está en la definición. Con la espera forzada, los seis casos pasan en Chromium y Firefox (32 de 32 con el resto de los dos archivos); sin forzar, las tres pruebas pasan 480 de 480 con <code>--repeat-each=10 --retries=0</code> en Chromium, Firefox y WebKit.</p>',
+        },
+      ],
+    },
     {
       code: 'BUG-04',
       title:
