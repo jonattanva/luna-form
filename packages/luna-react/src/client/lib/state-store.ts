@@ -4,3 +4,4 @@ import type { FieldState } from '@luna-form/core'
 const store = createAtomStore<FieldState>()
 
 export const fieldStateAtom = store.atom
+export const fieldStateEntryAtom = store.entry

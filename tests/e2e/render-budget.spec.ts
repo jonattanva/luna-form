@@ -148,6 +148,30 @@ const BUDGETS: Budget[] = [
     },
   },
   {
+    id: 'value-entry-keystroke',
+    title: 'a keystroke works out the value entry of the field typed in',
+    // A keystroke writes one value, so only the entry of the field typed in
+    // has to be worked out again, however many rows the list beside it holds.
+    counts: { valueEntry: 1 },
+    target: { valueEntry: 1 },
+    measure: async (page) => {
+      await openScenario(page, plainAndList(30), '/')
+      return countPerKeystroke(page, 'plain')
+    },
+  },
+  {
+    id: 'value-entry-preview-keystroke',
+    title: 'a keystroke beside a list with previews works out one value entry',
+    // Each closed row reads the values its preview shows, and none of them
+    // changes with a keystroke in the field above the rows.
+    counts: { valueEntry: 1 },
+    target: { valueEntry: 1 },
+    measure: async (page) => {
+      await openScenario(page, nestedPreviewList(20), '/')
+      return countPerKeystroke(page, 'section.0.title')
+    },
+  },
+  {
     id: 'host-entry-keystroke',
     title: 'a keystroke a controlled host hands back works out one entry',
     // The host hands back a record where only the field typed in changed, so

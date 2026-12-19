@@ -405,4 +405,96 @@ describe('store-helper', () => {
       expect(omitUnder(held, ['field.0.inner'])).toBe(held)
     })
   })
+
+  describe('createAtomStore — shared entries', () => {
+    test('shares one entry per name in a store, and another in another store', () => {
+      const store = createStore()
+      const { entry } = createAtomStore<string>()
+
+      expect(entry(store, 'a')).toBe(entry(store, 'a'))
+      expect(entry(store, 'a')).not.toBe(entry(store, 'b'))
+      expect(entry(createStore(), 'a')).not.toBe(entry(store, 'a'))
+    })
+
+    test('tells a reader of a name only about writes that change its value', () => {
+      const store = createStore()
+      const { atom: base, entry } = createAtomStore<string>()
+      const a = entry(store, 'a')
+      let heard = 0
+      const unsubscribe = store.sub(a, () => heard++)
+
+      store.set(base, { b: 'one' })
+      store.set(base, { a: 'one', b: 'two' })
+      store.set(base, { a: 'one', b: 'three' })
+
+      expect(heard).toBe(1)
+      expect(store.get(a)).toBe('one')
+      unsubscribe()
+    })
+
+    test('writes through the record', () => {
+      const store = createStore()
+      const { atom: base, entry } = createAtomStore<string>()
+      const a = entry(store, 'a')
+      const unsubscribe = store.sub(a, () => {})
+
+      store.set(a, 'typed')
+      expect(store.get(base)).toEqual({ a: 'typed' })
+      expect(store.get(a)).toBe('typed')
+
+      store.set(a, undefined)
+      expect(store.get(base)).toEqual({})
+      expect(store.get(a)).toBeUndefined()
+      unsubscribe()
+    })
+
+    test('reads the record again when a reader comes back', () => {
+      const store = createStore()
+      const { atom: base, entry } = createAtomStore<string>()
+      const a = entry(store, 'a')
+
+      store.sub(a, () => {})()
+      store.set(base, { a: 'written meanwhile' })
+      const unsubscribe = store.sub(a, () => {})
+
+      expect(store.get(a)).toBe('written meanwhile')
+      unsubscribe()
+    })
+
+    test('reads what the record holds under the name, and nothing it inherits', () => {
+      const store = createStore()
+      const { entry } = createAtomStore<string>()
+      const named = entry(store, 'toString')
+      const unsubscribe = store.sub(named, () => {})
+
+      expect(store.get(named)).toBeUndefined()
+      unsubscribe()
+    })
+
+    // Jotai takes a function as an atom's read, or as an update to apply, and
+    // would call it instead of holding it.
+    test('holds a function as a value, without calling it', () => {
+      const store = createStore()
+      const { atom: base, entry } = createAtomStore<() => string>()
+      const calls: unknown[] = []
+      const first = (...args: unknown[]) => {
+        calls.push(args)
+        return 'from a call'
+      }
+      const second = (...args: unknown[]) => {
+        calls.push(args)
+        return 'from another call'
+      }
+
+      store.set(base, { a: first })
+      const a = entry(store, 'a')
+      const unsubscribe = store.sub(a, () => {})
+      expect(store.get(a)).toBe(first)
+
+      store.set(base, { a: second })
+      expect(store.get(a)).toBe(second)
+      expect(calls).toEqual([])
+      unsubscribe()
+    })
+  })
 })

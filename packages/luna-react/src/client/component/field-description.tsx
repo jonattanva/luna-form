@@ -1,10 +1,10 @@
 import { FormattedDescription } from './formatted-description'
 import { atom, useAtomValue } from 'jotai'
-import { fieldStateAtom } from '../lib/state-store'
+import { fieldStateEntryAtom } from '../lib/state-store'
 import { isInterpolated } from '@luna-form/core'
 import { memo } from 'react'
-import { useEntryAtom } from '../hook/use-entry-atom'
-import { valueAtom } from '../lib/value-store'
+import { useSharedEntryAtom } from '../hook/use-entry-atom'
+import { valueEntryAtom } from '../lib/value-store'
 import type { DescriptionProps } from '../../component/field-description'
 
 // Read in place of the field's value when there is nowhere to put it: an atom
@@ -29,10 +29,12 @@ const NO_VALUE = atom<unknown>(undefined)
 export const FieldDescription = memo(function FieldDescription(
   props: DescriptionProps
 ) {
-  const state = useAtomValue(useEntryAtom(fieldStateAtom, props.field.name))
+  const state = useAtomValue(
+    useSharedEntryAtom(fieldStateEntryAtom, props.field.name)
+  )
   const text = state?.description ?? props.field.description
 
-  const entryAtom = useEntryAtom(valueAtom, props.field.name)
+  const entryAtom = useSharedEntryAtom(valueEntryAtom, props.field.name)
   const value = useAtomValue(isInterpolated(text) ? entryAtom : NO_VALUE)
 
   // A field that holds nothing has nothing to put in `{value}`, the same as one

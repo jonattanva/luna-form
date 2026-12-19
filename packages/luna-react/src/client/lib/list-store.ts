@@ -37,6 +37,7 @@ export type PendingRows = Readonly<{
 const pendingRows = createAtomStore<PendingRows>()
 
 export const pendingListRowsAtom = pendingRows.atom
+export const pendingListRowsEntryAtom = pendingRows.entry
 
 /**
  * What a list on screen is holding: the stable ids of its live rows, in the

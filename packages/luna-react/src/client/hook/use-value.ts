@@ -5,8 +5,8 @@ import {
   type Field,
   type Nullable,
 } from '@luna-form/core'
-import { useEntryAtom } from './use-entry-atom'
-import { valueAtom } from '../lib/value-store'
+import { useSharedEntryAtom } from './use-entry-atom'
+import { valueEntryAtom } from '../lib/value-store'
 import { useAtom, useStore } from 'jotai'
 import { useCallback, useEffect, useRef, useEffectEvent, useState } from 'react'
 import { useHostEntry } from './use-host-entry'
@@ -24,7 +24,7 @@ export function useValue(field: Field) {
   // What the host last put in this field that the field did not already hold,
   // waiting for `takeHostChange`. Boxed, so a change to nothing is still one.
   const hostChangeRef = useRef<Nullable<{ value: unknown }>>(null)
-  const entryAtom = useEntryAtom(valueAtom, name)
+  const entryAtom = useSharedEntryAtom(valueEntryAtom, name)
   const [value, setValue] = useAtom(entryAtom)
   const store = useStore()
 

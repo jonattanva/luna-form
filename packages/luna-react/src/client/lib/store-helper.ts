@@ -1,5 +1,11 @@
-import { atom, type PrimitiveAtom } from 'jotai'
+import {
+  atom,
+  type createStore,
+  type PrimitiveAtom,
+  type WritableAtom,
+} from 'jotai'
 import { deepEqual } from 'fast-equals'
+import { hasOwn } from '@luna-form/core'
 
 export function omitKey<T extends Record<string, unknown>>(
   obj: T,
@@ -33,13 +39,13 @@ export function omitUnder<T>(
   return keys.reduce((next, key) => omitKey(next, key), record)
 }
 
-// One entry of the record, as an atom of its own.
+// One entry of the record, as an atom of its own, derived from the whole of it.
 //
-// Made by whoever reads it, in `useEntryAtom`, rather than cached by name for
-// the life of the page: a family did that, never let go on its own, and had to
-// be emptied by hand from `useStore`. It holds no state -- it reads and writes
-// `base[name]` -- so two readers of one name are two views of one record and
-// they agree, exactly as two callers of the family did.
+// For a component that only writes the entry, in `useEntryAtom`: a reader takes
+// the shared entry of `createAtomStore` instead, because every write of the
+// record works a derived entry out again, whatever name it wrote. It holds no
+// state -- it reads and writes `base[name]` -- so two of them for one name are
+// two views of one record and they agree.
 export function createEntryAtom<T>(
   base: PrimitiveAtom<Record<string, T>>,
   name: string
@@ -191,7 +197,102 @@ export function createAtomStore<T>(initialValue: Record<string, T> = {}) {
 
   return {
     atom: baseAtom,
+    entry: createEntries(baseAtom),
     clear: createClearAtom(baseAtom),
     bulkReport: createBulkReportAtom(baseAtom),
+  }
+}
+
+type Store = ReturnType<typeof createStore>
+
+type EntryAtom<T> = WritableAtom<
+  NonNullable<T> | undefined,
+  [T | undefined],
+  void
+>
+
+export type EntryAtomOf<T> = (store: Store, name: string) => EntryAtom<T>
+
+type Entry<T> = {
+  atom: EntryAtom<T>
+  // Boxed, so a value that is a function is held as a value: jotai would take
+  // one as the atom's read, or as an update to apply.
+  box: PrimitiveAtom<Readonly<{ value: T | undefined }>>
+}
+
+// What the record holds under `name` itself, and nothing it inherits: a field
+// named `toString` holds nothing until it is written.
+function ownEntry<T>(record: Record<string, T>, name: string) {
+  return hasOwn(record, name) ? record[name] : undefined
+}
+
+// One entry of the record per name and form, shared by its readers and let go
+// with the last of them.
+//
+// Every reader used to derive its entry from the whole record, so each write --
+// a keystroke writes the value of the field typed in -- made every field on the
+// form work its entry out again, a cost that grew with the form. Here a write
+// of the record sets only the entries whose value changed, which is what
+// Jotai advises for a large object read in parts: an atom for each part.
+//
+// Made by the store's first reader of a name and kept for the next ones, so two
+// readers of one name, such as a field and its description, read one entry.
+// Written through the record, which a write of the entry goes to: the entry
+// takes the new value as that write ends, so an atom that writes the record
+// cannot read an entry back in the same write.
+function createEntries<T>(
+  base: PrimitiveAtom<Record<string, T>>
+): EntryAtomOf<T> {
+  const byStore = new WeakMap<Store, Map<string, Entry<T>>>()
+
+  function entriesOf(store: Store) {
+    const known = byStore.get(store)
+    if (known) {
+      return known
+    }
+    const entries = new Map<string, Entry<T>>()
+    let held = store.get(base)
+    store.sub(base, () => {
+      const previous = held
+      const next = store.get(base)
+      held = next
+      entries.forEach((entry, name) => {
+        const value = ownEntry(next, name)
+        if (!Object.is(ownEntry(previous, name), value)) {
+          store.set(entry.box, { value })
+        }
+      })
+    })
+    byStore.set(store, entries)
+    return entries
+  }
+
+  return (store, name) => {
+    const entries = entriesOf(store)
+    const known = entries.get(name)
+    if (known) {
+      return known.atom
+    }
+    const box = atom({ value: ownEntry(store.get(base), name) })
+    const write = createEntryAtom(base, name)
+    const entry: Entry<T> = {
+      atom: atom(
+        (get) => get(box).value ?? undefined,
+        (_get, set, next: T | undefined) => set(write, next)
+      ),
+      box,
+    }
+    box.onMount = (set) => {
+      entries.set(name, entry)
+      const value = ownEntry(store.get(base), name)
+      set((held) => (Object.is(held.value, value) ? held : { value }))
+      return () => {
+        if (entries.get(name) === entry) {
+          entries.delete(name)
+        }
+      }
+    }
+    entries.set(name, entry)
+    return entry.atom
   }
 }

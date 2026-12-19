@@ -1,17 +1,15 @@
-import { createContributionAtom, createEntryAtom } from '../lib/store-helper'
+import {
+  createContributionAtom,
+  createEntryAtom,
+  type EntryAtomOf,
+} from '../lib/store-helper'
 import { useMemo } from 'react'
-import type { PrimitiveAtom } from 'jotai'
+import { useStore, type PrimitiveAtom } from 'jotai'
 
 /**
  * One entry of a record the whole form shares, as an atom of the component that
- * reads it.
- *
- * A family did this before: one atom per name, kept in a module-level cache for
- * the life of the page. That cache never let go on its own, so it had to be
- * emptied by hand -- release atoms, a call in `useStore`, and a comment on the
- * loop to avoid -- and two of the three families grew anyway, a key per row ever
- * added and a key per name ever shown. Made here, the atom goes when the
- * component does, and there is nothing left to release.
+ * writes it and does not read it. Made here, the atom goes when the component
+ * does. A component that reads the entry takes `useSharedEntryAtom`.
  */
 export function useEntryAtom<T>(
   base: PrimitiveAtom<Record<string, T>>,
@@ -33,4 +31,14 @@ export function useContributionAtom<T>(
     () => createContributionAtom(base, name, options),
     [base, name, options]
   )
+}
+
+/**
+ * One entry of a record the whole form shares, as the atom every reader of the
+ * name in this form shares. Re-renders the reader when the value under its name
+ * changes, and only then. See `createAtomStore`.
+ */
+export function useSharedEntryAtom<T>(entryOf: EntryAtomOf<T>, name: string) {
+  const store = useStore()
+  return useMemo(() => entryOf(store, name), [entryOf, name, store])
 }

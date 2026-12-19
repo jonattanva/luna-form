@@ -35,12 +35,13 @@ import {
   heldListRowsAtom,
   mountedListsAtom,
   pendingListRowsAtom,
+  pendingListRowsEntryAtom,
   type PendingRows,
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
 import { resolveValue } from '../lib/resolve-value'
 import { FieldHandlesContext } from './use-apply'
-import { useEntryAtom } from './use-entry-atom'
+import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
 import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
 import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
@@ -456,7 +457,7 @@ export function useFieldList(
   )
 
   const [pendingRows, reportPendingRows] = useAtom(
-    useEntryAtom(pendingListRowsAtom, field.name)
+    useSharedEntryAtom(pendingListRowsEntryAtom, field.name)
   )
 
   // A row that survives an assignment keeps its fields on screen, and each one
