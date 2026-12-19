@@ -1,7 +1,7 @@
 import { FieldDescription } from './field-description'
 import { InputGroup } from '../../component/input-group'
 import { renderIfExists } from '../../lib/render-If-exists'
-import { useCallback } from 'react'
+import { use, useCallback } from 'react'
 import { useInputCore, type InputCoreProps } from '../hook/use-input-core'
 import { useValue } from '../hook/use-value'
 import { useLatest } from '../hook/use-latest'
@@ -10,6 +10,7 @@ import { useReplayedChangeEvents } from '../hook/use-replayed-change-events'
 import { deepEqual } from 'fast-equals'
 import { useSetAtom, useStore } from 'jotai'
 import { touchAtom, valueAtom } from '../lib/value-store'
+import { ListPathContext } from '../context/list-path-context'
 import {
   applyTransformToChange,
   flattenOptions,
@@ -29,6 +30,7 @@ import {
   type InputChangeEvent,
   type InputStrategies,
 } from './input-strategies'
+import type { ValueCause } from '../../type'
 
 export function InputBase(
   props: InputCoreProps & {
@@ -75,6 +77,7 @@ export function InputBase(
 
   const { getField } = props
   const store = useStore()
+  const translateListPath = use(ListPathContext)
   const touch = useSetAtom(touchAtom)
 
   // Withheld when a `source` change event swapped the schema's array for a
@@ -173,18 +176,25 @@ export function InputBase(
       // undo what this change revealed.
       markReplayed()
 
-      // Written from outside, the events run on the next task rather than
-      // once the typing stops: there is no typing to wait for. Still through
-      // the timer, so a change that follows clears the one before it.
       if (props.field.event?.change) {
+        const cause: ValueCause = {
+          name: translateListPath(props.field.name),
+          source: apply ? 'agent' : 'user',
+        }
+        const runChangeEvents = (selected: unknown) =>
+          applyChangeEventsRef.current(selected, cause)
+        // Written from outside, the events run on the next task rather than
+        // once the typing stops: there is no typing to wait for. Still through
+        // the timer, so a change that follows clears the one before it.
+        const scheduleChangeEvents = apply?.immediate
+          ? (callback: () => void) => setTimeoutRef(callback, 0)
+          : setTimeoutRef
         dispatchChange({
-          applyChangeEventsRef,
           data,
           entity,
           inputValue,
-          setTimeoutRef: apply?.immediate
-            ? (callback) => setTimeoutRef(callback, 0)
-            : setTimeoutRef,
+          run: runChangeEvents,
+          setTimeoutRef: scheduleChangeEvents,
         })
       }
 
@@ -208,6 +218,7 @@ export function InputBase(
       shownRef,
       store,
       touch,
+      translateListPath,
       validated,
       valueRef,
     ]

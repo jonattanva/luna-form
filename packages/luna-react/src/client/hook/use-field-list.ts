@@ -42,9 +42,16 @@ import { resolveValue } from '../lib/resolve-value'
 import { useEntryAtom } from './use-entry-atom'
 import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
-import { touchAtom, valueAtom } from '../lib/value-store'
+import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
 import { omitUnder } from '../lib/store-helper'
-import type { ValueChange, ValueSource } from '../../type'
+import type { ValueCause, ValueChange, ValueOrigin } from '../../type'
+
+// Rows rewritten from `from` on: what they held, and what they hold now.
+type RowsRewrite = Readonly<{
+  from: number
+  next: ListRows
+  previous: ListRows
+}>
 
 export function useFieldList(
   field: List,
@@ -247,11 +254,27 @@ export function useFieldList(
     [field.name, initialValue, leafNames, store]
   )
 
+  // What brought these rows, for the rules their fields run once they first
+  // hold a value. See `ruleCauseAtom`.
+  const setRuleCause = useSetAtom(ruleCauseAtom)
+  const noteRowCause = useCallback(
+    (stableIds: readonly number[], cause: ValueCause) => {
+      setRuleCause((previous) => {
+        const next = { ...previous }
+        for (const stableId of stableIds) {
+          next[`${field.name}.${stableId}`] = cause
+        }
+        return next
+      })
+    },
+    [field.name, setRuleCause]
+  )
+
   const emitChange = useCallback(
-    (rows: ListRows, source: ValueSource) => {
+    (rows: ListRows, origin: ValueOrigin) => {
       onValueChangeRef.current?.({
+        ...origin,
         name: translatePathRef.current(field.name),
-        source,
         value: rows,
       })
     },
@@ -268,8 +291,8 @@ export function useFieldList(
   // construction. Adding a row rewrites nothing that was there, and keeps to the
   // array.
   const emitRows = useCallback(
-    (from: number, previous: ListRows, next: ListRows, source: ValueSource) => {
-      emitChange(next, source)
+    ({ from, previous, next }: RowsRewrite, origin: ValueOrigin) => {
+      emitChange(next, origin)
 
       const report = onValueChangeRef.current
       if (!report) {
@@ -278,7 +301,7 @@ export function useFieldList(
 
       const base = translatePathRef.current(field.name)
       for (const entry of positionalEntries(base, from, previous, next)) {
-        report({ ...entry, source })
+        report({ ...entry, ...origin })
       }
     },
     [emitChange, field.name, onValueChangeRef, translatePathRef]
@@ -293,9 +316,15 @@ export function useFieldList(
     const nextItems = [...itemsRef.current, id]
 
     noteCount(itemsRef.current.length, nextItems.length)
+    noteRowCause([id], {
+      name: translatePathRef.current(field.name),
+      source: 'user',
+    })
     setItems(nextItems)
     touch(field.name)
-    emitChange(computeListValue(nextItems, store.get(valueAtom)), 'user')
+    emitChange(computeListValue(nextItems, store.get(valueAtom)), {
+      source: 'user',
+    })
   }, [
     computeListValue,
     emitChange,
@@ -303,8 +332,10 @@ export function useFieldList(
     itemsRef,
     max,
     noteCount,
+    noteRowCause,
     store,
     touch,
+    translatePathRef,
   ])
 
   const handleRemove = useCallback(
@@ -332,7 +363,10 @@ export function useFieldList(
       setItems(nextItems)
       setValues(nextValues)
       touch(field.name)
-      emitRows(index, previousRows, nextRows, 'user')
+      emitRows(
+        { from: index, previous: previousRows, next: nextRows },
+        { source: 'user' }
+      )
     },
     [
       computeListValue,
@@ -411,7 +445,7 @@ export function useFieldList(
     useEntryAtom(pendingListRowsAtom, field.name)
   )
 
-  const applyRows = useEffectEvent(({ rows, source, silent }: PendingRows) => {
+  const applyRows = useEffectEvent(({ cause, report, rows }: PendingRows) => {
     // What the assignment is worth once this list's own rules are applied:
     // every leaf spelled in, the count clamped to `min`/`max`, and a leaf that
     // is a list of its own carrying rows normalised against *its* fields. See
@@ -430,6 +464,15 @@ export function useFieldList(
     if (deepEqual(previousRows, assigned)) {
       return
     }
+
+    const rowCause: ValueCause =
+      cause ??
+      (report?.source === 'event'
+        ? report.cause
+        : {
+            name: translatePathRef.current(field.name),
+            source: report?.source ?? 'host',
+          })
 
     // Positional reuse, so a row that survives the assignment keeps its
     // identity: React sees the same key, the inputs are not remounted, and a
@@ -482,18 +525,19 @@ export function useFieldList(
         // the inner list is not on screen to take it.
         if (isList(leaf)) {
           deliveries[key] = {
+            cause: rowCause,
+            report,
             rows: value as Array<Record<string, unknown>>,
-            silent,
-            source,
           }
         }
       }
     })
 
-    if (!silent) {
+    if (report) {
       noteCount(itemsRef.current.length, nextItems.length)
     }
 
+    noteRowCause(nextItems, rowCause)
     setValues(nextValues)
     setItems(nextItems)
 
@@ -510,8 +554,8 @@ export function useFieldList(
     //
     // Rows the host put back are already the host's, and telling it again
     // would read as a change of the user's: an undo recorded as a new edit.
-    if (!silent) {
-      emitRows(0, previousRows, assigned, source)
+    if (report) {
+      emitRows({ from: 0, previous: previousRows, next: assigned }, report)
     }
   })
 
@@ -546,7 +590,7 @@ export function useFieldList(
         return
       }
 
-      applyRows({ rows: readHostRows(), silent: true, source: 'event' })
+      applyRows({ rows: readHostRows() })
     }
   )
 

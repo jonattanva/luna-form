@@ -199,6 +199,9 @@ interactive.
 | `advanced.step` | numbers the [sections](structure/sections.md#advancedstep-numbers-the-sections)                                         |
 | `children`      | the form's control area — see [forms/submit.md](forms/submit.md#nothing-submits-without-a-control)                      |
 
+A report with `source: 'event'` also carries the `cause` that set it off: see
+[What set off a write](events/change.md#what-set-off-a-write).
+
 #### A host that hands values back late
 
 A host that passes what `onValueChange` reports back through `value` hands each
