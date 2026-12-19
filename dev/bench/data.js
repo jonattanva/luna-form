@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797656162955,
+  "lastUpdate": 1797656192228,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "distinct": true,
-          "id": "958ebc8ceea549e8b5104f1512eccb37a4522251",
-          "message": "format files",
-          "timestamp": "2026-10-25T23:00:32-05:00",
-          "tree_id": "9f279b006f9de03db6ba4bcaaaa5603f05e59a46",
-          "url": "https://github.com/jonattanva/luna-form/commit/958ebc8ceea549e8b5104f1512eccb37a4522251"
-        },
-        "date": 1792987311110,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 307,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 193,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan",
             "username": "jonattanva"
           },
@@ -8976,6 +8942,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 46.3,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0fdb652c4a11396a75d776303211c6ff0ba19a45",
+          "message": "Merge pull request #231 from jonattanva/claude/shared-button\n\nrefactor(react): draw every form button from one shared Button",
+          "timestamp": "2026-12-18T23:55:24-05:00",
+          "tree_id": "5f71ccd94e821750b83d92e304e254324b638b1f",
+          "url": "https://github.com/jonattanva/luna-form/commit/0fdb652c4a11396a75d776303211c6ff0ba19a45"
+        },
+        "date": 1797656192188,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 32.3,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 11.7,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 32.8,
             "unit": "ms"
           }
         ]
