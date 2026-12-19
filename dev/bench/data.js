@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797656063658,
+  "lastUpdate": 1797656102618,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "4641fe1e5af30fc4c54a4635d39b10871cf163ab",
-          "message": "Merge pull request #125 from jonattanva/claude/state-on-host-value\n\nfix(state): re-run state rules on a value the host changes",
-          "timestamp": "2026-10-25T22:29:24-05:00",
-          "tree_id": "88657eb05415327302a91c6925146088341a029a",
-          "url": "https://github.com/jonattanva/luna-form/commit/4641fe1e5af30fc4c54a4635d39b10871cf163ab"
-        },
-        "date": 1792985436110,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 210,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 164,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan Velasquez",
             "username": "jonattanva"
           },
@@ -8971,6 +8937,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 40.4,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fa324b75f3d823befae28b42479f59b3f6591648",
+          "message": "Merge pull request #228 from jonattanva/claude/flk-editor-text\n\ntest(e2e): match form text exactly, not the code editor's JSON",
+          "timestamp": "2026-12-18T23:53:45-05:00",
+          "tree_id": "f9f9f660e01f9abcc96fdad342182b15c21b0241",
+          "url": "https://github.com/jonattanva/luna-form/commit/fa324b75f3d823befae28b42479f59b3f6591648"
+        },
+        "date": 1797656102502,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 58.6,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 23.3,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 46.3,
             "unit": "ms"
           }
         ]
