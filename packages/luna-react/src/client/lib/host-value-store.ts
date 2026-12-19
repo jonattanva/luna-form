@@ -151,9 +151,10 @@ function entriesOf(store: Store): Entries {
   }
   store.sub(hostValue, () => {
     const next = store.get(hostValue)
-    const moved: Node[] = []
-    collect(entries.root, entries.held, next, moved)
-    collectFlat(entries.flat, entries.held, next, moved)
+    const moved = [
+      ...collect(entries.root, entries.held, next),
+      ...collectFlat(entries.flat, entries.held, next),
+    ]
     entries.held = next
     for (const node of moved) {
       const { atom: entry } = node
@@ -183,11 +184,8 @@ function nodeAt(root: Node, name: string): Node {
   for (const segment of name.split('.')) {
     let child = node.children.get(segment)
     if (!child) {
-      child = {
-        children: new Map(),
-        name: node === root ? segment : `${node.name}.${segment}`,
-        parent: node,
-      }
+      const name = node === root ? segment : `${node.name}.${segment}`
+      child = { children: new Map(), name, parent: node }
       node.children.set(segment, child)
     }
     node = child
@@ -212,36 +210,39 @@ function at(value: unknown, key: string): unknown {
 // Every entry under a part of the record that is not what it was. A part that
 // is the same value is skipped whole, which is what keeps a write that touches
 // one key from walking the rest.
-function collect(node: Node, previous: unknown, next: unknown, out: Node[]) {
+function collect(node: Node, previous: unknown, next: unknown): Node[] {
   if (Object.is(previous, next)) {
-    return
+    return []
   }
-  if (node.atom) {
-    out.push(node)
-  }
-  node.children.forEach((child, segment) =>
-    collect(child, at(previous, segment), at(next, segment), out)
-  )
+  const moved = node.atom ? [node] : []
+  node.children.forEach((child, segment) => {
+    moved.push(...collect(child, at(previous, segment), at(next, segment)))
+  })
+  return moved
 }
 
 // Every entry whose own name, as a key of the record, changed what it holds.
 function collectFlat(
   flat: ReadonlyMap<string, Node>,
   previous: unknown,
-  next: unknown,
-  out: Node[]
-) {
+  next: unknown
+): Node[] {
   if (flat.size === 0) {
-    return
+    return []
   }
-  const keys = new Set([
-    ...(isObject(previous) ? Object.keys(previous) : []),
-    ...(isObject(next) ? Object.keys(next) : []),
-  ])
-  keys.forEach((key) => {
+  const moved: Node[] = []
+  for (const key of new Set([...keysOf(previous), ...keysOf(next)])) {
     const node = flat.get(key)
     if (node?.atom && !Object.is(at(previous, key), at(next, key))) {
-      out.push(node)
+      moved.push(node)
     }
-  })
+  }
+  return moved
+}
+
+function keysOf(value: unknown): string[] {
+  if (!isObject(value)) {
+    return []
+  }
+  return Object.keys(value)
 }
