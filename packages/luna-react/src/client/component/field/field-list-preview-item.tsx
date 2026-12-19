@@ -183,7 +183,8 @@ function renderPreviewLabel({
 }
 
 function ConditionalPreviewLabel(props: PreviewLabelProps) {
-  const liveItemValue = useLiveItemValue(props.name, props.value)
+  const conditions = useMemo(() => [props.item.when], [props.item.when])
+  const liveItemValue = useLiveItemValue(props.name, conditions, props.value)
 
   const content = evaluateCondition(liveItemValue, props.item.when)
     ? previewLabelContent(props)
