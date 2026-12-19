@@ -162,8 +162,9 @@ export function InputBase(
       // transform rewrites all of it, not only what differs from the text the
       // control showed last.
       const shown = apply ? undefined : shownRef.current
+      const source = apply ? 'agent' : 'user'
       keepCaret(event.target, props.field, shown)
-      onValueChangeRef.current(inputValue, apply ? 'agent' : 'user', shown)
+      onValueChangeRef.current(inputValue, source, shown)
       if (!apply) {
         touch(props.field.name)
       }
@@ -181,7 +182,7 @@ export function InputBase(
         const chain: RuleChain = {
           cause: {
             name: translateListPath(props.field.name),
-            source: apply ? 'agent' : 'user',
+            source,
           },
           visited: new Set([props.field.name]),
         }
@@ -261,12 +262,16 @@ export function InputBase(
     }
 
     waitingRef.current = null
+    const runChangeEvents = (selected: unknown) =>
+      applyChangeEventsRef.current(selected, chain)
+    const scheduleChangeEvents = (callback: () => void) =>
+      setTimeoutRef(callback, 0)
     dispatchChange({
       data,
       entity,
       inputValue: value,
-      run: (selected) => applyChangeEventsRef.current(selected, chain),
-      setTimeoutRef: (callback) => setTimeoutRef(callback, 0),
+      run: runChangeEvents,
+      setTimeoutRef: scheduleChangeEvents,
     })
   })
 

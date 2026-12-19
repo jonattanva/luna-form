@@ -59,6 +59,14 @@ type RowsRewrite = Readonly<{
   previous: ListRows
 }>
 
+// The rows that outlived an assignment, and the form's values before and after
+// it.
+type SurvivorValues = Readonly<{
+  next: Readonly<Record<string, unknown>>
+  previous: Readonly<Record<string, unknown>>
+  survivors: readonly number[]
+}>
+
 export function useFieldList(
   field: List,
   value?: Nullable<Record<string, unknown>>,
@@ -457,9 +465,7 @@ export function useFieldList(
   // put back are left out: their fields follow the host's value on their own.
   const getHandles = use(FieldHandlesContext)
   const runSurvivorRules = (
-    survivors: readonly number[],
-    previous: Readonly<Record<string, unknown>>,
-    next: Readonly<Record<string, unknown>>,
+    { next, previous, survivors }: SurvivorValues,
     chain: RuleChain
   ) => {
     for (const stableId of survivors) {
@@ -503,10 +509,11 @@ export function useFieldList(
       return
     }
 
+    const source = report?.source === 'agent' ? 'agent' : 'host'
     const rowChain: RuleChain = chain ?? {
       cause: {
         name: translatePathRef.current(field.name),
-        source: report?.source === 'agent' ? 'agent' : 'host',
+        source,
       },
       visited: new Set([field.name]),
     }
@@ -599,7 +606,10 @@ export function useFieldList(
     // would read as a change of the user's: an undo recorded as a new edit.
     if (report) {
       emitRows({ from: 0, previous: previousRows, next: assigned }, report)
-      runSurvivorRules(survivors, currentValues, nextValues, rowChain)
+      runSurvivorRules(
+        { next: nextValues, previous: currentValues, survivors },
+        rowChain
+      )
     }
   })
 
