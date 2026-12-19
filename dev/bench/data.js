@@ -1,62 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797707319345,
+  "lastUpdate": 1797709296634,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "256a8a39830a2eab0bd54d1b54c3ee6a7527b878",
-          "message": "Merge pull request #136 from jonattanva/claude/yes-no-default\n\nfix(schema): read an empty Yes/No as its default answer",
-          "timestamp": "2026-10-31T00:27:43-05:00",
-          "tree_id": "584e4f0efe62bbf1f68078fcfd67c7f7780e0c17",
-          "url": "https://github.com/jonattanva/luna-form/commit/256a8a39830a2eab0bd54d1b54c3ee6a7527b878"
-        },
-        "date": 1793424506903,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "prepare: simple form (10 fields)",
-            "value": 0.0003012875200000002,
-            "unit": "ms"
-          },
-          {
-            "name": "prepare: large form (50 fields)",
-            "value": 0.0010474125999999995,
-            "unit": "ms"
-          },
-          {
-            "name": "prepare: large form (50 fields) with definition",
-            "value": 0.0001507731000000001,
-            "unit": "ms"
-          },
-          {
-            "name": "prepare: sections (3 sections x 10 fields)",
-            "value": 0.0003964970399999993,
-            "unit": "ms"
-          },
-          {
-            "name": "prepare: sections (5 sections x 20 fields)",
-            "value": 0.0005781163200000003,
-            "unit": "ms"
-          },
-          {
-            "name": "resolveRefs: array with $ref (20 items)",
-            "value": 0.0234374346,
-            "unit": "ms"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -5399,6 +5345,60 @@ window.BENCHMARK_DATA = {
           {
             "name": "resolveRefs: array with $ref (20 items)",
             "value": 0.022150597640000002,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3c1015785dc4b561fc1ded2aa8b849fc8249ed19",
+          "message": "Merge pull request #232 from jonattanva/claude/host-entry-dispatch\n\nperf(react): set only the host entries a write changed",
+          "timestamp": "2026-12-19T14:40:35-05:00",
+          "tree_id": "0a2a668232887690fc9f0a6be5376b8862711ad7",
+          "url": "https://github.com/jonattanva/luna-form/commit/3c1015785dc4b561fc1ded2aa8b849fc8249ed19"
+        },
+        "date": 1797709295516,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "prepare: simple form (10 fields)",
+            "value": 0.0002750573800000001,
+            "unit": "ms"
+          },
+          {
+            "name": "prepare: large form (50 fields)",
+            "value": 0.0010706461599999995,
+            "unit": "ms"
+          },
+          {
+            "name": "prepare: large form (50 fields) with definition",
+            "value": 0.0001829674799999998,
+            "unit": "ms"
+          },
+          {
+            "name": "prepare: sections (3 sections x 10 fields)",
+            "value": 0.00038438943999999993,
+            "unit": "ms"
+          },
+          {
+            "name": "prepare: sections (5 sections x 20 fields)",
+            "value": 0.0005240928599999995,
+            "unit": "ms"
+          },
+          {
+            "name": "resolveRefs: array with $ref (20 items)",
+            "value": 0.022527027619999997,
             "unit": "ms"
           }
         ]
