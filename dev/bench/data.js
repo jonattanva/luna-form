@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797661157660,
+  "lastUpdate": 1797661190772,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "distinct": true,
-          "id": "2f24cee8c659d5fdeaa3e608bbe8b32c4ae17799",
-          "message": "upgrade dependencies",
-          "timestamp": "2026-10-26T08:59:14-05:00",
-          "tree_id": "5b2e6c435c3fae3731dcc53580203bccd2b46d7f",
-          "url": "https://github.com/jonattanva/luna-form/commit/2f24cee8c659d5fdeaa3e608bbe8b32c4ae17799"
-        },
-        "date": 1793023245383,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 195,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 153,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan",
             "username": "jonattanva"
           },
@@ -8986,6 +8952,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 37.5,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b48d48dbec6baf72bafe6603a07a7c01ecc1e6b5",
+          "message": "Merge pull request #225 from jonattanva/claude/rule-write-target-rules\n\nfix(react): run the rules of a field a value rule writes, every time",
+          "timestamp": "2026-12-19T01:18:24-05:00",
+          "tree_id": "cb0a89a6c8e5e93493fd80ce708960aef69a08d7",
+          "url": "https://github.com/jonattanva/luna-form/commit/b48d48dbec6baf72bafe6603a07a7c01ecc1e6b5"
+        },
+        "date": 1797661190724,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 48.2,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 15.7,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 44.3,
             "unit": "ms"
           }
         ]
