@@ -288,9 +288,11 @@ window.AUDIT = {
       title:
         'Una marca de agente en una fila de lista no apareció una vez en la suite completa de Chromium, con carga',
       sev: 'optim',
-      sevNote: '1 de unas 400 ejecuciones del escenario; sin reproducir',
+      sevNote: '1 de unas 435 ejecuciones del escenario; sin reproducir',
       cat: 'pruebas',
       st: 'investigar',
+      stLabel:
+        'No reproducido en unas 435 ejecuciones; se retoma si vuelve a fallar',
       audit: 'analisis-teclas-2026-12-18',
       sections: [
         {
@@ -309,8 +311,17 @@ window.AUDIT = {
           html: '<p><code>tests/e2e/agent-tools.spec.ts :: should mark the field of a custom type with no name in the page</code>. La copia instrumentada vive en el scratchpad de la sesión, no en el repositorio.</p>',
         },
         {
+          label: 'Evidencia',
+          audit: 'analisis-teclas-2026-12-18',
+          html:
+            '<p>Segunda ronda, con R-HE1, R-VE1 y R-LV1 aplicadas: la librería registró en la página, en cada llamada, qué decidió la llamada (<code>moved</code>, <code>changed</code> e <code>isChanged</code> por nombre) y qué vio <code>filled</code> (el formulario, la cancelación, la lista traducida, los campos encontrados y sus ids), y cada vez que la marca se quitó; el caso guardaba ese registro si fallaba. 14 suites completas de Chromium, producción con sondas, 4 workers, <code>--retries=0</code>, carga 1,8–17,0: 844 de 844 en cada una, el caso no falló y no hubo registro que leer.</p>' +
+            '<div class="table-wrap"><table><thead><tr><th>Ejecuciones del caso, en total</th><th>Veces</th><th>Fallos</th></tr></thead><tbody><tr><td>Suites completas de Chromium</td><td>23</td><td>1</td></tr><tr><td>El caso solo o en su spec, con R-HE1 y sobre <code>main</code></td><td>62</td><td>0</td></tr><tr><td>Copia instrumentada, CPU hasta ×6, hasta 12 workers, sola y dentro de suites</td><td>350</td><td>0</td></tr></tbody></table></div>' +
+            "<p>El único fallo está en el log de esa suite: «attribute not present» a los 15 s, con el campo <code>lines.0.note</code> en la página. La causa no se conoce. Siete salidas dejan el campo sin marca, todas dependientes del instante, y leyendo el código no se puede decir cuál fue: en <code>filled</code>, sin formulario o con la llamada cancelada, <code>lines</code> sin traducir a su posición, el campo sin encontrar en la página, su nombre sin traducir a su id, o la marca puesta y quitada por un cambio en <code>touchedAtom</code>; en la llamada (<code>agent-tools.ts</code>), <code>lines</code> fuera de <code>moved</code> porque antes y después dan igual, o <code>isChanged('lines')</code> verdadero por un cambio sin informar bajo la lista. Descartado además, leyendo el componente: <code>Expression</code> avisa un cambio solo con un <code>input</code> real.</p>",
+        },
+        {
           label: 'Plan de corrección',
-          html: '<p>Fase 4. <b>Crear primero:</b> una corrida que lo haga fallar con la copia instrumentada, extendida para registrar en el momento de <code>filled</code> cuál de sus tres condiciones no se cumplió. <b>Antes:</b> 1 de unas 400 ejecuciones. <b>Después:</b> 0 en las mismas condiciones. Si la causa resulta ser que la marca depende de un único instante, la corrección es que <code>filled</code> marque el campo cuando aparezca o cuando la lista lo traduzca, no reintentar la prueba.</p>',
+          audit: 'analisis-teclas-2026-12-18',
+          html: '<p>No se cambia código sin la causa: que <code>filled</code> volviera a intentar cuando aparece el campo cubre solo tres de las siete salidas. Si vuelve a fallar, en CI o en local: registrar en la página lo mismo que en la segunda ronda, guardarlo cuando el caso falla y correr suites completas de Chromium hasta atraparlo; con la salida que falló, corregir esa.</p>',
         },
       ],
     },
