@@ -51,6 +51,15 @@
   They now run as the field goes, when its value is still in the form. A field
   whose value went first, in a row removed or hidden by a rule, runs nothing.
   See [docs/events/change.md](docs/events/change.md#a-field-that-leaves-before-the-typing-stops).
+- **Rows a rule adds keep their values on a form that holds its own.** When a
+  `value` event handed a list new rows, a field of a row after the
+  first that has a `defaultValue` showed and submitted that default instead of
+  the value it was given, unless the host handed the rows back through `value`.
+  A value the form holds for a field when it appears now outranks its default.
+- **A transient control is left out of what the form submits.** It keeps
+  nothing of its own, but its control went out empty under its name, in a list
+  row too. See
+  [docs/events/change.md](docs/events/change.md#transient-controls).
 
 ## 0.1.6
 
