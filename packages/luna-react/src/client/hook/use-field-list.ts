@@ -52,6 +52,21 @@ import type {
   ValueOrigin,
 } from '../../type'
 
+// Rows rewritten from `from` on: what they held, and what they hold now.
+type RowsRewrite = Readonly<{
+  from: number
+  next: ListRows
+  previous: ListRows
+}>
+
+// The rows that outlived an assignment, and the form's values before and after
+// it.
+type SurvivorValues = Readonly<{
+  next: Readonly<Record<string, unknown>>
+  previous: Readonly<Record<string, unknown>>
+  survivors: readonly number[]
+}>
+
 export function useFieldList(
   field: List,
   value?: Nullable<Record<string, unknown>>,
@@ -290,7 +305,7 @@ export function useFieldList(
   // construction. Adding a row rewrites nothing that was there, and keeps to the
   // array.
   const emitRows = useCallback(
-    (from: number, previous: ListRows, next: ListRows, origin: ValueOrigin) => {
+    ({ from, previous, next }: RowsRewrite, origin: ValueOrigin) => {
       emitChange(next, origin)
 
       const report = onValueChangeRef.current
@@ -362,7 +377,10 @@ export function useFieldList(
       setItems(nextItems)
       setValues(nextValues)
       touch(field.name)
-      emitRows(index, previousRows, nextRows, { source: 'user' })
+      emitRows(
+        { from: index, previous: previousRows, next: nextRows },
+        { source: 'user' }
+      )
     },
     [
       computeListValue,
@@ -447,9 +465,7 @@ export function useFieldList(
   // put back are left out: their fields follow the host's value on their own.
   const getHandles = use(FieldHandlesContext)
   const runSurvivorRules = (
-    survivors: readonly number[],
-    previous: Readonly<Record<string, unknown>>,
-    next: Readonly<Record<string, unknown>>,
+    { next, previous, survivors }: SurvivorValues,
     chain: RuleChain
   ) => {
     for (const stableId of survivors) {
@@ -493,10 +509,11 @@ export function useFieldList(
       return
     }
 
+    const source = report?.source === 'agent' ? 'agent' : 'host'
     const rowChain: RuleChain = chain ?? {
       cause: {
         name: translatePathRef.current(field.name),
-        source: report?.source === 'agent' ? 'agent' : 'host',
+        source,
       },
       visited: new Set([field.name]),
     }
@@ -588,8 +605,11 @@ export function useFieldList(
     // Rows the host put back are already the host's, and telling it again
     // would read as a change of the user's: an undo recorded as a new edit.
     if (report) {
-      emitRows(0, previousRows, assigned, report)
-      runSurvivorRules(survivors, currentValues, nextValues, rowChain)
+      emitRows({ from: 0, previous: previousRows, next: assigned }, report)
+      runSurvivorRules(
+        { next: nextValues, previous: currentValues, survivors },
+        rowChain
+      )
     }
   })
 

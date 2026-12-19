@@ -216,6 +216,14 @@ window.AUDIT = {
         '<p>Revisión hecha al estudiar qué originó cada cambio que <code>onValueChange</code> informa al host. Con un registro temporal de qué disparó cada escritura, en <code>/reactive</code> (host controlado), se midieron tres cadenas: una regla <code>value</code> que escribe en un campo que nunca tuvo valor, la misma regla sobre un campo que ya lo tuvo, y una regla que asigna filas a una lista cuyas filas tienen reglas propias.</p>' +
         '<p><b>1 hallazgo:</b> las reglas del campo que escribe una regla <code>value</code> corren la primera vez y no las siguientes (BUG-05).</p>',
     },
+    {
+      id: 'test-audit-2026-12-18-editor',
+      title: 'Pruebas que encuentran el texto del editor de código',
+      date: '2026-12-18',
+      summary:
+        '<p>Revisión de las fallas de Firefox que se repetían en las suites completas, sobre compilaciones de producción servidas con <code>next start</code>. En las dos corridas completas de los tres navegadores (<code>--workers=4 --retries=0</code>, 2526 y 2538 casos) fallaron 3 y 5 casos, todos en Firefox, todos de <code>cols.spec.ts</code>, <code>failed-submit-focus.spec.ts</code> y <code>list-duplicate-keys.spec.ts</code>, y todos porque <code>getByText</code> encontraba además el mismo texto en el JSON que muestra el editor Monaco.</p>' +
+        '<p><b>1 hallazgo, de <code>main</code>:</b> seis búsquedas por texto chocan con el editor de código cuando este se dibuja antes que la aserción (FLK-02).</p>',
+    },
   ],
   findings: [
     {
@@ -248,6 +256,35 @@ window.AUDIT = {
         {
           label: 'Corrección',
           html: '<p>Opción A: un campo que escribe una regla <code>value</code> corre todas sus reglas de <code>change</code>, como un cambio propio, en la tarea siguiente (<code>runRules</code> en el handle de cada campo, llamado desde <code>applyAutoFill</code>). Un select con opciones remotas espera a que lleguen. Las filas que sobreviven a una asignación corren las reglas de los campos cuyo valor cambió. La cadena lleva los campos visitados (<code>RuleChain</code>): un campo por el que ya pasó se escribe y no sigue.</p><p>Medido antes de elegir, con la suite e2e completa en Chromium: C (no correr nunca) rompe el primer caso; B (solo <code>state</code>) pasa la suite, pero deja mal las cadenas de <code>value</code>; A sin guarda entra en un ciclo sin fin entre dos campos que se escriben (749 escrituras en 4 s).</p>',
+        },
+      ],
+    },
+    {
+      code: 'FLK-02',
+      title:
+        'Seis búsquedas por texto encuentran también el JSON del editor de código y fallan cuando el editor se dibuja primero',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/flk-editor-text',
+      audit: 'test-audit-2026-12-18-editor',
+      sections: [
+        { label: 'Área', html: '<p>Inestables.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>cols.spec.ts</code> (líneas 77, 150 y 204), <code>failed-submit-focus.spec.ts</code> (82 y 247) y <code>list-duplicate-keys.spec.ts</code> (43): <code>getByText</code> sin <code>exact</code> con un texto que el formulario muestra y que también está escrito en su definición.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La página de pruebas muestra la definición del formulario en el editor Monaco, que se descarga de <code>cdn.jsdelivr.net</code> (<code>@monaco-editor/loader</code>). Si el editor se dibuja antes de la aserción, <code>getByText</code> encuentra el texto dos veces: en el formulario y entre comillas en el JSON (<code>span.mtk5</code>). <code>toBeVisible</code> falla por modo estricto y <code>toHaveCount(2)</code> recibe 4. Es una carrera: en Firefox el editor suele ganarla y en Chromium casi nunca.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Con una prueba temporal sobre la definición de <code>list-duplicate-keys.spec.ts</code>, 10 corridas por navegador: como la hace la suite, Chromium 10 de 10 y Firefox 2 de 10; esperando antes a que el editor muestre el texto, 0 de 10 en los dos; con el CDN del editor bloqueado (<code>page.route</code> con <code>abort</code>), 10 de 10 en los dos. Con la misma espera forzada antes de cada una de las seis aserciones, los localizadores de <code>main</code> fallan 12 de 12 casos en Chromium y Firefox, todos por el texto del editor.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Las seis búsquedas piden <code>{ exact: true }</code>, como se hizo en <code>list-preview-object.spec.ts</code>: el editor muestra el texto entre comillas o dentro de una línea más larga, y una coincidencia exacta lo deja fuera. La búsqueda de <code>failed-submit-focus.spec.ts:48</code> queda igual, porque su texto lo genera la librería y no está en la definición. Con la espera forzada, los seis casos pasan en Chromium y Firefox (32 de 32 con el resto de los dos archivos); sin forzar, las tres pruebas pasan 480 de 480 con <code>--repeat-each=10 --retries=0</code> en Chromium, Firefox y WebKit.</p>',
         },
       ],
     },
