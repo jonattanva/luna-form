@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797696900125,
+  "lastUpdate": 1797696934110,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "a1ac253cdaa43846db1461e2a02f169ff2094dde",
-          "message": "Merge pull request #128 from jonattanva/claude/list-toggle-row-name-65ab62\n\nfix(list): name a row's toggle after the label it shows",
-          "timestamp": "2026-10-26T12:26:48-05:00",
-          "tree_id": "8490bfa70f44cefb447abfe2250dbb64d35502ce",
-          "url": "https://github.com/jonattanva/luna-form/commit/a1ac253cdaa43846db1461e2a02f169ff2094dde"
-        },
-        "date": 1793035684085,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 298,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 615,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "0a6eb1ab2f278c89b047d100deb3e5ddef081ec9",
           "message": "Merge pull request #129 from jonattanva/claude/list-rows-steady-5fad83\n\nperf(list): a keystroke in a row renders no row of the list",
           "timestamp": "2026-10-26T12:39:18-05:00",
@@ -8991,6 +8957,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 44.3,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1c644dae7250d43186be8318bcd3eff72104f3df",
+          "message": "Merge pull request #229 from jonattanva/claude/keep-stored-empty-target\n\nfix(react): keep an emptied target empty on opening and run a typed change when its field leaves",
+          "timestamp": "2026-12-19T11:14:09-05:00",
+          "tree_id": "20b514afce40fb11552544bc0ed8c7e2904f2c14",
+          "url": "https://github.com/jonattanva/luna-form/commit/1c644dae7250d43186be8318bcd3eff72104f3df"
+        },
+        "date": 1797696934056,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 84.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 21.4,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 51.8,
             "unit": "ms"
           }
         ]
