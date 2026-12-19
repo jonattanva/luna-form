@@ -45,7 +45,7 @@ const FORM = {
 }
 
 async function pickPreset(page: Page, route: string, host?: object) {
-  await inject(page, JSON.stringify({ ...FORM, ...(host ? { host } : {}) }))
+  await inject(page, JSON.stringify({ ...FORM, host }))
   await page.goto(route)
   await page.getByRole('combobox').first().click()
   await page.getByRole('option', { name: 'Two rows', exact: true }).click()
