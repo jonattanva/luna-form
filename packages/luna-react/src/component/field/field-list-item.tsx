@@ -1,4 +1,4 @@
-import { ChevronIcon } from '../chevron-icon'
+import { Button, DisclosureButton } from '../button'
 import { Collapsible } from '../collapsible'
 import { Group } from '../group'
 import {
@@ -109,22 +109,20 @@ export function FieldListItem(
   )
 
   const removeButton = props.canRemove && props.onRemove != null && (
-    <button
+    <Button
       {...removeName.attributes}
       className={twMerge(
-        'flex size-6 items-center justify-center rounded text-xl leading-none text-zinc-400',
+        'flex size-6 items-center justify-center text-xl leading-none text-zinc-400',
         'transition-colors duration-150',
         'hover:text-red-500',
-        'focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none',
         'dark:text-zinc-500 dark:hover:text-red-400'
       )}
       onClick={handleRemove}
-      type="button"
     >
       <span aria-hidden="true" className="leading-none">
         &#215;
       </span>
-    </button>
+    </Button>
   )
 
   const labelContent = (
@@ -153,20 +151,14 @@ export function FieldListItem(
     >
       {isCollapsible ? (
         <div className="flex min-w-0 grow items-center gap-2">
-          <button
+          <DisclosureButton
             {...toggleName.attributes}
-            aria-expanded={isOpen}
-            className={twMerge(
-              'group flex min-w-0 grow items-center gap-2 rounded p-1 text-left text-zinc-400',
-              'focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none',
-              'dark:text-zinc-500'
-            )}
+            className="group min-w-0 grow p-1 text-zinc-400 dark:text-zinc-500"
+            expanded={isOpen}
             onClick={toggle}
-            type="button"
           >
-            <ChevronIcon expanded={isOpen} />
             {labelContent}
-          </button>
+          </DisclosureButton>
           {!isOpen && props.previewBadge && (
             <div className="ml-auto shrink-0">{props.previewBadge}</div>
           )}

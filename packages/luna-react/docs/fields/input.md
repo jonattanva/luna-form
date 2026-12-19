@@ -353,7 +353,9 @@ bound that is no number is neither: see
 [A bound that is no number](#a-bound-that-is-no-number).
 
 Like the `input/*` family, a declared `change` event on a `textarea` is
-debounced: it fires 300 ms after the last keystroke, not on every one.
+debounced: it fires 300 ms after the last keystroke, not on every one. A field
+that leaves the screen before then fires it as it goes: see
+[A field that leaves before the typing stops](../events/change.md#a-field-that-leaves-before-the-typing-stops).
 
 ---
 

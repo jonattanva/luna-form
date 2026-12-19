@@ -10,7 +10,7 @@ import {
   type Localization,
   type TemplateScope,
 } from '@luna-form/core'
-import { ChevronIcon } from '../../component/chevron-icon'
+import { DisclosureButton } from '../../component/button'
 import { useDisclosure } from '../hook/use-disclosure'
 import type { Config } from '../../type'
 
@@ -59,14 +59,14 @@ export function FormattedDescription(
     return (
       <div className="flex flex-col gap-2">
         {title && (
-          <button
-            className="flex items-center gap-1 text-left text-xs font-medium text-zinc-700 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
+          <DisclosureButton
+            chevron="end"
+            className="gap-1 text-xs font-medium text-zinc-700 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
+            expanded={isExpanded}
             onClick={toggle}
-            type="button"
           >
             {title}
-            <ChevronIcon expanded={isExpanded} />
-          </button>
+          </DisclosureButton>
         )}
         {isExpanded && <Description title={rawMessage}>{message}</Description>}
       </div>

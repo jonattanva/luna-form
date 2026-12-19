@@ -6,12 +6,10 @@ import {
   translateBuiltIn,
 } from '@luna-form/core'
 import { ListPathContext } from '../../context/list-path-context'
+import { Button } from '../../../component/button'
 import { twMerge } from 'tailwind-merge'
 import { useFieldList } from '../../hook/use-field-list'
 import type { ListProps } from '../../../component/field/field-list'
-
-const ADD_BUTTON_BASE_CLASSES =
-  'flex h-9 w-full items-center gap-2 rounded-md border border-dashed border-zinc-200 px-4 text-sm font-medium text-zinc-500 transition-none hover:border-zinc-300 hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:outline-none dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-200'
 
 export function FieldList(props: ListProps) {
   const { field, localization, onValueChange, value, children } = props
@@ -69,20 +67,19 @@ export function FieldList(props: ListProps) {
         ))}
         {/* A fixed list keeps its rows, so there is nothing to add. */}
         {field.advanced?.fixed !== true && (
-          <button
+          <Button
             aria-disabled={!canAdd}
             aria-label={
               hasLimit ? `${action}, ${items.length} of ${max}` : action
             }
             className={twMerge(
-              ADD_BUTTON_BASE_CLASSES,
+              'flex h-9 w-full items-center gap-2 rounded-md border border-dashed border-zinc-200 px-4 text-sm font-medium text-zinc-500 transition-none hover:border-zinc-300 hover:text-zinc-800 focus-visible:ring-offset-2 dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-200',
               hasLimit ? 'justify-between' : 'justify-center',
               !canAdd &&
                 'cursor-not-allowed opacity-50 hover:border-zinc-200 hover:text-zinc-500 dark:hover:border-zinc-800 dark:hover:text-zinc-400'
             )}
             disabled={!canAdd}
             onClick={addItem}
-            type="button"
           >
             <span className="flex items-center gap-2">
               <span aria-hidden="true" className="text-base leading-none">
@@ -98,7 +95,7 @@ export function FieldList(props: ListProps) {
                 {items.length} / {max}
               </span>
             )}
-          </button>
+          </Button>
         )}
       </div>
     </ListPathContext.Provider>

@@ -228,6 +228,22 @@ window.AUDIT = {
         '<p>Se probaron y no se sostienen: que una causa anotada por una regla <code>state</code> o por una fila agregada a mano etiquete mal una escritura posterior del host (el host recibe <code>host</code> en Chromium y Firefox); que un nombre de campo <code>__proto__</code> toque el prototipo del registro de causas; que la regla pendiente que corre al desmontar se dispare mal en el doble montaje de StrictMode (la suite de Chromium corre en <code>next dev</code>). Las 8 pruebas de <code>value-change-cause.spec.ts</code> que no dependen de que el host escriba pasan igual en <code>/</code>, un host no controlado.</p>' +
         '<p><b>3 hallazgos, ninguno crítico, y 1 punto investigado y descartado:</b> uno de las ramas, la nota del CHANGELOG sobre <code>ValueChange</code> (C-VC1), y dos de <code>main</code> encontrados al probar el host no controlado: las filas que asigna una regla pierden su valor después de la primera (BUG-VC1) y un campo <code>transient</code> se envía vacío (C-VC2). Al corregir BUG-VC1 se investigó si un host que vacía la clave de una fila asignada deja el campo como estaba (INV-VC1): lo causa el host plano de la página de pruebas, no la librería. Sin regresiones: las pruebas de los hallazgos corregidos pasan dentro de la suite completa, y las 5 fallas de Firefox de las corridas anteriores (FLK-02) ya no aparecen.</p>',
     },
+    {
+      id: 'audit-2026-12-18',
+      title: 'Revisión de las reglas que escriben en otro campo',
+      date: '2026-12-18',
+      summary:
+        '<p>Revisión hecha al estudiar qué originó cada cambio que <code>onValueChange</code> informa al host. Con un registro temporal de qué disparó cada escritura, en <code>/reactive</code> (host controlado), se midieron tres cadenas: una regla <code>value</code> que escribe en un campo que nunca tuvo valor, la misma regla sobre un campo que ya lo tuvo, y una regla que asigna filas a una lista cuyas filas tienen reglas propias.</p>' +
+        '<p><b>1 hallazgo:</b> las reglas del campo que escribe una regla <code>value</code> corren la primera vez y no las siguientes (BUG-05).</p>',
+    },
+    {
+      id: 'test-audit-2026-12-18-editor',
+      title: 'Pruebas que encuentran el texto del editor de código',
+      date: '2026-12-18',
+      summary:
+        '<p>Revisión de las fallas de Firefox que se repetían en las suites completas, sobre compilaciones de producción servidas con <code>next start</code>. En las dos corridas completas de los tres navegadores (<code>--workers=4 --retries=0</code>, 2526 y 2538 casos) fallaron 3 y 5 casos, todos en Firefox, todos de <code>cols.spec.ts</code>, <code>failed-submit-focus.spec.ts</code> y <code>list-duplicate-keys.spec.ts</code>, y todos porque <code>getByText</code> encontraba además el mismo texto en el JSON que muestra el editor Monaco.</p>' +
+        '<p><b>1 hallazgo, de <code>main</code>:</b> seis búsquedas por texto chocan con el editor de código cuando este se dibuja antes que la aserción (FLK-02).</p>',
+    },
   ],
   findings: [
     {
@@ -260,6 +276,39 @@ window.AUDIT = {
         {
           label: 'Plan de corrección',
           html: '<p>Fase 2 (valores que se pierden o se falsean). <b>Crear primero:</b> la prueba de arriba, que ya existe. Ubicar dónde una fila nueva de un host no controlado toma su valor inicial: todo indica que lee el registro del host, que no tiene esa fila, y cae al <code>defaultValue</code> en vez de lo que dejó la asignación. <b>Antes:</b> <code>auto</code> en las filas 1 en adelante. <b>Después:</b> cada fila muestra y envía lo que dio la regla, en los dos hosts. <b>Mejora esperada:</b> ningún valor asignado por una regla se reemplaza por el de por defecto.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-05',
+      title:
+        'Una regla value que escribe en un campo hace correr las reglas de ese campo solo la primera vez: después, el formulario muestra y envía lo que esas reglas ocultan',
+      sev: 'mejora',
+      sevNote: 'el formulario envía un valor que su propia regla oculta',
+      cat: 'contrato',
+      st: 'corregido',
+      stLabel: 'Corregido en #225',
+      audit: 'audit-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-replayed-change-events.ts</code>: las reglas de un campo corren sin un cambio propio solo al montar, una vez (<code>replayedRef</code>), y después solo las de <code>state</code>, cuando el host pone un valor (<code>takeHostChange</code>). Lo que escribe una regla <code>value</code> (<code>applyAutoFill</code> en <code>use-input-core.ts</code>) no hace correr las reglas del campo destino. La primera vez corren de rebote: el valor nuevo dispara la corrida de montaje que el campo tenía pendiente. Un campo que ya la hizo, por ejemplo porque alguien lo eligió a mano, no corre nada.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un formulario con tres campos: <code>template</code> tiene una regla <code>value</code> que copia a <code>kind</code> el tipo de la opción elegida, y <code>kind</code> tiene una regla <code>state</code> que oculta y vacía <code>body</code> cuando vale <code>hidden</code>.</p><ul><li>Sin tocar <code>kind</code>, elegir la plantilla «Without body» pone <code>kind</code> en <code>hidden</code> y <code>body</code> se oculta y se vacía.</li><li>Con <code>kind</code> elegido antes a mano, la misma plantilla pone <code>kind</code> en <code>hidden</code>, pero <code>body</code> sigue en pantalla con su texto.</li></ul>',
+        },
+        {
+          label: 'Riesgo',
+          html: '<p>En el segundo caso el formulario envía <code>{ "template": "without", "kind": "hidden", "body": "Hello, this is the body" }</code>: un valor que su propia regla debía quitar. Lo mismo pasaría con cualquier regla que encadene <code>value</code> y <code>state</code>; depende de la historia del campo, no de su valor. Medido con host controlado; con un host que no guarda los valores no se midió.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/value-event-target-rules.spec.ts</code>. Antes de la corrección, el segundo caso fallaba en Chromium, Firefox y WebKit en <code>toBeHidden</code> sobre <code>body</code> (recibía <code>visible</code>). Con la corrección pasa, junto con cuatro casos nuevos: el select que copia su etiqueta, el select con opciones remotas que espera a que lleguen, la fila que sobrevive a una asignación y el ciclo entre dos campos. Cada uno falla al romper a propósito la parte de la corrección que prueba.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Opción A: un campo que escribe una regla <code>value</code> corre todas sus reglas de <code>change</code>, como un cambio propio, en la tarea siguiente (<code>runRules</code> en el handle de cada campo, llamado desde <code>applyAutoFill</code>). Un select con opciones remotas espera a que lleguen. Las filas que sobreviven a una asignación corren las reglas de los campos cuyo valor cambió. La cadena lleva los campos visitados (<code>RuleChain</code>): un campo por el que ya pasó se escribe y no sigue.</p><p>Medido antes de elegir, con la suite e2e completa en Chromium: C (no correr nunca) rompe el primer caso; B (solo <code>state</code>) pasa la suite, pero deja mal las cadenas de <code>value</code>; A sin guarda entra en un ciclo sin fin entre dos campos que se escriben (749 escrituras en 4 s).</p>',
         },
       ],
     },
@@ -349,6 +398,35 @@ window.AUDIT = {
         {
           label: 'Lo que sí encontró',
           html: '<p>Al investigarlo con el host anidado apareció un fallo de la primera versión de la corrección de BUG-VC1: un host que vaciaba o dejaba fuera la clave no traía el valor por defecto, cuando <code>main</code> sí lo trae. Corregido en la misma rama y cubierto por <code>take their default when the host empties one</code> y <code>take their default when the host leaves one out</code>. Ver BUG-VC1.</p>',
+        },
+      ],
+    },
+    {
+      code: 'FLK-02',
+      title:
+        'Seis búsquedas por texto encuentran también el JSON del editor de código y fallan cuando el editor se dibuja primero',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/flk-editor-text',
+      audit: 'test-audit-2026-12-18-editor',
+      sections: [
+        { label: 'Área', html: '<p>Inestables.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>cols.spec.ts</code> (líneas 77, 150 y 204), <code>failed-submit-focus.spec.ts</code> (82 y 247) y <code>list-duplicate-keys.spec.ts</code> (43): <code>getByText</code> sin <code>exact</code> con un texto que el formulario muestra y que también está escrito en su definición.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La página de pruebas muestra la definición del formulario en el editor Monaco, que se descarga de <code>cdn.jsdelivr.net</code> (<code>@monaco-editor/loader</code>). Si el editor se dibuja antes de la aserción, <code>getByText</code> encuentra el texto dos veces: en el formulario y entre comillas en el JSON (<code>span.mtk5</code>). <code>toBeVisible</code> falla por modo estricto y <code>toHaveCount(2)</code> recibe 4. Es una carrera: en Firefox el editor suele ganarla y en Chromium casi nunca.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Con una prueba temporal sobre la definición de <code>list-duplicate-keys.spec.ts</code>, 10 corridas por navegador: como la hace la suite, Chromium 10 de 10 y Firefox 2 de 10; esperando antes a que el editor muestre el texto, 0 de 10 en los dos; con el CDN del editor bloqueado (<code>page.route</code> con <code>abort</code>), 10 de 10 en los dos. Con la misma espera forzada antes de cada una de las seis aserciones, los localizadores de <code>main</code> fallan 12 de 12 casos en Chromium y Firefox, todos por el texto del editor.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Las seis búsquedas piden <code>{ exact: true }</code>, como se hizo en <code>list-preview-object.spec.ts</code>: el editor muestra el texto entre comillas o dentro de una línea más larga, y una coincidencia exacta lo deja fuera. La búsqueda de <code>failed-submit-focus.spec.ts:48</code> queda igual, porque su texto lo genera la librería y no está en la definición. Con la espera forzada, los seis casos pasan en Chromium y Firefox (32 de 32 con el resto de los dos archivos); sin forzar, las tres pruebas pasan 480 de 480 con <code>--repeat-each=10 --retries=0</code> en Chromium, Firefox y WebKit.</p>',
         },
       ],
     },

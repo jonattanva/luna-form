@@ -76,7 +76,7 @@ The `value` action is used to explicitly set or update the value of one or more 
 
 - `action` (string): Must be set to `"value"`.
 - `value` (object): A key-value mapping where each key represents a target field name, and the value is the new data to apply to that field. You can use string interpolation like `{value}` to pass the changed value.
-- `onlyIfTargetEmpty` (boolean, optional): If `true`, the target field's value will only be updated if it is currently empty. Useful for applying default or propagated values without overwriting user input. Ignored when the target is a `list` — a list has no single value to call empty.
+- `onlyIfTargetEmpty` (boolean, optional): If `true`, the target field's value will only be updated if it is currently empty. Useful for applying default or propagated values without overwriting user input. Ignored when the target is a `list` — a list has no single value to call empty. When the form opens, or the host writes a value, a target the host's `value` holds empty counts as filled: someone emptied it, and it stays empty until the source is changed again. A target the host does not hold at all is filled as before.
 
 **Example:**
 
@@ -96,6 +96,27 @@ The `value` action is used to explicitly set or update the value of one or more 
   }
 }
 ```
+
+#### What the target does with it
+
+A field a `value` writes runs its own `change` events on the new value, as it
+would if a person had picked or typed it: what its `state` rules hide, what its
+`value` rules write and what its `source` rules fetch follow the value, the
+first time and every time after. A template that sets a kind hides what that
+kind hides, whether or not someone chose a kind by hand before.
+
+- **On the next task.** The target does not wait the 300 ms a typed field waits
+  for the typing to stop: nobody is typing.
+- **A select waits for its options.** A target whose options come from a
+  `source` runs its events once they have loaded, so `{label}` and the other
+  keys of the option are there to read, as at mount.
+- **A chain ends where it began.** A field whose events have already run in the
+  chain is written and goes no further. Two fields that write each other stop
+  after one round: `a` writing `{value}1` into `b`, and `b` writing `{value}2`
+  into `a`, leave `x12` and `x1` once `x` is typed into `a`.
+- **Rows it rewrites run theirs.** When a `value` assigns a list's rows, every
+  field of a row that stays whose value the rows changed runs its events, and a
+  new row's fields run theirs as they mount.
 
 #### Targeting a list
 
@@ -201,8 +222,8 @@ The `state` action modifies the interactive state or visibility of other fields 
 
 The clear is reported, not only applied. Every field the clear empties is
 announced through `onValueChange` with `value: undefined`, the same way a
-`value` action announces what it writes. Both come with `source: 'event'`, not
-the source of the change that set them off.
+`value` action announces what it writes. Both come with `source: 'event'` and
+the `cause` that set them off; see [What set off a write](#what-set-off-a-write).
 
 That is what makes the clear stick on a **controlled** form — one that holds
 the values in its own state and feeds them back through the `value` prop.
@@ -424,6 +445,15 @@ takes the whole URL from the option instead. See
 
 ---
 
+## A field that leaves before the typing stops
+
+A typed field runs its `change` events 300 ms after the last keystroke. If it
+leaves the screen before then -- the host takes the form down to open another
+item, closes the panel it was in -- the events run as it goes, so what they
+write reaches the host with the rest of what was typed. A field whose value went
+before it did, in a row removed or hidden by a rule, runs nothing: there is no
+value left to act on.
+
 ## When a change event runs at mount
 
 A `change` event does not only fire when the user edits the field. A field that
@@ -483,6 +513,50 @@ choice, not those of the second.
   it. A `defaultValue` the form showed without reporting it was never the
   host's, so hiding it again tells the host nothing. A hide the user sets off
   still reports every field it empties.
+
+## What set off a write
+
+Every write a change event makes reaches `onValueChange` with `source: 'event'`
+and a `cause`: the field whose change set the rule off, under the name the host
+knows it by, and what moved that field.
+
+| `cause.source` | The field's rules ran because                                                            |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| `user`         | a person changed it                                                                      |
+| `agent`        | an agent wrote it through the form's [tools](../agents/tools.md)                         |
+| `mount`        | the form opened holding a value for it, from `value` or its `defaultValue`               |
+| `host`         | the host wrote a value into it after the form opened: an undo, a reset, a record swapped |
+
+One rule can set off another: a field a `value` writes runs its own rules
+([What the target does with it](#what-the-target-does-with-it)), a `state` that
+empties a field withdraws that field's rules, a field a rule shows runs its
+rules on the value it appears with, and so do the fields of rows a `value`
+assigns or a person adds. The cause
+is the one at the start of the chain, however many fields it goes through, so a
+host can tell what follows from a person's choice from what the form did on
+opening, and keep the two apart -- in an undo history, say. A
+[transient control](#transient-controls) reports nothing of its own, and is
+still the cause of what its rules write.
+
+```tsx
+<Form
+  sections={sections}
+  config={config}
+  value={values}
+  onValueChange={(change) => {
+    setValues((previous) => ({ ...previous, [change.name]: change.value }))
+    if (change.source === 'event' && change.cause.source === 'mount') {
+      return
+    }
+    recordStep(change)
+  }}
+/>
+```
+
+`cause` is only on a write a change event makes: a change of the person's or
+of an agent's own is reported with `source: 'user'` or `source: 'agent'` and no
+cause. The types are `ValueChange`, `ValueOrigin` and `ValueCause`, all exported
+from `react-luna-form`.
 
 ## Sequencing Actions
 
