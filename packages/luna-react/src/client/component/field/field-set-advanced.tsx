@@ -1,5 +1,5 @@
-import { ChevronIcon } from '../../../component/chevron-icon'
 import { Collapsible } from '../../../component/collapsible'
+import { DisclosureButton } from '../../../component/button'
 import { formatMarkdown } from '../../../lib/string'
 import { useDisclosure } from '../../hook/use-disclosure'
 import type { CollapsibleFieldSetProps } from '../../../component/field/field-set-static'
@@ -21,14 +21,13 @@ export function FieldSetAdvanced(props: CollapsibleFieldSetProps) {
       id={props.section.id?.toString()}
     >
       <legend>
-        <button
-          className="flex cursor-pointer items-center gap-2 text-base font-medium text-zinc-600 dark:text-zinc-400"
+        <DisclosureButton
+          className="cursor-pointer text-base font-medium text-zinc-600 dark:text-zinc-400"
+          expanded={isOpen}
           onClick={toggle}
-          type="button"
         >
-          <ChevronIcon expanded={isOpen} />
           <span>{formatMarkdown(props.title)}</span>
-        </button>
+        </DisclosureButton>
       </legend>
       <Collapsible onReveal={reveal} visible={isOpen}>
         <div
