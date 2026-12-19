@@ -97,7 +97,6 @@ test.describe('List visibility', { tag: ['@e2e'] }, () => {
     await inject(
       page,
       JSON.stringify({
-        host: { nested: true },
         sections: [
           {
             fields: [
