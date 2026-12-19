@@ -46,6 +46,13 @@ import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
 import { omitUnder } from '../lib/store-helper'
 import type { ValueCause, ValueChange, ValueOrigin } from '../../type'
 
+// Rows rewritten from `from` on: what they held, and what they hold now.
+type RowsRewrite = Readonly<{
+  from: number
+  next: ListRows
+  previous: ListRows
+}>
+
 export function useFieldList(
   field: List,
   value?: Nullable<Record<string, unknown>>,
@@ -284,7 +291,7 @@ export function useFieldList(
   // construction. Adding a row rewrites nothing that was there, and keeps to the
   // array.
   const emitRows = useCallback(
-    (from: number, previous: ListRows, next: ListRows, origin: ValueOrigin) => {
+    ({ from, previous, next }: RowsRewrite, origin: ValueOrigin) => {
       emitChange(next, origin)
 
       const report = onValueChangeRef.current
@@ -356,7 +363,10 @@ export function useFieldList(
       setItems(nextItems)
       setValues(nextValues)
       touch(field.name)
-      emitRows(index, previousRows, nextRows, { source: 'user' })
+      emitRows(
+        { from: index, previous: previousRows, next: nextRows },
+        { source: 'user' }
+      )
     },
     [
       computeListValue,
@@ -545,7 +555,7 @@ export function useFieldList(
     // Rows the host put back are already the host's, and telling it again
     // would read as a change of the user's: an undo recorded as a new edit.
     if (report) {
-      emitRows(0, previousRows, assigned, report)
+      emitRows({ from: 0, previous: previousRows, next: assigned }, report)
     }
   })
 
