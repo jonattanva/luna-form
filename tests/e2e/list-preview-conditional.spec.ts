@@ -44,6 +44,61 @@ const CONDITIONAL_FIXTURE = `{
   }
 }`
 
+// A row's label that shows only while the row has a name, for a condition that
+// has to follow what is typed in the row.
+const CONDITIONAL_LABEL_FIXTURE = {
+  sections: [
+    {
+      fields: [
+        {
+          label: 'Field',
+          name: 'field',
+          type: 'list',
+          advanced: {
+            collapsed: true,
+            preview: {
+              label: {
+                field: 'label',
+                when: { field: 'name', operator: 'neq', value: '' },
+              },
+            },
+          },
+          fields: [
+            { name: 'label', label: 'Label', type: 'input/text' },
+            { name: 'name', label: 'Name', type: 'input/text' },
+          ],
+        },
+      ],
+    },
+  ],
+  value: { field: [{ label: 'Phone', name: '' }] },
+}
+
+// A row's tag that shows only while the row's own `value` field reads
+// `urgent`: a condition written as a bare string names no field.
+const VALUE_CONDITION_FIXTURE = {
+  sections: [
+    {
+      fields: [
+        {
+          label: 'Task',
+          name: 'task',
+          type: 'list',
+          advanced: {
+            collapsed: true,
+            preview: { tags: [{ field: 'title', when: 'urgent' }] },
+          },
+          fields: [
+            { name: 'title', label: 'Title', type: 'input/text' },
+            { name: 'value', label: 'Priority', type: 'input/text' },
+          ],
+        },
+      ],
+    },
+  ],
+  value: { task: [{ title: 'Call back', value: 'later' }] },
+}
+
 test.describe('List Preview Conditional', { tag: ['@e2e'] }, () => {
   test.beforeEach(async ({ page }) => {
     await inject(page, CONDITIONAL_FIXTURE)
@@ -91,6 +146,50 @@ test.describe('List Preview Conditional', { tag: ['@e2e'] }, () => {
       .filter({ hasText: 'Email' })
     await expect(emailCard.getByText('email', { exact: true })).toBeVisible()
     await expect(emailCard.getByText('text', { exact: true })).toBeVisible()
+  })
+
+  test('label follows a condition on what is typed in the row', async ({
+    page,
+  }) => {
+    await inject(page, JSON.stringify(CONDITIONAL_LABEL_FIXTURE))
+    await page.goto('')
+
+    const card = page.locator('[data-slot="list-item-card"]')
+    const toggle = card.getByRole('button', { name: /Field 1|Phone/ }).first()
+    await expect(toggle).toContainText('Field 1')
+    await expect(toggle).not.toContainText('Phone')
+
+    await toggle.click()
+    await page
+      .getByRole('textbox', { name: 'Name (Optional)', exact: true })
+      .fill('phone')
+    await toggle.click()
+    await expect(toggle).toContainText('Phone')
+
+    await toggle.click()
+    await page
+      .getByRole('textbox', { name: 'Name (Optional)', exact: true })
+      .fill('')
+    await toggle.click()
+    await expect(toggle).toContainText('Field 1')
+  })
+
+  test('tag follows a condition on the row value as it is typed', async ({
+    page,
+  }) => {
+    await inject(page, JSON.stringify(VALUE_CONDITION_FIXTURE))
+    await page.goto('')
+
+    const card = page.locator('[data-slot="list-item-card"]')
+    const toggle = card.getByRole('button', { name: /Task 1/ }).first()
+    await expect(card.getByText('Call back', { exact: true })).toBeHidden()
+
+    await toggle.click()
+    await page
+      .getByRole('textbox', { name: 'Priority (Optional)', exact: true })
+      .fill('urgent')
+    await toggle.click()
+    await expect(card.getByText('Call back', { exact: true })).toBeVisible()
   })
 
   test('string-based preview keeps backward compatibility', async ({

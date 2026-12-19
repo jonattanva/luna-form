@@ -14,6 +14,11 @@
   out again from the whole record whenever any field's value was written. Each
   name now has one entry per form, shared by its readers, and a write sets only
   the entries whose value changed.
+- **A keystroke no longer costs more the more rows a list with a conditional
+  preview holds.** Every row whose preview shows a part only under a `when`
+  picked its keys out of the whole record on every write, in any field. A row
+  now reads only the fields its conditions name, and works them out again only
+  when one of them changes.
 
 ## 0.1.6
 

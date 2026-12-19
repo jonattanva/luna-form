@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   UNUSED_DEFINITION,
   cachedAtoms,
+  conditionalPreviewList,
   countPerKeystroke,
   flat,
   keptBehindToggle,
@@ -156,6 +157,18 @@ const BUDGETS: Budget[] = [
     target: { valueEntry: 1 },
     measure: async (page) => {
       await openScenario(page, plainAndList(30), '/')
+      return countPerKeystroke(page, 'plain')
+    },
+  },
+  {
+    id: 'live-row-keystroke',
+    title: 'a keystroke outside a list asks none of its rows conditions again',
+    // Every row reads the values its preview's conditions name, and a keystroke
+    // in the field above the list changes none of them.
+    counts: { liveRow: 0, liveScan: 0, rowPreview: 0 },
+    target: { liveRow: 0, liveScan: 0, rowPreview: 0 },
+    measure: async (page) => {
+      await openScenario(page, conditionalPreviewList(30), '/')
       return countPerKeystroke(page, 'plain')
     },
   },

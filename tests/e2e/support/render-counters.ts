@@ -367,6 +367,59 @@ export const nestedGroups = {
  * label, tags and a badge in its preview -- the shape luna-flow's form trigger
  * edits. One section, seeded with `rows` questions.
  */
+/**
+ * A plain field above a list of `rows` closed rows whose preview shows a tag
+ * and a badge only while a condition on the row holds: every row reads its
+ * values for those conditions.
+ */
+export function conditionalPreviewList(rows: number) {
+  return {
+    value: {
+      items: Array.from({ length: rows }, (_, n) => ({
+        label: `Row ${n}`,
+        name: n % 2 ? '' : `row_${n}`,
+        type: 'text',
+        required: n % 3 === 0,
+      })),
+    },
+    sections: [
+      {
+        fields: [
+          { label: 'Plain', name: 'plain', type: 'input/text' },
+          {
+            label: 'Items',
+            name: 'items',
+            type: 'list',
+            advanced: {
+              collapsed: true,
+              preview: {
+                label: 'label',
+                tags: [
+                  'type',
+                  {
+                    field: 'name',
+                    when: { field: 'name', operator: 'neq', value: '' },
+                  },
+                ],
+                badge: {
+                  when: { field: 'required', operator: 'eq', value: true },
+                  label: 'Required',
+                },
+              },
+            },
+            fields: [
+              { name: 'label', label: 'Label', type: 'input/text' },
+              { name: 'name', label: 'Name', type: 'input/text' },
+              { name: 'type', label: 'Type', type: 'input/text' },
+              { name: 'required', label: 'Required', type: 'input/text' },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+}
+
 export function nestedPreviewList(rows: number) {
   return {
     value: {
