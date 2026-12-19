@@ -220,6 +220,38 @@ window.AUDIT = {
   ],
   findings: [
     {
+      code: 'R-LV1',
+      title:
+        'Con condiciones en la vista previa de una lista, cada tecla escanea el registro entero una vez por fila: 300 ms por tecla con 1000 filas',
+      sev: 'mejora',
+      sevNote: 'medido: 294–307 ms por tecla con 1000 filas',
+      cat: 'renders',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/live-row-entries',
+      audit: 'analisis-teclas-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-live-item-value.ts</code>: <code>useLiveItemValue</code> suscribe cada fila con <code>selectAtom(valueAtom, pickRow(name), shallowEqual)</code>, y <code>pickRow</code> recorre todas las claves del registro buscando las de la fila. Lo usan <code>LivePreview</code> (<code>field-preview.tsx</code>) y <code>ConditionalPreviewLabel</code> (<code>field-list-preview-item.tsx</code>), solo cuando la vista previa tiene una condición <code>when</code>; el valor sirve solo para evaluar esas condiciones.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Cada escritura del registro, una tecla en cualquier campo, corre el selector de cada fila suscrita, y cada uno recorre todas las claves: el trabajo crece con filas × filas. Con un campo suelto y una lista de filas cerradas de 4 campos con una vista previa con condiciones (como <code>list-preview-conditional.spec.ts</code>), escribiendo en el campo suelto, producción con sondas, Chromium, con R-HE1 y R-VE1 aplicadas, carga 3,3–4,6: 2 escaneos por fila y tecla (60 con 30 filas, 400 con 200), igual con host controlado o no; ninguna fila se dibuja (<code>shallowEqual</code> corta antes). Tiempo por tecla, mediana de 3 corridas: 0,3 ms con 30 filas, 5,6–6,5 ms con 200, 294–307 ms con 1000; con host controlado y 1000 filas, 300 ms en la única corrida que terminó (otra quedó colgada 37 minutos y se detuvo, sin investigar).</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/render-budget.spec.ts :: live-row-keystroke</code>, con la sonda <code>liveScan</code> en el código viejo y <code>liveRow</code> en el nuevo: 60 escaneos por tecla con 30 filas sobre R-VE1, 0 con la corrección. <code>tests/e2e/list-preview-conditional.spec.ts :: label follows a condition on what is typed in the row</code> y <code>tag follows a condition on the row value as it is typed</code>, nuevas: ninguna prueba comprobaba que una etiqueta con <code>when</code> siguiera lo que se escribe en la fila, ni una condición que no nombra campo. Pasan antes y después de la corrección.</p>',
+        },
+        {
+          label: 'Corrección',
+          html:
+            '<p>Cada fila lee solo las rutas que nombran sus condiciones (el campo de la condición, o <code>value</code> cuando no nombra ninguno), con las entradas compartidas de R-VE1 (<code>valueEntryAtom</code>), y sobre ellas pone el valor inicial de la fila como antes. Un átomo derivado por fila con condiciones, sobre esas entradas, en lugar de un <code>selectAtom</code> sobre el registro entero. Átomos de módulo: 14, sin cambio.</p>' +
+            '<div class="table-wrap"><table><thead><tr><th>Mediana por tecla (p90), 6 corridas</th><th>Con R-VE1</th><th>Con esta corrección</th></tr></thead><tbody><tr><td>Sin host controlado, 200 filas</td><td>4,9–5,1 ms (5,6–5,9)</td><td>0,3 ms (0,4–0,5)</td></tr><tr><td>Sin host controlado, 1000 filas</td><td>295–315 ms (299–321)</td><td>0,9–1,3 ms (1,6–4,0)</td></tr><tr><td>Controlado, 200 filas</td><td>5,2–5,9 ms (5,9–6,9)</td><td>0,6 ms (0,7–0,9)</td></tr><tr><td>Controlado, 1000 filas</td><td>295–320 ms (299–328)</td><td>1,9–3,0 ms (3,7–5,4)</td></tr></tbody></table></div>' +
+            '<p>Producción, Chromium, escribiendo en el campo de arriba de la lista, dos pasadas de orden inverso; carga al empezar cada variante: 6,5 y 4,2 la base, 2,3 y 3,7 la corrección. Bundle: total 439,1 → 439,4 KiB de 450, principal en gzip 34,3 KiB, igual. <b>Mutaciones</b>: sin leer ninguna ruta, <code>list-badge-condition.spec.ts :: should show badge only when required is true</code> y el caso de la etiqueta; la etiqueta sin sus condiciones, el caso de la etiqueta; la ruta fuera de la fila, los mismos dos; sin la ruta <code>value</code>, el caso de la condición sobre <code>value</code>. Las dos primeras y la tercera, con la suite entera de Chromium; los casos nuevos, sobre sus dos archivos.</p>',
+        },
+      ],
+    },
+    {
       code: 'R-VE1',
       title:
         'Cada tecla recalcula la entrada de valor de todos los campos montados, con cualquier host: el mismo costo que R-HE1 en el almacén de valores',
