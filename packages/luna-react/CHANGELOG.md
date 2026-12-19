@@ -26,6 +26,18 @@
   `ValueSource` (`{ ...change, source }`) has to take a whole `ValueOrigin`
   instead.
 
+### Fixed
+
+- **A field a `value` rule writes runs its own rules every time.** It used to
+  run them only with the first value it ever held: a kind chosen by hand and
+  then set by a template kept on screen, and submitted, a field its own rule
+  had hidden. The target now runs its `change` events on every value a rule
+  writes, as a person's change would, on the next task; a select whose options
+  come from a `source` waits for them. Fields of list rows a rule rewrites run
+  theirs too. A chain that comes back to a field it went through writes it and
+  stops there. See
+  [docs/events/change.md](docs/events/change.md#what-the-target-does-with-it).
+
 ## 0.1.6
 
 ### Fixed

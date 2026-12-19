@@ -8,6 +8,7 @@ import { useHostEntryReader } from './use-host-entry'
 import type { InputCoreProps, useInputCore } from './use-input-core'
 import type { InputStrategies } from '../component/input-strategies'
 import type { useValue } from './use-value'
+import type { ValueCause } from '../../type'
 
 type InputCore = ReturnType<typeof useInputCore>
 type Value = ReturnType<typeof useValue>
@@ -148,13 +149,16 @@ export function useReplayedChangeEvents(
         return
       }
 
-      applyChangeEventsRef.current(
-        buildInitialSelected(hydratedValue, data, entity),
-        inherited ?? {
-          name: translateListPath(field.name),
-          source: deepEqual(held, openedRef.current.value) ? 'mount' : 'host',
-        }
-      )
+      const selected = buildInitialSelected(hydratedValue, data, entity)
+      const source = deepEqual(held, openedRef.current.value) ? 'mount' : 'host'
+      const cause: ValueCause = inherited ?? {
+        name: translateListPath(field.name),
+        source,
+      }
+      applyChangeEventsRef.current(selected, {
+        cause,
+        visited: new Set([field.name]),
+      })
     })
   }, [
     applyChangeEventsRef,

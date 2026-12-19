@@ -209,6 +209,14 @@ window.AUDIT = {
         '<p><b>1 hallazgo, de <code>main</code> y no del PR:</b> la lista se dibuja con cada tecla aunque solo usa al montarse el valor que recibe (R-LH1).</p>',
     },
     {
+      id: 'audit-2026-12-18',
+      title: 'Revisión de las reglas que escriben en otro campo',
+      date: '2026-12-18',
+      summary:
+        '<p>Revisión hecha al estudiar qué originó cada cambio que <code>onValueChange</code> informa al host. Con un registro temporal de qué disparó cada escritura, en <code>/reactive</code> (host controlado), se midieron tres cadenas: una regla <code>value</code> que escribe en un campo que nunca tuvo valor, la misma regla sobre un campo que ya lo tuvo, y una regla que asigna filas a una lista cuyas filas tienen reglas propias.</p>' +
+        '<p><b>1 hallazgo:</b> las reglas del campo que escribe una regla <code>value</code> corren la primera vez y no las siguientes (BUG-05).</p>',
+    },
+    {
       id: 'test-audit-2026-12-18-editor',
       title: 'Pruebas que encuentran el texto del editor de código',
       date: '2026-12-18',
@@ -218,6 +226,39 @@ window.AUDIT = {
     },
   ],
   findings: [
+    {
+      code: 'BUG-05',
+      title:
+        'Una regla value que escribe en un campo hace correr las reglas de ese campo solo la primera vez: después, el formulario muestra y envía lo que esas reglas ocultan',
+      sev: 'mejora',
+      sevNote: 'el formulario envía un valor que su propia regla oculta',
+      cat: 'contrato',
+      st: 'corregido',
+      stLabel: 'Corregido en #225',
+      audit: 'audit-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-replayed-change-events.ts</code>: las reglas de un campo corren sin un cambio propio solo al montar, una vez (<code>replayedRef</code>), y después solo las de <code>state</code>, cuando el host pone un valor (<code>takeHostChange</code>). Lo que escribe una regla <code>value</code> (<code>applyAutoFill</code> en <code>use-input-core.ts</code>) no hace correr las reglas del campo destino. La primera vez corren de rebote: el valor nuevo dispara la corrida de montaje que el campo tenía pendiente. Un campo que ya la hizo, por ejemplo porque alguien lo eligió a mano, no corre nada.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un formulario con tres campos: <code>template</code> tiene una regla <code>value</code> que copia a <code>kind</code> el tipo de la opción elegida, y <code>kind</code> tiene una regla <code>state</code> que oculta y vacía <code>body</code> cuando vale <code>hidden</code>.</p><ul><li>Sin tocar <code>kind</code>, elegir la plantilla «Without body» pone <code>kind</code> en <code>hidden</code> y <code>body</code> se oculta y se vacía.</li><li>Con <code>kind</code> elegido antes a mano, la misma plantilla pone <code>kind</code> en <code>hidden</code>, pero <code>body</code> sigue en pantalla con su texto.</li></ul>',
+        },
+        {
+          label: 'Riesgo',
+          html: '<p>En el segundo caso el formulario envía <code>{ "template": "without", "kind": "hidden", "body": "Hello, this is the body" }</code>: un valor que su propia regla debía quitar. Lo mismo pasaría con cualquier regla que encadene <code>value</code> y <code>state</code>; depende de la historia del campo, no de su valor. Medido con host controlado; con un host que no guarda los valores no se midió.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/value-event-target-rules.spec.ts</code>. Antes de la corrección, el segundo caso fallaba en Chromium, Firefox y WebKit en <code>toBeHidden</code> sobre <code>body</code> (recibía <code>visible</code>). Con la corrección pasa, junto con cuatro casos nuevos: el select que copia su etiqueta, el select con opciones remotas que espera a que lleguen, la fila que sobrevive a una asignación y el ciclo entre dos campos. Cada uno falla al romper a propósito la parte de la corrección que prueba.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Opción A: un campo que escribe una regla <code>value</code> corre todas sus reglas de <code>change</code>, como un cambio propio, en la tarea siguiente (<code>runRules</code> en el handle de cada campo, llamado desde <code>applyAutoFill</code>). Un select con opciones remotas espera a que lleguen. Las filas que sobreviven a una asignación corren las reglas de los campos cuyo valor cambió. La cadena lleva los campos visitados (<code>RuleChain</code>): un campo por el que ya pasó se escribe y no sigue.</p><p>Medido antes de elegir, con la suite e2e completa en Chromium: C (no correr nunca) rompe el primer caso; B (solo <code>state</code>) pasa la suite, pero deja mal las cadenas de <code>value</code>; A sin guarda entra en un ciclo sin fin entre dos campos que se escriben (749 escrituras en 4 s).</p>',
+        },
+      ],
+    },
     {
       code: 'FLK-02',
       title:

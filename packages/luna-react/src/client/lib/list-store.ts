@@ -1,15 +1,15 @@
 import { hasOwn } from '@luna-form/core'
 import { createAtomStore } from './store-helper'
-import type { ValueCause, ValueOrigin } from '../../type'
+import type { RuleChain, ValueOrigin } from '../../type'
 
 /**
  * Rows for a list, and who sent them. `report` is what the list tells the
  * consumer, and none for rows the host put back, which it already holds.
- * `cause` is what set off the rows, for the rules of the fields in them: left
- * out, it is the rule in `report`, or whoever wrote the rows.
+ * `chain` is the run of rules that sent them, which the fields in them run
+ * their own rules within; left out, the rows start one of their own.
  */
 export type PendingRows = Readonly<{
-  cause?: ValueCause
+  chain?: RuleChain
   report?: ValueOrigin
   rows: Array<Record<string, unknown>>
 }>

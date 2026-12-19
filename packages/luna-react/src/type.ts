@@ -85,6 +85,16 @@ export type ValueOrigin =
   | Readonly<{ source: 'agent' | 'user' }>
   | Readonly<{ source: 'event'; cause: ValueCause }>
 
+/**
+ * One run of change events from what set it off to the last field it reached:
+ * the `cause` every report of it carries, and the fields whose rules have run
+ * in it, so a run that comes back to one of them writes it and stops there.
+ */
+export type RuleChain = Readonly<{
+  cause: ValueCause
+  visited: ReadonlySet<string>
+}>
+
 /** A value that changed, as `onValueChange` hands it to the host. */
 export type ValueChange = Readonly<{
   name: string
