@@ -12,7 +12,10 @@ function readPaths(when: When): string[] {
   if (when === undefined) {
     return []
   }
-  return [isString(when) || Array.isArray(when) ? VALUE : (when.field ?? VALUE)]
+  if (isString(when) || Array.isArray(when)) {
+    return [VALUE]
+  }
+  return [when.field ?? VALUE]
 }
 
 /**

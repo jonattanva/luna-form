@@ -375,12 +375,10 @@ export const nestedGroups = {
 export function conditionalPreviewList(rows: number) {
   return {
     value: {
-      items: Array.from({ length: rows }, (_, n) => ({
-        label: `Row ${n}`,
-        name: n % 2 ? '' : `row_${n}`,
-        type: 'text',
-        required: n % 3 === 0,
-      })),
+      items: Array.from({ length: rows }, (_, n) => {
+        const name = n % 2 ? '' : `row_${n}`
+        return { label: `Row ${n}`, name, type: 'text', required: n % 3 === 0 }
+      }),
     },
     sections: [
       {
