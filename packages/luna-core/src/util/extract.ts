@@ -62,30 +62,37 @@ export function resolveEntry(
     return MISSING
   }
 
-  let result: unknown = currentValue
-
+  let result: Entry = { found: true, value: currentValue }
   for (const key of name.split('.')) {
-    if (result === null || result === undefined) {
-      return MISSING
-    }
-
-    if (Array.isArray(result)) {
-      const index = Number(key)
-      if (!Number.isInteger(index) || !hasOwn(result, key)) {
-        return MISSING
-      }
-      result = result[index]
-    } else if (isObject(result)) {
-      if (!hasOwn(result, key)) {
-        return MISSING
-      }
-      result = result[key]
-    } else {
+    result = stepEntry(result.value, key)
+    if (!result.found) {
       return MISSING
     }
   }
 
-  return { found: true, value: result }
+  return result
+}
+
+/**
+ * One step of that walk: what `value` holds under `key`. An array by numeric
+ * index, an object by key, and anything else holds nothing.
+ *
+ * Exported for a reader that walks the same paths a step at a time, so the
+ * rules live here once.
+ */
+export function stepEntry(value: unknown, key: string): Entry {
+  if (Array.isArray(value)) {
+    const index = Number(key)
+    return Number.isInteger(index) && hasOwn(value, key)
+      ? { found: true, value: value[index] }
+      : MISSING
+  }
+
+  if (isObject(value)) {
+    return hasOwn(value, key) ? { found: true, value: value[key] } : MISSING
+  }
+
+  return MISSING
 }
 
 export function getEntity<T>(

@@ -30,11 +30,11 @@ export function useHostRows(
   const { min, max } = bounds
   const store = useStore()
 
-  const rowsAtom = useMemo(() => hostEntryAtom(name), [name])
+  const rowsAtom = useMemo(() => hostEntryAtom(store, name), [name, store])
   const countAtom = useMemo(
     () =>
       atom((get) => {
-        const entry = readHostEntry(get(rowsAtom))
+        const entry = readHostEntry(get(rowsAtom).value)
         if (!entry.found) {
           return undefined
         }
@@ -46,7 +46,7 @@ export function useHostRows(
   const count = useAtomValue(countAtom)
 
   const readRows = useCallback((): Rows => {
-    const { value } = readHostEntry(store.get(rowsAtom))
+    const { value } = readHostEntry(store.get(rowsAtom).value)
     return isRows(value) ? value : []
   }, [rowsAtom, store])
 

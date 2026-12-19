@@ -65,6 +65,11 @@
   mounts, so each keystroke drew the list again, though none of its rows. A
   list that mounts again, shown by a rule, still starts from the record as it
   is then.
+- **A keystroke on a controlled host no longer costs more the bigger the form
+  is.** Every field worked its entry in the host's record out again whenever the
+  host wrote, which a controlled host does on every keystroke. Each field now
+  holds its entry in an atom of its own, and a write of the host sets only the
+  ones under a part of the record that changed.
 
 ## 0.1.6
 

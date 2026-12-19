@@ -148,6 +148,19 @@ const BUDGETS: Budget[] = [
     },
   },
   {
+    id: 'host-entry-keystroke',
+    title: 'a keystroke a controlled host hands back works out one entry',
+    // The host hands back a record where only the field typed in changed, so
+    // only that field's entry has to be worked out again, however many rows
+    // the list beside it holds.
+    counts: { hostEntry: 1 },
+    target: { hostEntry: 1 },
+    measure: async (page) => {
+      await openScenario(page, plainAndList(30), '/reactive')
+      return countPerKeystroke(page, 'plain')
+    },
+  },
+  {
     id: 'list-host-keystroke',
     title: 'a keystroke a controlled host hands back leaves a list alone',
     // The host hands the whole record back on every keystroke, and the list is
@@ -158,6 +171,23 @@ const BUDGETS: Budget[] = [
     measure: async (page) => {
       await openScenario(page, plainAndList(30), '/reactive')
       return countPerKeystroke(page, 'plain')
+    },
+  },
+  {
+    id: 'host-entry-row-keystroke',
+    title: 'a keystroke in a row a nested host hands back works out that row',
+    // A host that keeps the rows as objects hands back a new list on every
+    // keystroke in one of them, and the rows beside it unchanged: the list's
+    // own entry and the field typed in are the ones to work out again.
+    counts: { hostEntry: 2 },
+    target: { hostEntry: 2 },
+    measure: async (page) => {
+      await openScenario(
+        page,
+        plainAndList(30, { host: { nested: true } }),
+        '/reactive'
+      )
+      return countPerKeystroke(page, 'items.5.a')
     },
   },
   {

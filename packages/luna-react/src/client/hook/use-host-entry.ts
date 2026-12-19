@@ -1,6 +1,7 @@
 import {
   hostEntryAtom,
   readHostEntry,
+  readHostValue,
   type HostEntry,
 } from '../lib/host-value-store'
 import { ListPathContext } from '../context/list-path-context'
@@ -21,11 +22,11 @@ function useTranslatedName(name: string): string {
   return translateListPath(name)
 }
 
-// The entry's atom, made here and collected with whoever asked. See
-// `hostEntryAtom`.
+// The entry's atom in this form's store. See `hostEntryAtom`.
 function useHostEntryAtom(name: string) {
   const translated = useTranslatedName(name)
-  return useMemo(() => hostEntryAtom(translated), [translated])
+  const store = useStore()
+  return useMemo(() => hostEntryAtom(store, translated), [store, translated])
 }
 
 /**
@@ -33,7 +34,7 @@ function useHostEntryAtom(name: string) {
  * changes, and only then.
  */
 export function useHostEntry(name: string): HostEntry {
-  return readHostEntry(useAtomValue(useHostEntryAtom(name)))
+  return readHostEntry(useAtomValue(useHostEntryAtom(name)).value)
 }
 
 /**
@@ -47,12 +48,12 @@ export function useHostEntry(name: string): HostEntry {
  * run by then, the form's write included.
  */
 export function useHostEntryReader(name: string): () => HostEntry {
-  const entryAtom = useHostEntryAtom(name)
+  const translated = useTranslatedName(name)
   const store = useStore()
 
   // Stable, so an effect can depend on it without re-running every render.
   return useCallback(
-    () => readHostEntry(store.get(entryAtom)),
-    [entryAtom, store]
+    () => readHostEntry(readHostValue(store, translated)),
+    [store, translated]
   )
 }

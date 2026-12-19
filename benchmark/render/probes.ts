@@ -169,6 +169,23 @@ const PROBES: Probe[] = [
     anchor: '  const hiddenAtom = useMemo(',
     replacement: `  ${bump('guard')}\n  const hiddenAtom = useMemo(`,
   },
+  // A field's entry in the host's record worked out again after the host
+  // wrote: once every field derived it from the whole record, now only the
+  // ones under a part of the record that changed are set.
+  {
+    name: 'hostEntry (derived)',
+    file: `${LIB}/client/lib/host-value-store.ts`,
+    anchor: '  return atom((get) => {\n    const current = get(hostValue)',
+    legacy: true,
+    replacement: `  return atom((get) => {\n    ${bump('hostEntry')}\n    const current = get(hostValue)`,
+  },
+  {
+    name: 'hostEntry (set)',
+    file: `${LIB}/client/lib/host-value-store.ts`,
+    anchor:
+      '  set((held) => (Object.is(held.value, value) ? held : { value }))',
+    replacement: `  set((held) => {\n    if (Object.is(held.value, value)) {\n      return held\n    }\n    ${bump('hostEntry')}\n    return { value }\n  })`,
+  },
   // A list row, whether or not the list shows a preview.
   {
     name: 'rowPreview',
