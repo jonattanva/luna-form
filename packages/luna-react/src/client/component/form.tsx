@@ -3,7 +3,7 @@ import { Provider, createStore } from 'jotai'
 import { resolveLocalization } from '@luna-form/core'
 import { useAgentTools, useSubmission } from '../hook/use-agent-tools'
 import { hostValueAtom } from '../lib/host-value-store'
-import { useApplyRegistry } from '../hook/use-apply'
+import { FieldHandlesContext, useApplyRegistry } from '../hook/use-apply'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Config, Control, ValueChange } from '../../type'
 import type { Definition, Nullable, Sections, ZodSchema } from '@luna-form/core'
@@ -126,14 +126,16 @@ export function Form<
 
   return (
     <Provider key={generation} store={store}>
-      <FormContent
-        {...props}
-        formRef={formRef}
-        localization={localization}
-        onRegisterApply={onRegisterApply}
-        onReset={onReset}
-        submission={submission}
-      />
+      <FieldHandlesContext value={getHandles}>
+        <FormContent
+          {...props}
+          formRef={formRef}
+          localization={localization}
+          onRegisterApply={onRegisterApply}
+          onReset={onReset}
+          submission={submission}
+        />
+      </FieldHandlesContext>
     </Provider>
   )
 }

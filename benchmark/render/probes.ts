@@ -209,6 +209,14 @@ const PROBES: Probe[] = [
     anchor: '  const name = `${field.name}.${itemKey}`',
     replacement: `  ${bump('rowPreview')}\n  const name = \`\${field.name}.\${itemKey}\``,
   },
+  // A list, above its rows: what it holds, its add button and the rows it hands
+  // their props.
+  {
+    name: 'list',
+    file: `${LIB}/client/component/field/field-list.tsx`,
+    anchor: '  const translations = localization?.translations',
+    replacement: `  ${bump('list')}\n  const translations = localization?.translations`,
+  },
   // What a row draws, header and all, whether or not it shows a preview. A row
   // that stops at its memo stops here too; one that renders, renders this.
   {

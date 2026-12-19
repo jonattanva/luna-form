@@ -2,8 +2,69 @@
 
 ## 0.1.8
 
+### Added
+
+- **A write a change event makes says what set it off.** Every report with
+  `source: 'event'` now carries a `cause`: the field whose change set the rule
+  off, under the name the host knows it by, and whether a person (`user`), an
+  agent (`agent`), the form opening (`mount`) or the host (`host`) moved it.
+  One rule can set off another -- a `state` that empties a field withdraws that
+  field's rules, a field a rule shows runs its own, so do the rows a `value`
+  assigns or a person adds -- and the cause is the one at the start of the
+  chain. A host can now tell what follows from a person's choice from what the
+  form did on opening, which an undo history needs to group them. See
+  [docs/events/change.md](docs/events/change.md#what-set-off-a-write).
+  `ValueCause` and `ValueOrigin` are exported beside `ValueChange`.
+
+### Changed
+
+- **`ValueChange` is a union on `source`.** `cause` is there for `event` and
+  absent for `user` and `agent`. Reading a report compiles as before, and
+  narrowing on `source` gives `cause` its type. Two uses no longer compile and
+  have to change: a `ValueChange` built with `source: 'event'` -- a mock, a
+  test -- needs a `cause`, and a copy that swaps the `source` for a
+  `ValueSource` (`{ ...change, source }`) has to take a whole `ValueOrigin`
+  instead.
+
 ### Fixed
 
+- **A field a `value` rule writes runs its own rules every time.** It used to
+  run them only with the first value it ever held: a kind chosen by hand and
+  then set by a template kept on screen, and submitted, a field its own rule
+  had hidden. The target now runs its `change` events on every value a rule
+  writes, as a person's change would, on the next task; a select whose options
+  come from a `source` waits for them. Fields of list rows a rule rewrites run
+  theirs too. A chain that comes back to a field it went through writes it and
+  stops there. See
+  [docs/events/change.md](docs/events/change.md#what-the-target-does-with-it).
+- **A target the host holds empty is not filled again when the form opens.**
+  A `value` rule with `onlyIfTargetEmpty` filled a target on opening whenever
+  it was empty, so a key someone had emptied and saved came back each time the
+  form was opened. When the form opens, or the host writes a value, a target
+  the host's `value` holds empty now counts as filled. A target the host does
+  not hold is filled as before, and changing the source fills an empty target
+  as always.
+- **A typed field that leaves the screen does what its change still owed.** A
+  field's `change` events wait 300 ms for the typing to stop, and a form taken
+  down before then -- a panel closed, another item opened -- dropped them: the
+  host kept the text typed and never heard what its rules would have written.
+  They now run as the field goes, when its value is still in the form. A field
+  whose value went first, in a row removed or hidden by a rule, runs nothing.
+  See [docs/events/change.md](docs/events/change.md#a-field-that-leaves-before-the-typing-stops).
+- **Rows a rule adds keep their values on a form that holds its own.** When a
+  `value` event handed a list new rows, a field of a row after the
+  first that has a `defaultValue` showed and submitted that default instead of
+  the value it was given, unless the host handed the rows back through `value`.
+  A value the form holds for a field when it appears now outranks its default.
+- **A transient control is left out of what the form submits.** It keeps
+  nothing of its own, but its control went out empty under its name, in a list
+  row too. See
+  [docs/events/change.md](docs/events/change.md#transient-controls).
+- **A list no longer draws again on every keystroke a controlled host hands
+  back.** The host's whole record reached the list, which reads it only as it
+  mounts, so each keystroke drew the list again, though none of its rows. A
+  list that mounts again, shown by a rule, still starts from the record as it
+  is then.
 - **A keystroke on a controlled host no longer costs more the bigger the form
   is.** Every field worked its entry in the host's record out again whenever the
   host wrote, which a controlled host does on every keystroke. Each field now

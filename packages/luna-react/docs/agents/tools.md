@@ -440,8 +440,10 @@ form[data-agent-active] {
 A change an agent makes reaches `onValueChange` as a person's does, with
 `source: 'agent'`: a field it writes, and the rows of a list it assigns. What
 that change sets off is the definition's: a `value` event that fills another
-field, or a `state` that hides one and clears it, comes with `source: 'event'`.
-A person's change comes with `source: 'user'`.
+field, or a `state` that hides one and clears it, comes with `source: 'event'`
+and a `cause` naming the field the agent wrote, with `source: 'agent'` (see
+[What set off a write](../events/change.md#what-set-off-a-write)). A person's
+change comes with `source: 'user'`.
 
 ```tsx
 <Form
