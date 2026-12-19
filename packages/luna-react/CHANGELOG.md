@@ -60,6 +60,11 @@
   nothing of its own, but its control went out empty under its name, in a list
   row too. See
   [docs/events/change.md](docs/events/change.md#transient-controls).
+- **A list no longer draws again on every keystroke a controlled host hands
+  back.** The host's whole record reached the list, which reads it only as it
+  mounts, so each keystroke drew the list again, though none of its rows. A
+  list that mounts again, shown by a rule, still starts from the record as it
+  is then.
 
 ## 0.1.6
 

@@ -1502,7 +1502,8 @@ window.AUDIT = {
       sev: 'optim',
       sevNote: 'medido: una fracción de un cuadro',
       cat: 'renders',
-      st: 'medido',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/list-render-keystroke',
       audit: 'audit-pr224',
       sections: [
         {
@@ -1520,6 +1521,14 @@ window.AUDIT = {
         {
           label: 'Costo',
           html: '<p>La tecla completa tarda de 0,3 a 0,6 ms en el mismo escenario, y el dibujado de la lista es una parte de eso, porque las filas se lo saltan. Un cuadro dura 16 ms.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/render-budget.spec.ts :: list-host-keystroke: a keystroke a controlled host hands back leaves a list alone</code>, con una sonda <code>list</code> nueva en <code>benchmark/render/probes.ts</code>: daba <code>list: 1</code> sobre <code>main</code>. <code>tests/e2e/list-visibility.spec.ts :: starts from the rows the host holds when a rule shows it again</code>: una lista que una regla oculta y vuelve a mostrar arranca con las filas que el host escribió mientras estaba oculta. Pasa en <code>main</code> y con la corrección; está para que nadie suba el corte a <code>ListGuard</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>FieldList</code> va envuelta en <code>memo</code> con una comparación que ignora solo <code>value</code> y compara el resto de sus props. 0 átomos nuevos (14). El corte va en <code>FieldList</code> y no más arriba: sin <code>keepValue</code>, <code>VisibilityGuard</code> desmonta la lista oculta, y al mostrarla otra vez la monta con el registro del último dibujado de <code>ListGuard</code>; fijado más arriba, volvería con uno viejo. En <code>slot-base.tsx</code> no se puede fijar porque lo comparte el formulario de servidor, que no tiene <code>useState</code>.</p><div class="table-wrap"><table><thead><tr><th>Por tecla, host controlado</th><th>Antes</th><th>Después</th></tr></thead><tbody><tr><td><code>list</code>, escribiendo fuera de una lista de 30 filas</td><td>1</td><td>0</td></tr><tr><td><code>list</code>, escribiendo en una fila de una lista anidada de 20</td><td>1</td><td>0</td></tr><tr><td><code>ListGuard</code> y <code>List</code></td><td>1</td><td>1</td></tr><tr><td>Filas y campos</td><td>0</td><td>0</td></tr><tr><td>Tiempo ocupado, 30 filas (mediana)</td><td>0,3–0,4 ms</td><td>0,3 ms</td></tr><tr><td>Tiempo ocupado, 200 filas (mediana)</td><td>1,0–1,1 ms</td><td>1,0 ms</td></tr></tbody></table></div><p>Producción con sondas, Chromium, 3 corridas iguales, carga 2,8–5,1. <b>Mutaciones:</b> <code>memo</code> sin la comparación, o comparando también <code>value</code>, hacen fallar el presupuesto; el corte subido a <code>ListGuard</code> hace fallar el caso de la lista que vuelve a mostrarse; una comparación que lo da todo por igual hace fallar <code>definition-swap.spec.ts :: should require a field in a list row made required in place</code>.</p>',
         },
         {
           label: 'Plan de corrección',

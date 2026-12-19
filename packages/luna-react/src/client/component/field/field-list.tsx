@@ -1,4 +1,5 @@
 import { FieldListPreviewItem } from './field-list-preview-item'
+import { memo } from 'react'
 import {
   getLabel,
   isMultiFieldList,
@@ -11,7 +12,11 @@ import { twMerge } from 'tailwind-merge'
 import { useFieldList } from '../../hook/use-field-list'
 import type { ListProps } from '../../../component/field/field-list'
 
-export function FieldList(props: ListProps) {
+// A controlled host hands its whole record back on every keystroke, and the list
+// is handed it too. The list reads `value` only as it mounts, and its rows
+// follow the store, so a new record is no reason to draw it again. A list that
+// mounts again, shown by a rule, is handed the record as it is then.
+export const FieldList = memo(function FieldList(props: ListProps) {
   const { field, localization, onValueChange, value, children } = props
   const translations = localization?.translations
 
@@ -99,5 +104,13 @@ export function FieldList(props: ListProps) {
         )}
       </div>
     </ListPathContext.Provider>
+  )
+}, sameButValue)
+
+function sameButValue(previous: ListProps, next: ListProps) {
+  const keys = new Set([...Object.keys(previous), ...Object.keys(next)])
+  keys.delete('value')
+  return [...keys].every((key) =>
+    Object.is(previous[key as keyof ListProps], next[key as keyof ListProps])
   )
 }
