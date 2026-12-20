@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797741270324,
+  "lastUpdate": 1797741320447,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "distinct": true,
-          "id": "d41ff5642acbe8b4aea37c303cf01fbe19abea59",
-          "message": "upgrade dependencies",
-          "timestamp": "2026-10-26T19:56:34-05:00",
-          "tree_id": "598366c3208857e6a20c5e699388d105739aa18c",
-          "url": "https://github.com/jonattanva/luna-form/commit/d41ff5642acbe8b4aea37c303cf01fbe19abea59"
-        },
-        "date": 1793062702679,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 69.9,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 19.5,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan",
             "username": "jonattanva"
           },
@@ -9021,6 +8987,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 40.6,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan Velasquez",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan Velasquez",
+            "username": "jonattanva"
+          },
+          "distinct": true,
+          "id": "9623c9336439fe13f4e672b6108d00da59ea5e98",
+          "message": "upgrade dependencies",
+          "timestamp": "2026-12-19T23:33:43-05:00",
+          "tree_id": "df505d3b199ac04b9e401d5bf5c8dca5f056a1ac",
+          "url": "https://github.com/jonattanva/luna-form/commit/9623c9336439fe13f4e672b6108d00da59ea5e98"
+        },
+        "date": 1797741320413,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 53.3,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 17.4,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 38.5,
             "unit": "ms"
           }
         ]
