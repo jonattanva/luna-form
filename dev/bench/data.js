@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797739325128,
+  "lastUpdate": 1797739362178,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "6c1cf502bce3772403a392c0bda2d15ec6ed849e",
-          "message": "Merge pull request #133 from jonattanva/claude/stable-browser-benchmark\n\ntest(perf): measure the browser benchmark in-page, as a median",
-          "timestamp": "2026-10-26T19:55:53-05:00",
-          "tree_id": "9aaa6561902c2bd2537b3803ac02bfd8d2ad69b4",
-          "url": "https://github.com/jonattanva/luna-form/commit/6c1cf502bce3772403a392c0bda2d15ec6ed849e"
-        },
-        "date": 1793062610700,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 59.4,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 22.6,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan Velasquez",
             "username": "jonattanva"
           },
@@ -9016,6 +8982,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 45.1,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9e2b3d03f3e9c2c9d9ce586e0fc4b41c2f1cb03e",
+          "message": "Merge pull request #234 from jonattanva/claude/live-row-entries\n\nperf(react): read only the fields a row's preview conditions name",
+          "timestamp": "2026-12-19T23:01:12-05:00",
+          "tree_id": "66657826ccca3ce7dca8b487dde96c06c9cdaa68",
+          "url": "https://github.com/jonattanva/luna-form/commit/9e2b3d03f3e9c2c9d9ce586e0fc4b41c2f1cb03e"
+        },
+        "date": 1797739361996,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 42.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 18.4,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 40.6,
             "unit": "ms"
           }
         ]
