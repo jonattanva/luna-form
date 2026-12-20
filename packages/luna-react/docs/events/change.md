@@ -76,7 +76,7 @@ The `value` action is used to explicitly set or update the value of one or more 
 
 - `action` (string): Must be set to `"value"`.
 - `value` (object): A key-value mapping where each key represents a target field name, and the value is the new data to apply to that field. You can use string interpolation like `{value}` to pass the changed value.
-- `onlyIfTargetEmpty` (boolean, optional): If `true`, the target field's value will only be updated if it is currently empty. Useful for applying default or propagated values without overwriting user input. Ignored when the target is a `list` — a list has no single value to call empty. When the form opens, or the host writes a value, a target the host's `value` holds empty counts as filled: someone emptied it, and it stays empty until the source is changed again. A target the host does not hold at all is filled as before.
+- `onlyIfTargetEmpty` (boolean, optional): If `true`, the target field's value will only be updated if it is currently empty. Useful for applying default or propagated values without overwriting user input. Ignored when the target is a `list` — a list has no single value to call empty. When the form opens, or the host writes a value, a target the host's `value` holds empty counts as filled: someone emptied it, and it stays empty until the source is changed again. A target the host does not hold at all is filled as before, and so is one it holds as `undefined`, which is how [`withDeclaredFields`](../setup.md#withdeclaredfields) names a field the host never stored.
 
 **Example:**
 

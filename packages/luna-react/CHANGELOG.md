@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.9
+
+### Fixed
+
+- **A target the host never stored is filled again when the form opens, with
+  `withDeclaredFields`.** 0.1.8 stopped filling a target the host holds empty,
+  and counted a key named as `undefined` as one: that is how
+  `withDeclaredFields` names every field the host never stored. A host that
+  hands its value through it got no `onlyIfTargetEmpty` copy on opening, so a
+  key saved before its copy arrived stayed empty for good. A key held as
+  `undefined` now counts as not held, and is filled as before; one held empty,
+  as `''`, still stays empty. See
+  [docs/events/change.md](docs/events/change.md#1-value-action-valueevent).
+
 ## 0.1.8
 
 ### Added
