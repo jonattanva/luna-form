@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797746962419,
+  "lastUpdate": 1797746994277,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "9ad3679fa9350e6eaf1800e0ec38c2993505a814",
-          "message": "Merge pull request #134 from jonattanva/claude/built-in-select-mount-events\n\nfix(select): run a built-in selector's change events at mount",
-          "timestamp": "2026-10-28T19:47:08-05:00",
-          "tree_id": "58efbbc060b893a8f6b7b9c43b2e2ba71e07ace9",
-          "url": "https://github.com/jonattanva/luna-form/commit/9ad3679fa9350e6eaf1800e0ec38c2993505a814"
-        },
-        "date": 1793234899543,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 52.3,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 24,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "db4daedce9553614a79392caf4f8b453f8f662b8",
           "message": "Merge pull request #135 from jonattanva/claude/yes-no-unanswered\n\nfix(schema): treat an unanswered Yes/No as no answer",
           "timestamp": "2026-10-30T19:47:39-05:00",
@@ -9026,6 +8992,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 38.5,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "15487d4eb565738c92dd990c26a33de042150880",
+          "message": "Merge pull request #235 from jonattanva/claude/declared-key-never-stored\n\nfix(react): fill a target on opening when the host names it as undefined",
+          "timestamp": "2026-12-20T01:08:34-05:00",
+          "tree_id": "59937922b8cd2e8eb5cc6027582dc17a024c1071",
+          "url": "https://github.com/jonattanva/luna-form/commit/15487d4eb565738c92dd990c26a33de042150880"
+        },
+        "date": 1797746994231,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 44.2,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 13.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 42.1,
             "unit": "ms"
           }
         ]
