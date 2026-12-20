@@ -356,13 +356,16 @@ export function useInputCore(
     return entry.found && isValidValue(entry.value)
   }
 
-  // Whether the host's record names a key at all, empty included.
+  // Whether the host's record holds a key, empty included. A key named as
+  // `undefined` says nothing about it: that is how `withDeclaredFields` names a
+  // field the host never stored, and a record read back from JSON leaves it out.
   function carries(key: string): boolean {
     const record = store.get(hostValueAtom)
     if (!record) {
       return false
     }
-    return resolveEntry(translateListPath(key), record).found
+    const entry = resolveEntry(translateListPath(key), record)
+    return entry.found && entry.value !== undefined
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field

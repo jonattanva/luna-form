@@ -1680,5 +1680,35 @@ window.AUDIT = {
         },
       ],
     },
+    {
+      code: 'BUG-DK1',
+      title:
+        'Con un host que pasa su valor por withDeclaredFields, una clave que nunca se guardó no se llena al abrir el formulario: onlyIfTargetEmpty la toma por vaciada',
+      sev: 'mejora',
+      sevNote:
+        'lo trajo 0.1.8; el paso queda pidiendo configuración hasta que alguien escriba la clave',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/declared-key-never-stored',
+      audit: 'audit-2026-12-18-stack',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-input-core.ts</code>, <code>carries</code>: decide si el registro del host tiene la clave con <code>resolveEntry(...).found</code>. <code>withDeclaredFields</code> escribe como <code>undefined</code> cada campo que el valor no trae, también dentro de las filas de una lista, y eso cuenta como encontrado.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Desde 0.1.8, al abrir el formulario o cuando el host escribe, una regla <code>value</code> con <code>onlyIfTargetEmpty</code> no llena un destino que el host tiene vacío, para que una clave que alguien vació no vuelva sola. Un host que pasa su valor por <code>withDeclaredFields</code>, como pide la documentación, nombra con <code>undefined</code> las claves que nunca guardó, y esas también quedaban vacías para siempre.</p><p>Visto al subir luna-flow a 0.1.8: un borrador guardado antes de que llegara la copia de la etiqueta abre el webhook con «Technical key» vacío, el resumen vacío y el aviso de configuración. Con 0.1.6 y 0.1.7, las dos pruebas de recarga de luna-flow pasan; con 0.1.8 fallan 6 de 6 en Chromium y en Firefox. Con <code>carries</code> mutado para ignorar <code>undefined</code>, el mismo borrador abre con <code>customeremail</code> y las tres specs del webhook de luna-flow pasan en Chromium.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/value-event-autofill.spec.ts :: a key never stored is filled when the form opens, with every field named</code>, que fallaba antes del arreglo (recibía <code>""</code>). <code>a key emptied by hand is reported empty, not absent</code> fija que una clave vaciada llega al host como <code>\'\'</code>, que con <code>a key stored empty stays empty when the form opens</code> sostiene lo que arregló 0.1.8.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: "<p><code>carries</code> cuenta una clave como guardada solo si su valor no es <code>undefined</code>: <code>undefined</code> es lo que escribe <code>withDeclaredFields</code> para una clave que el host nunca guardó, y lo que un registro leído de JSON deja fuera. Una clave guardada como <code>''</code> sigue contando como vaciada. 0 átomos nuevos (14).</p>",
+        },
+      ],
+    },
   ],
 }

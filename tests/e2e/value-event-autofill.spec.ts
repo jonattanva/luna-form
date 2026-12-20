@@ -471,6 +471,51 @@ test.describe(
       )
     })
 
+    // A host that hands its value through `withDeclaredFields` names every
+    // field, and names one it never stored as `undefined`: that says nothing
+    // about the key, so the form opening fills it as it does for a host that
+    // leaves the key out.
+    test('a key never stored is filled when the form opens, with every field named', async ({
+      page,
+    }) => {
+      const form = JSON.parse(
+        autoFillList({ value: { field: [{ label: 'Customer email' }] } })
+      )
+      await inject(page, JSON.stringify({ ...form, host: { declared: true } }))
+      await page.goto('/reactive')
+
+      await expect(page.locator('input[name="field.0.name"]')).toHaveValue(
+        'customeremail'
+      )
+    })
+
+    // What a host stores for a key someone emptied is what tells it apart from
+    // one never stored: the report says the key holds an empty value, not that
+    // it is gone.
+    test('a key emptied by hand is reported empty, not absent', async ({
+      page,
+    }) => {
+      const form = JSON.parse(
+        autoFillList({
+          value: {
+            field: [{ label: 'Customer email', name: 'customeremail' }],
+          },
+        })
+      )
+      await inject(page, JSON.stringify({ ...form, host: { declared: true } }))
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+      await expect(page.locator('input[name="field.0.name"]')).toHaveValue(
+        'customeremail'
+      )
+
+      await page.locator('input[name="field.0.name"]').fill('')
+
+      await expect
+        .poll(() => lastEventFor(events, 'field.0.name'))
+        .toMatchObject({ value: '' })
+    })
+
     // The form taken off the screen while the copy waits for the typing to
     // stop, as a host that draws it anew for the item it opens does: the label
     // is the host's already, so the copy it owes is made as the form goes.
