@@ -256,6 +256,38 @@ window.AUDIT = {
   ],
   findings: [
     {
+      code: 'R-LV1',
+      title:
+        'Con condiciones en la vista previa de una lista, cada tecla escanea el registro entero una vez por fila: 300 ms por tecla con 1000 filas',
+      sev: 'mejora',
+      sevNote: 'medido: 294–307 ms por tecla con 1000 filas',
+      cat: 'renders',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/live-row-entries',
+      audit: 'analisis-teclas-2026-12-18',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-live-item-value.ts</code>: <code>useLiveItemValue</code> suscribe cada fila con <code>selectAtom(valueAtom, pickRow(name), shallowEqual)</code>, y <code>pickRow</code> recorre todas las claves del registro buscando las de la fila. Lo usan <code>LivePreview</code> (<code>field-preview.tsx</code>) y <code>ConditionalPreviewLabel</code> (<code>field-list-preview-item.tsx</code>), solo cuando la vista previa tiene una condición <code>when</code>; el valor sirve solo para evaluar esas condiciones.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Cada escritura del registro, una tecla en cualquier campo, corre el selector de cada fila suscrita, y cada uno recorre todas las claves: el trabajo crece con filas × filas. Con un campo suelto y una lista de filas cerradas de 4 campos con una vista previa con condiciones (como <code>list-preview-conditional.spec.ts</code>), escribiendo en el campo suelto, producción con sondas, Chromium, con R-HE1 y R-VE1 aplicadas, carga 3,3–4,6: 2 escaneos por fila y tecla (60 con 30 filas, 400 con 200), igual con host controlado o no; ninguna fila se dibuja (<code>shallowEqual</code> corta antes). Tiempo por tecla, mediana de 3 corridas: 0,3 ms con 30 filas, 5,6–6,5 ms con 200, 294–307 ms con 1000; con host controlado y 1000 filas, 300 ms en la única corrida que terminó (otra quedó colgada 37 minutos y se detuvo, sin investigar).</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/render-budget.spec.ts :: live-row-keystroke</code>, con la sonda <code>liveScan</code> en el código viejo y <code>liveRow</code> en el nuevo: 60 escaneos por tecla con 30 filas sobre R-VE1, 0 con la corrección. <code>tests/e2e/list-preview-conditional.spec.ts :: label follows a condition on what is typed in the row</code> y <code>tag follows a condition on the row value as it is typed</code>, nuevas: ninguna prueba comprobaba que una etiqueta con <code>when</code> siguiera lo que se escribe en la fila, ni una condición que no nombra campo. Pasan antes y después de la corrección.</p>',
+        },
+        {
+          label: 'Corrección',
+          html:
+            '<p>Cada fila lee solo las rutas que nombran sus condiciones (el campo de la condición, o <code>value</code> cuando no nombra ninguno), con las entradas compartidas de R-VE1 (<code>valueEntryAtom</code>), y sobre ellas pone el valor inicial de la fila como antes. Un átomo derivado por fila con condiciones, sobre esas entradas, en lugar de un <code>selectAtom</code> sobre el registro entero. Átomos de módulo: 14, sin cambio.</p>' +
+            '<div class="table-wrap"><table><thead><tr><th>Mediana por tecla (p90), 6 corridas</th><th>Con R-VE1</th><th>Con esta corrección</th></tr></thead><tbody><tr><td>Sin host controlado, 200 filas</td><td>4,9–5,1 ms (5,6–5,9)</td><td>0,3 ms (0,4–0,5)</td></tr><tr><td>Sin host controlado, 1000 filas</td><td>295–315 ms (299–321)</td><td>0,9–1,3 ms (1,6–4,0)</td></tr><tr><td>Controlado, 200 filas</td><td>5,2–5,9 ms (5,9–6,9)</td><td>0,6 ms (0,7–0,9)</td></tr><tr><td>Controlado, 1000 filas</td><td>295–320 ms (299–328)</td><td>1,9–3,0 ms (3,7–5,4)</td></tr></tbody></table></div>' +
+            '<p>Producción, Chromium, escribiendo en el campo de arriba de la lista, dos pasadas de orden inverso; carga al empezar cada variante: 6,5 y 4,2 la base, 2,3 y 3,7 la corrección. Bundle: total 439,1 → 439,4 KiB de 450, principal en gzip 34,3 KiB, igual. <b>Mutaciones</b>: sin leer ninguna ruta, <code>list-badge-condition.spec.ts :: should show badge only when required is true</code> y el caso de la etiqueta; la etiqueta sin sus condiciones, el caso de la etiqueta; la ruta fuera de la fila, los mismos dos; sin la ruta <code>value</code>, el caso de la condición sobre <code>value</code>. Las dos primeras y la tercera, con la suite entera de Chromium; los casos nuevos, sobre sus dos archivos.</p>',
+        },
+      ],
+    },
+    {
       code: 'R-VE1',
       title:
         'Cada tecla recalcula la entrada de valor de todos los campos montados, con cualquier host: el mismo costo que R-HE1 en el almacén de valores',
@@ -292,9 +324,11 @@ window.AUDIT = {
       title:
         'Una marca de agente en una fila de lista no apareció una vez en la suite completa de Chromium, con carga',
       sev: 'optim',
-      sevNote: '1 de unas 400 ejecuciones del escenario; sin reproducir',
+      sevNote: '1 de unas 435 ejecuciones del escenario; sin reproducir',
       cat: 'pruebas',
       st: 'investigar',
+      stLabel:
+        'No reproducido en unas 435 ejecuciones; se retoma si vuelve a fallar',
       audit: 'analisis-teclas-2026-12-18',
       sections: [
         {
@@ -313,8 +347,17 @@ window.AUDIT = {
           html: '<p><code>tests/e2e/agent-tools.spec.ts :: should mark the field of a custom type with no name in the page</code>. La copia instrumentada vive en el scratchpad de la sesión, no en el repositorio.</p>',
         },
         {
+          label: 'Evidencia',
+          audit: 'analisis-teclas-2026-12-18',
+          html:
+            '<p>Segunda ronda, con R-HE1, R-VE1 y R-LV1 aplicadas: la librería registró en la página, en cada llamada, qué decidió la llamada (<code>moved</code>, <code>changed</code> e <code>isChanged</code> por nombre) y qué vio <code>filled</code> (el formulario, la cancelación, la lista traducida, los campos encontrados y sus ids), y cada vez que la marca se quitó; el caso guardaba ese registro si fallaba. 14 suites completas de Chromium, producción con sondas, 4 workers, <code>--retries=0</code>, carga 1,8–17,0: 844 de 844 en cada una, el caso no falló y no hubo registro que leer.</p>' +
+            '<div class="table-wrap"><table><thead><tr><th>Ejecuciones del caso, en total</th><th>Veces</th><th>Fallos</th></tr></thead><tbody><tr><td>Suites completas de Chromium</td><td>23</td><td>1</td></tr><tr><td>El caso solo o en su spec, con R-HE1 y sobre <code>main</code></td><td>62</td><td>0</td></tr><tr><td>Copia instrumentada, CPU hasta ×6, hasta 12 workers, sola y dentro de suites</td><td>350</td><td>0</td></tr></tbody></table></div>' +
+            "<p>El único fallo está en el log de esa suite: «attribute not present» a los 15 s, con el campo <code>lines.0.note</code> en la página. La causa no se conoce. Siete salidas dejan el campo sin marca, todas dependientes del instante, y leyendo el código no se puede decir cuál fue: en <code>filled</code>, sin formulario o con la llamada cancelada, <code>lines</code> sin traducir a su posición, el campo sin encontrar en la página, su nombre sin traducir a su id, o la marca puesta y quitada por un cambio en <code>touchedAtom</code>; en la llamada (<code>agent-tools.ts</code>), <code>lines</code> fuera de <code>moved</code> porque antes y después dan igual, o <code>isChanged('lines')</code> verdadero por un cambio sin informar bajo la lista. Descartado además, leyendo el componente: <code>Expression</code> avisa un cambio solo con un <code>input</code> real.</p>",
+        },
+        {
           label: 'Plan de corrección',
-          html: '<p>Fase 4. <b>Crear primero:</b> una corrida que lo haga fallar con la copia instrumentada, extendida para registrar en el momento de <code>filled</code> cuál de sus tres condiciones no se cumplió. <b>Antes:</b> 1 de unas 400 ejecuciones. <b>Después:</b> 0 en las mismas condiciones. Si la causa resulta ser que la marca depende de un único instante, la corrección es que <code>filled</code> marque el campo cuando aparezca o cuando la lista lo traduzca, no reintentar la prueba.</p>',
+          audit: 'analisis-teclas-2026-12-18',
+          html: '<p>No se cambia código sin la causa: que <code>filled</code> volviera a intentar cuando aparece el campo cubre solo tres de las siete salidas. Si vuelve a fallar, en CI o en local: registrar en la página lo mismo que en la segunda ronda, guardarlo cuando el caso falla y correr suites completas de Chromium hasta atraparlo; con la salida que falló, corregir esa.</p>',
         },
       ],
     },

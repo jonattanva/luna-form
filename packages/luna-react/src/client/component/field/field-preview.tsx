@@ -79,7 +79,11 @@ export function FieldPreview(props: PreviewProps) {
 function LivePreview(
   props: PreviewProps & Readonly<{ items: NormalizedPreview[] }>
 ) {
-  const itemValue = useLiveItemValue(props.name, props.value)
+  const conditions = useMemo(
+    () => props.items.map((item) => item.when),
+    [props.items]
+  )
+  const itemValue = useLiveItemValue(props.name, conditions, props.value)
   return <PreviewEntries itemValue={itemValue} {...props} />
 }
 

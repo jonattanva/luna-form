@@ -1,53 +1,62 @@
-import { isObject } from '@luna-form/core'
+import { atom, useAtomValue, useStore } from 'jotai'
+import { isObject, isString, VALUE, type PreviewItem } from '@luna-form/core'
 import { resolveValue } from '../lib/resolve-value'
-import { selectAtom } from 'jotai/utils'
-import { shallowEqual } from 'fast-equals'
-import { useAtomValue } from 'jotai'
 import { useMemo } from 'react'
-import { valueAtom } from '../lib/value-store'
+import { valueEntryAtom } from '../lib/value-store'
 
-// The keys one row owns, lifted out of the flat record the whole form shares
-// and handed back without the row's own prefix.
-function pickRow(name: string) {
-  const prefix = `${name}.`
-  return (record: Record<string, unknown>) => {
-    const row: Record<string, unknown> = {}
-    for (const key in record) {
-      if (key.startsWith(prefix)) {
-        row[key.slice(prefix.length)] = record[key]
-      }
-    }
-    return row
+type When = Exclude<PreviewItem, string>['when']
+
+// The path of the row a condition reads, if any: the field it names, or the
+// row's own `value` for a condition that names none.
+function readPaths(when: When): string[] {
+  if (when === undefined) {
+    return []
   }
+  if (isString(when) || Array.isArray(when)) {
+    return [VALUE]
+  }
+  return [when.field ?? VALUE]
 }
 
 /**
- * What a row holds right now: the form's own state over the initial value tree,
- * for a `when` that has to follow what the user types.
+ * What a row holds right now under the paths its conditions read: the form's
+ * own state over the initial value tree, for a `when` that has to follow what
+ * the user types.
  *
- * Subscribed to the row's keys and not to the record. Every field in the form
- * writes into that one record, so a row that read it woke up on every keystroke
- * anywhere and walked every key in the form to find its own. The selection is
- * compared shallowly, so a keystroke outside the row recomputes the pick, finds
- * the same keys, and renders nothing.
+ * Subscribed to the entries of those paths and nothing else. The row used to
+ * pick its keys out of the record every field writes into, on every write, so
+ * each keystroke anywhere had every row walk every key in the form: with 1000
+ * rows, 300 ms a keystroke.
  *
  * Only a condition needs this, and only a condition asks for it: the components
  * that own one render the child that calls this hook, so a row with no
  * condition to answer never subscribes at all.
- *
- * The atom is made with the component that reads it and goes with it: jotai
- * caches a selection under the selector function, `pickRow` makes a new one per
- * row, and both are held weakly, so nothing is kept by name for the life of the
- * page.
  */
 export function useLiveItemValue(
   name: string,
+  conditions: readonly When[],
   initialValue?: Record<string, unknown> | unknown[] | null
 ): unknown {
-  const rowAtom = useMemo(
-    () => selectAtom(valueAtom, pickRow(name), shallowEqual),
-    [name]
-  )
+  const store = useStore()
+
+  // Made again only with the conditions, which the caller keeps from render to
+  // render.
+  const rowAtom = useMemo(() => {
+    const paths = new Set(conditions.flatMap(readPaths))
+    const entries = [...paths].map(
+      (path) => [path, valueEntryAtom(store, `${name}.${path}`)] as const
+    )
+    return atom((get) => {
+      const row: Record<string, unknown> = {}
+      for (const [path, entry] of entries) {
+        const value = get(entry)
+        if (value !== undefined) {
+          row[path] = value
+        }
+      }
+      return row
+    })
+  }, [conditions, name, store])
   const live = useAtomValue(rowAtom)
 
   return useMemo(() => {

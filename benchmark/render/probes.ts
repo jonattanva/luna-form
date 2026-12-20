@@ -202,6 +202,14 @@ const PROBES: Probe[] = [
     anchor: '          store.set(entry.box, { value })',
     replacement: `          ${bump('valueEntry')}\n          store.set(entry.box, { value })`,
   },
+  // A row working out the values its preview's conditions read, now from the
+  // entries of the paths they name: only when one of them changed.
+  {
+    name: 'liveRow',
+    file: `${LIB}/client/hook/use-live-item-value.ts`,
+    anchor: '      const row: Record<string, unknown> = {}',
+    replacement: `      ${bump('liveRow')}\n      const row: Record<string, unknown> = {}`,
+  },
   // A list row, whether or not the list shows a preview.
   {
     name: 'rowPreview',
@@ -239,6 +247,7 @@ const PROBES: Probe[] = [
   // list with no condition to answer has no row subscribed, so this never runs.
   {
     name: 'liveScan (pickRow)',
+    legacy: true,
     file: `${LIB}/client/hook/use-live-item-value.ts`,
     anchor: '  return (record: Record<string, unknown>) => {',
     replacement: `  return (record: Record<string, unknown>) => {\n    ${bump('liveScan')}`,
