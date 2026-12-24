@@ -323,9 +323,7 @@ test.describe('Field defaultValue', { tag: ['@e2e'] }, () => {
 
   // The same for a rule: what it empties is empty on screen, whether the host
   // hands that back or leaves the form to hold it, and whether the field was on
-  // screen when the rule wrote it or is shown by it. It keeps its value because
-  // React's development mode takes a field off and on again as it appears, and
-  // one that does not keep it starts over from its default.
+  // screen when the rule wrote it or is shown by it.
   for (const route of ['/', '/reactive']) {
     for (const hidden of [false, true]) {
       test(`should stay empty when a rule empties it, ${hidden ? 'as it shows it' : 'on screen'}, in ${route}`, async ({
@@ -356,7 +354,6 @@ test.describe('Field defaultValue', { tag: ['@e2e'] }, () => {
                 type: 'radio',
               },
               {
-                advanced: { keepValue: true },
                 defaultValue: 'XY',
                 hidden,
                 label: 'Prefix',

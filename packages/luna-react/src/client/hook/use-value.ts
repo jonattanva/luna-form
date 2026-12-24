@@ -15,6 +15,7 @@ import {
   useHostEntryReader,
   type RowEntry,
 } from './use-host-entry'
+import { useKeepsValue } from '../context/keep-value-context'
 import { forgetReports, noteReport, takeEcho } from '../lib/late-echo'
 
 // What a field goes by when it looks at its host: its default, and what the
@@ -54,6 +55,23 @@ export function useValue(field: Field) {
   const entryAtom = useSharedEntryAtom(valueEntryAtom, name)
   const [value, setValue] = useAtom(entryAtom)
   const store = useStore()
+
+  // The way out clears a field that does not keep its value (see `useInput`),
+  // and in development React sends every field that way as it mounts, and back,
+  // the same one. It comes back to what it held. Before the look at the host
+  // below, which fills a field that holds nothing.
+  const keepValue = useKeepsValue(field)
+  const leftRef = useRef<Nullable<{ name: string; value: unknown }>>(null)
+  useEffect(() => {
+    const left = leftRef.current
+    if (left?.name === name && store.get(entryAtom) === undefined) {
+      setValue(left.value)
+    }
+
+    return () => {
+      leftRef.current = keepValue ? null : { name, value: store.get(entryAtom) }
+    }
+  }, [entryAtom, keepValue, name, setValue, store])
 
   // What the field went by the last time it looked. It also looks when there is
   // nothing new to see: put away and shown again, or its definition built again

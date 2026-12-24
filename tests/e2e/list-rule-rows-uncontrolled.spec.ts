@@ -97,6 +97,16 @@ test.describe('Rows a value rule assigns', { tag: ['@e2e'] }, () => {
     )
   })
 
+  // Its rows have no header to fold under, so nothing keeps what is in them as
+  // React takes their fields off and on again, which it does in development.
+  test('keep their values in a list of a single field', async ({ page }) => {
+    await pickPreset(page, '/', { fields: [DETAIL] })
+
+    await expect(page.locator('input[name="items.0.detail"]')).toHaveValue(
+      'One'
+    )
+  })
+
   test('take their default when the host empties one', async ({ page }) => {
     await pickPreset(page, '/reactive', { host: { nested: true } })
     await expect(page.locator('input[name="items.1.kind"]')).toHaveValue(
