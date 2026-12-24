@@ -188,7 +188,9 @@ export function ReactiveFormPreview() {
   // and `"throw"` throws. `host.holdEcho` keeps each report back until a test
   // releases it through `window.__lunaEcho`, as a host whose store hands the
   // value back a task later does. `host.blank` is what it keeps for a field
-  // reported empty: `"null"`, or `"missing"` for no key at all.
+  // reported empty: `"null"`, or `"missing"` for no key at all. `host.listens:
+  // false` hands its values and hears of no change, as a host that passes no
+  // `onValueChange` does.
   const { agent: offered, host, ...formProps } = form
 
   // A host whose form edits whichever item is open, as a settings panel does
@@ -374,7 +376,9 @@ export function ReactiveFormPreview() {
           action={formAction}
           agent={offered === false ? undefined : agent}
           onSuccess={handleSuccess}
-          onValueChange={handleValueChange}
+          onValueChange={
+            host?.listens === false ? undefined : handleValueChange
+          }
         >
           {({ isPending }) => (
             <div className="flex w-full justify-end gap-2">

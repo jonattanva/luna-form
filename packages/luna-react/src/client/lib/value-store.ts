@@ -1,6 +1,6 @@
 import { atom } from 'jotai'
 import { createAtomStore, isUnder } from './store-helper'
-import type { RuleChain, ValueCause } from '../../type'
+import type { RuleChain, ValueCause, ValueOrigin } from '../../type'
 
 const store = createAtomStore<unknown>()
 
@@ -18,11 +18,28 @@ export const clearInputValueAtom = store.clear
 // read or written, and the family of per-name atoms that helper also builds
 // would be dead weight in the bundle.
 
-// The last value the auto-fill wrote to a target. Tells "still mirroring its
-// source" apart from "the user has taken this field over", which emptiness
-// cannot: a target carrying a transform is non-empty from the source's very
-// first keystroke.
-export const appliedAutoFillAtom = atom<Record<string, unknown>>({})
+// What was last written under each name, other than in the field itself:
+// `filled`, the value a rule put in it, and `given`, the one that came with a
+// row a rule gave its list. Under the name of a list, `rowsFrom` is who last
+// said which rows it has: none while they are the ones it opens with by itself,
+// or the ones the host put back.
+//
+// Tells "still what a rule wrote" apart from "somebody has answered this", which
+// emptiness cannot: a target carrying a transform is non-empty from the source's
+// very first keystroke. Only `filled` mirrors its source: what came with a row
+// is the row's.
+export const writtenAtom = atom<
+  Readonly<
+    Record<
+      string,
+      Readonly<{
+        filled?: unknown
+        given?: unknown
+        rowsFrom?: ValueOrigin['source'] | 'host'
+      }>
+    >
+  >
+>({})
 
 // A delivery held back because the caret was inside the target when it came
 // due, released when the field is left. See `use-input-core`.

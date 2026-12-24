@@ -107,25 +107,21 @@ function unechoedOf(store: Store): Map<string, FieldReport[]> {
   return unechoed
 }
 
-/** Notes a report of a field, for a host that holds `handed` for it. */
-export function noteReport(
-  store: Store,
-  name: string,
-  report: FieldReport,
-  handed: unknown
-) {
-  settleReports(store, name, handed)
+/** Notes a report of a field. */
+export function noteReport(store: Store, name: string, report: FieldReport) {
   const unechoed = unechoedOf(store).get(name) ?? []
   rememberReport(unechoed, report)
   unechoedOf(store).set(name, unechoed)
 }
 
 /**
- * Lets go of what a list said of a field once the host has answered it.
+ * Lets go of what a list said of a field once the host has answered it with
+ * `handed`.
  *
  * An answer that leaves the field as it was is one the field never hears of, so
- * this is asked when the field takes another value: from then on, a host that
- * hands the earlier one back is refusing the new one, not catching up.
+ * this is asked when the field takes another value, and has heard the rest of
+ * what the host says: from then on, a host that hands the earlier one back is
+ * refusing the new one, not catching up.
  */
 export function settleReports(store: Store, name: string, handed: unknown) {
   const unechoed = unechoedOf(store).get(name)

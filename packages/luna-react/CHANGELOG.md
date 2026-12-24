@@ -2,6 +2,27 @@
 
 ## 0.1.10
 
+### Changed
+
+- **A field the host holds as an empty text opens empty.** It took its
+  `defaultValue`, so what a person had deleted and saved came back each time the
+  form was opened. An empty text is now what somebody left there; `undefined`,
+  `null` and a missing key still ask for the default. **A host that starts or
+  resets a field with `''` no longer gets its default:** leave the key out, or
+  hand `undefined` or `null`. The same goes for `''` in a row a `value` rule or
+  an agent assigns to a list. A `checkbox`, a `checkbox/switch` and a Yes/No,
+  which have no empty state, still take their default. See
+  [docs/fields/input.md](docs/fields/input.md#when-the-default-comes-back).
+- **A `value` rule leaves what somebody answered as the form opens.** It wrote
+  over what the host had saved each time, so a value a person had corrected was
+  replaced, and a list lost its rows to the ones the rule gives. It now fills in
+  only what has no answer, whether the host hands its data from the start or
+  later, and leaves what a person or an agent changed while the options of a
+  select were loading. **A value a rule worked out and the host saved is not
+  worked out again on opening.** Changing the source writes it anew, as before.
+  See
+  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+
 ### Fixed
 
 - **A form shows what the host passes from its first render.** Every field was
@@ -12,13 +33,16 @@
   description has its `{value}` from the start too, unless it writes a date,
   which waits for the browser and its time zone. See
   [docs/setup.md](docs/setup.md#rendering).
-- **What a `value` rule writes as the form opens stays.** The host was told of
-  it, and the field went back to the value the form had opened with, on screen and
-  in what the form sent, unless the host handed the report straight back. A form
-  handed what somebody saved shows now what the rule writes: give the rule
-  `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
-  the rule writes is no longer reported. See
-  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+- **What a rule writes does not go back while the host catches up.** With a host
+  that answers late, a field a `value` rule wrote showed again each value the
+  host handed back in turn, and letters typed over it meanwhile were lost. What
+  a rule writes in a field is now remembered as what the field reports itself
+  is. See [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
+- **A host that passes no `onValueChange` can change how many rows a list has.**
+  After a rule or an agent had given the list its rows, the number the form had
+  opened with was taken for a late answer: an empty list did not empty it, and a
+  single row came in over the first one and left the rest. See
+  [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
 - **The header of a row shows what the row holds now.** It went on showing the
   text the form opened with after a rule had hidden the field or the host had
   taken the value away, and in a list with a `max`, a row added could show the

@@ -485,6 +485,63 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(page.locator('input[name="copy"]')).toHaveValue('abc')
   })
 
+  // A rule writes for the person, and the host hands back each value it wrote
+  // as late as each letter typed.
+  for (const { of, source, target } of [
+    { of: 'a field', source: 'label', target: 'name' },
+    { of: 'a row', source: 'pets.0.label', target: 'pets.0.name' },
+  ]) {
+    test(`keeps what a rule copies in ${of} and what is typed after it`, async ({
+      page,
+    }) => {
+      const copied = (name: string, writes: string) => [
+        {
+          event: {
+            change: [{ action: 'value', value: { [writes]: '{value}' } }],
+          },
+          label: 'Label',
+          name,
+          type: 'input/text',
+        },
+        { label: 'Name', name: 'name', type: 'input/text' },
+      ]
+      await open(
+        page,
+        form([
+          ...copied('label', 'name'),
+          {
+            fields: copied('label', 'pets/name'),
+            label: 'Pets',
+            name: 'pets',
+            type: 'list',
+          },
+        ])
+      )
+      const from = page.locator(`input[name="${source}"]`)
+      const to = page.locator(`input[name="${target}"]`)
+
+      await from.focus()
+      for (const text of ['a', 'ab', 'abc']) {
+        await page.keyboard.type(text.slice(-1))
+        await expect(to).toHaveValue(text)
+      }
+      await echo(page)
+      await echo(page)
+      await expect(to).toHaveValue('abc')
+
+      // The host has yet to hand back the last values the rule wrote.
+      await caretToEnd(to)
+      for (const letter of 'defgh') {
+        await page.keyboard.type(letter)
+        await echo(page)
+      }
+      await echoAll(page)
+
+      await expect(from).toHaveValue('abc')
+      await expect(to).toHaveValue('abcdefgh')
+    })
+  }
+
   test('keeps what a state rule decided, and takes it back on a host change', async ({
     page,
   }) => {

@@ -107,7 +107,7 @@ test.describe('Rows a value rule assigns', { tag: ['@e2e'] }, () => {
     )
   })
 
-  test('take their default when the host empties one', async ({ page }) => {
+  test('stay empty where the host empties one', async ({ page }) => {
     await pickPreset(page, '/reactive', { host: { nested: true } })
     await expect(page.locator('input[name="items.1.kind"]')).toHaveValue(
       'second'
@@ -123,8 +123,33 @@ test.describe('Rows a value rule assigns', { tag: ['@e2e'] }, () => {
     await expect(page.locator('input[name="items.1.detail"]')).toHaveValue(
       'Changed'
     )
-    await expect(page.locator('input[name="items.1.kind"]')).toHaveValue('auto')
+    await expect(page.locator('input[name="items.1.kind"]')).toHaveValue('')
   })
+
+  // Nobody told it of the rows the rule gave, so the ones it hands are its own
+  // word and not a late answer: they come in whole, and so does having none.
+  for (const { handed, shown, title } of [
+    {
+      handed: [{ kind: 'own', detail: 'Own' }],
+      shown: ['Own'],
+      title: 'the one',
+    },
+    { handed: [], shown: [''], title: 'none' },
+  ]) {
+    test(`give way to ${title} a host that hears of no change hands`, async ({
+      page,
+    }) => {
+      await pickPreset(page, '/reactive', { host: { listens: false } })
+
+      await writeHost(page, { items: handed })
+
+      const details = page.locator('input[name$=".detail"]')
+      await expect(details).toHaveCount(shown.length)
+      for (const [at, detail] of shown.entries()) {
+        await expect(details.nth(at)).toHaveValue(detail)
+      }
+    })
+  }
 
   test('take their default when the host leaves one out', async ({ page }) => {
     await pickPreset(page, '/reactive', { host: { nested: true } })
@@ -142,14 +167,17 @@ test.describe('Rows a value rule assigns', { tag: ['@e2e'] }, () => {
     await expect(page.locator('input[name="items.1.kind"]')).toHaveValue('auto')
   })
 
-  // A key the rule leaves out or gives empty is one the row does not have, and
-  // its field starts from its default: in the row that was there before the
-  // rule as in a new one.
-  for (const [what, kind] of [
-    ['gives empty', { kind: '' }],
-    ['leaves out', {}],
-  ] as const) {
-    test(`take their default for a key the rule ${what}`, async ({ page }) => {
+  // A key the rule leaves out, or gives no value for, is one the row does not
+  // have, and its field starts from its default: in the row that was there
+  // before the rule as in a new one. An empty text is a value it gives.
+  for (const { holds, kind, what } of [
+    { holds: 'auto', kind: {}, what: 'leaves out' },
+    { holds: 'auto', kind: { kind: null }, what: 'gives as null' },
+    { holds: '', kind: { kind: '' }, what: 'gives empty' },
+  ]) {
+    test(`hold ${JSON.stringify(holds)} for a key the rule ${what}`, async ({
+      page,
+    }) => {
       await pickPreset(page, '/', {
         rows: [
           { ...kind, detail: 'One' },
@@ -158,10 +186,10 @@ test.describe('Rows a value rule assigns', { tag: ['@e2e'] }, () => {
       })
 
       await expect(page.locator('input[name="items.0.kind"]')).toHaveValue(
-        'auto'
+        holds
       )
       await expect(page.locator('input[name="items.1.kind"]')).toHaveValue(
-        'auto'
+        holds
       )
     })
   }

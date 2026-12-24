@@ -222,7 +222,7 @@ type Entry<T> = {
 
 // What the record holds under `name` itself, and nothing it inherits: a field
 // named `toString` holds nothing until it is written.
-function ownEntry<T>(record: Record<string, T>, name: string) {
+export function ownEntry<T>(record: Readonly<Record<string, T>>, name: string) {
   return hasOwn(record, name) ? record[name] : undefined
 }
 

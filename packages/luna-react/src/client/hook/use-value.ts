@@ -2,6 +2,7 @@ import { deepEqual } from 'fast-equals'
 import {
   holdValue,
   isEmptied,
+  isUnanswered,
   isValidValue,
   type Field,
   type Nullable,
@@ -17,7 +18,12 @@ import {
 } from './use-host-entry'
 import { useKeepsValue } from '../context/keep-value-context'
 import { useShownValueAtom } from './use-resolved-value'
-import { forgetReports, noteReport, takeEcho } from '../lib/late-echo'
+import {
+  forgetReports,
+  noteReport,
+  settleReports,
+  takeEcho,
+} from '../lib/late-echo'
 
 // What a field goes by when it looks at its host: its default, and what the
 // host hands it.
@@ -27,14 +33,22 @@ type Look = Readonly<{
   handed: unknown
 }>
 
+// What the host says of a field now, and whether it said the same when the field
+// last looked. A host that does not have the field's row says nothing about it.
+function readLook(entry: RowEntry, seen: Nullable<Look>) {
+  const { found, handed } =
+    seen && !entry.listed ? seen : { found: entry.found, handed: entry.value }
+  const isUnmoved = seen?.found === found && Object.is(seen.handed, handed)
+  return { found, handed, isUnmoved }
+}
+
 // Whether what a field holds stands over its default while the host hands it no
 // value.
 //
-// An emptied field does. The host answers in its own way -- an empty text,
-// `null`, or no value at all -- and none of them asks for the default, until a
-// host that held the blank takes it back: a reset. So does a value the field
-// came on screen with and the host does not name: a row a `value` rule adds is
-// written before its fields mount.
+// An emptied field does. The host can store that as `null`, or as no value at
+// all, and neither asks for the default, until a host that held the blank takes
+// it back: a reset. So does a value the field came on screen with and the host
+// does not name: a row a `value` rule adds is written before its fields mount.
 function standsOverDefault(held: unknown, look: Look, seen: Nullable<Look>) {
   if (isEmptied(held)) {
     const isTakenBack =
@@ -151,10 +165,7 @@ export function useValue(field: Field) {
     const held = store.get(entryAtom)
     const defaultValue = holdValue(field, field.defaultValue)
 
-    // A host that does not have this field's row says nothing about the field.
-    const { found, handed } =
-      seen && !entry.listed ? seen : { found: entry.found, handed: entry.value }
-    const isUnmoved = seen?.found === found && Object.is(seen.handed, handed)
+    const { found, handed, isUnmoved } = readLook(entry, seen)
     const look = { defaultValue, found, handed }
     seenRef.current = look
 
@@ -163,7 +174,7 @@ export function useValue(field: Field) {
     // new definition brings.
     const isUntouched =
       held === undefined ||
-      (!isValidValue(handed) && deepEqual(held, seen?.defaultValue))
+      (isUnanswered(field, handed) && deepEqual(held, seen?.defaultValue))
     if (isUnmoved && !isUntouched) {
       return
     }
@@ -183,7 +194,7 @@ export function useValue(field: Field) {
       return
     }
 
-    if (isValidValue(look.defaultValue)) {
+    if (isUnanswered(field, handed) && isValidValue(look.defaultValue)) {
       if (isUntouched || !standsOverDefault(held, look, seen)) {
         applyValue(look.defaultValue, true)
       }
@@ -221,12 +232,19 @@ export function useValue(field: Field) {
 
   const isTakingValue = useCallback(() => isTakingRef.current, [])
 
-  // A value this field reported to the host, which the host may hand back
-  // later than the next one. See `isLateEcho`.
+  // A value the host was told this field holds, which it may hand back later
+  // than the next one. See `isLateEcho`. A rule can write here before the field
+  // has looked at what the host says by now, and that look still has to tell
+  // the host's word from its echo. See `settleReports`.
   const readEntry = useHostEntryReader(name)
   const noteReported = useCallback(
-    (value: unknown) =>
-      noteReport(store, name, { value }, holdValue(field, readEntry().value)),
+    (value: unknown) => {
+      const { handed, isUnmoved } = readLook(readEntry(), seenRef.current)
+      if (isUnmoved) {
+        settleReports(store, name, holdValue(field, handed))
+      }
+      noteReport(store, name, { value })
+    },
     [field, name, readEntry, store]
   )
 
