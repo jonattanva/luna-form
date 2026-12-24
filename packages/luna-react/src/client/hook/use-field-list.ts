@@ -57,8 +57,13 @@ import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
 import { getHostEntry, readFieldEntry, readRowEntry } from './use-host-entry'
 import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
-import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
-import { isUnder, omitUnder } from '../lib/store-helper'
+import {
+  ruleCauseAtom,
+  touchAtom,
+  valueAtom,
+  writtenAtom,
+} from '../lib/value-store'
+import { isUnder, omitUnder, ownEntry } from '../lib/store-helper'
 import type {
   RuleChain,
   ValueCause,
@@ -162,6 +167,7 @@ export function useFieldList(
   const touch = useSetAtom(touchAtom)
   const setPendingListRows = useSetAtom(pendingListRowsAtom)
   const setHeldRows = useSetAtom(heldListRowsAtom)
+  const setWritten = useSetAtom(writtenAtom)
 
   // The consumer's callback as the last commit left it, so `addItem` and
   // `handleRemove` keep their identity while still reporting to whoever is
@@ -316,6 +322,16 @@ export function useFieldList(
       setValues(next)
     }
     store.set(isSeededAtom, true)
+
+    // The rows the host had, or none it said so of, are its own. Not the ones
+    // of a list in a row a rule gave, which is told of them before.
+    const { value } = readFieldEntry(store, parentHostPath, field.name)
+    if (Array.isArray(value)) {
+      setWritten((previous) => ({
+        [field.name]: { rowsFrom: 'host' },
+        ...previous,
+      }))
+    }
   })
 
   useEffect(() => {
@@ -417,6 +433,10 @@ export function useFieldList(
       source: 'user',
     })
     setItems(nextItems)
+    setWritten((previous) => ({
+      ...previous,
+      [field.name]: { rowsFrom: 'user' },
+    }))
     touch(field.name)
     emitChange(next, { source: 'user' })
   }, [
@@ -427,6 +447,7 @@ export function useFieldList(
     max,
     noteRowCause,
     noteRows,
+    setWritten,
     store,
     touch,
     translatePathRef,
@@ -462,6 +483,10 @@ export function useFieldList(
 
       noteRows(previous, next)
       setItems(nextItems)
+      setWritten((previous) => ({
+        ...previous,
+        [field.name]: { rowsFrom: 'user' },
+      }))
       setValues(nextValues)
       touch(field.name)
       emitRows({ from: index, previous, next }, { source: 'user' })
@@ -475,6 +500,7 @@ export function useFieldList(
       noteRows,
       setHeldRows,
       setValues,
+      setWritten,
       store,
       touch,
     ]
@@ -594,7 +620,16 @@ export function useFieldList(
     // list is the most expensive one to get wrong: without this it rebuilds
     // every row and tells the consumer, which downstream can mean persisting
     // a whole document again for nothing.
-    if (deepEqual(previous.rows, assigned)) {
+    const rowsFrom = report?.source
+    const isInPlace = deepEqual(previous.rows, assigned)
+
+    // A list in a row a rule gave can come on screen once the host has recorded
+    // that row, and opens with these in place. They are the rule's all the
+    // same, and are noted as such.
+    const isGiven =
+      rowsFrom === 'event' &&
+      ownEntry(store.get(writtenAtom), field.name)?.rowsFrom === 'event'
+    if (isInPlace && !isGiven) {
       return
     }
 
@@ -669,6 +704,28 @@ export function useFieldList(
       }
     })
 
+    // Every row is decided anew, and so are the rows of the lists in them.
+    setWritten((previous) => {
+      const next = { ...previous, [field.name]: { rowsFrom } }
+      for (const stableId of nextItems) {
+        for (const leaf of leaves) {
+          const key = itemKey(field.name, stableId, leaf.name)
+          if (isList(leaf)) {
+            next[key] = { rowsFrom }
+          } else if (rowsFrom === 'event') {
+            next[key] = { ...previous[key], given: nextValues[key] }
+          }
+        }
+      }
+      return next
+    })
+    if (Object.keys(deliveries).length > 0) {
+      setPendingListRows((previous) => ({ ...previous, ...deliveries }))
+    }
+    if (isInPlace) {
+      return
+    }
+
     // The rows an assignment leaves out are the last ones.
     for (const stableId of itemsRef.current.slice(nextItems.length)) {
       forgetReports(store, `${field.name}.${stableId}`)
@@ -690,10 +747,6 @@ export function useFieldList(
     )
     setValues(nextValues)
     setItems(nextItems)
-
-    if (Object.keys(deliveries).length > 0) {
-      setPendingListRows((previous) => ({ ...previous, ...deliveries }))
-    }
 
     // The assignment rather than a read-back of what was just written. An inner
     // list has not taken its delivery yet at this point -- it is still showing

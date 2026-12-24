@@ -1,6 +1,11 @@
 import { fieldStateAtom } from '../lib/state-store'
-import { HostPathContext, ListPathContext } from '../context/list-path-context'
-import { isUnder, omitKey, omitUnder } from '../lib/store-helper'
+import {
+  HostPathContext,
+  ListPathContext,
+  type HostPath,
+} from '../context/list-path-context'
+import { itemKey } from '../lib/compose-list-value'
+import { isUnder, omitKey, omitUnder, ownEntry } from '../lib/store-helper'
 import { inputErrorAtom } from '../lib/error-store'
 import {
   heldListRowsAtom,
@@ -10,10 +15,10 @@ import {
   type MountedList,
 } from '../lib/list-store'
 import {
-  appliedAutoFillAtom,
   pendingAutoFillAtom,
   ruleCauseAtom,
   valueAtom,
+  writtenAtom,
 } from '../lib/value-store'
 import { deepEqual } from 'fast-equals'
 import { use, useCallback, useTransition } from 'react'
@@ -38,6 +43,7 @@ import {
   isInput,
   isMultiple,
   isRows,
+  isUnanswered,
   isValidValue,
   keepsValue,
   resolveTarget,
@@ -154,7 +160,7 @@ export function useInputCore(
   const setValues = useSetAtom(valueAtom)
   const setFieldStates = useSetAtom(fieldStateAtom)
   const setErrors = useSetAtom(useEntryAtom(inputErrorAtom, props.field.name))
-  const setAppliedAutoFill = useSetAtom(appliedAutoFillAtom)
+  const setWritten = useSetAtom(writtenAtom)
   const setPendingAutoFill = useSetAtom(pendingAutoFillAtom)
   const setPendingListRows = useSetAtom(pendingListRowsAtom)
   const setHeldListRows = useSetAtom(heldListRowsAtom)
@@ -268,9 +274,9 @@ export function useInputCore(
       [target]: value,
     }))
 
-    setAppliedAutoFill((previous) => ({
+    setWritten((previous) => ({
       ...previous,
-      [target]: value,
+      [target]: { filled: value },
     }))
 
     // Mirror the auto-fill up to the consumer. Without this, the parent
@@ -386,11 +392,63 @@ export function useInputCore(
     return readFieldEntry(store, hostPath, key).value
   }
 
-  // Whether the host's record holds a key, empty included. A key named as
-  // `undefined` says nothing about it: that is how `withDeclaredFields` names a
-  // field the host never stored, and a record read back from JSON leaves it out.
-  function carries(key: string): boolean {
-    return readHeld(key) !== undefined
+  // Whether what a key holds is somebody's answer: the host's, a person's or an
+  // agent's, an empty text included. A default is nobody's, and neither is what
+  // a rule wrote. Asked of the form and not only of the host's record, which
+  // holds what the rules reported too, and only if the host answers.
+  //
+  // `path` finds a key in that record, and is none in rows a rule gave: the
+  // record can still hold the ones there were before.
+  function isAnswered(key: string, path: HostPath | null = hostPath): boolean {
+    const list = ownEntry(store.get(mountedListsAtom), key)
+    return list ? isListAnswered(key, list, path) : isFieldAnswered(key, path)
+  }
+
+  function isListAnswered(
+    key: string,
+    { hostPath: rowPath, items, leafNames }: MountedList,
+    path: HostPath | null
+  ): boolean {
+    const rowsFrom = ownEntry(store.get(writtenAtom), key)?.rowsFrom
+    if (rowsFrom && rowsFrom !== 'event') {
+      return true
+    }
+
+    // The host decides the rows with none, or with more than are on screen yet.
+    // As many can be its answer to what a rule wrote in one.
+    const handed = path && !rowsFrom && readFieldEntry(store, path, key).value
+    if (
+      Array.isArray(handed) &&
+      (handed.length === 0 || handed.length > items.length)
+    ) {
+      return true
+    }
+
+    return items.some((id) =>
+      leafNames.some((leaf) =>
+        isAnswered(itemKey(key, id, leaf), rowsFrom ? null : rowPath)
+      )
+    )
+  }
+
+  function isFieldAnswered(key: string, path: HostPath | null): boolean {
+    const written = ownEntry(store.get(writtenAtom), key)
+    const handed = path ? readFieldEntry(store, path, key).value : undefined
+    const held = ownEntry(store.get(valueAtom), key) ?? handed
+    const field = props.getField(key)
+    if (
+      isUnanswered(field, held) ||
+      deepEqual(held, written?.filled) ||
+      deepEqual(held, written?.given)
+    ) {
+      return false
+    }
+
+    return (
+      !isUnanswered(field, handed) ||
+      !field ||
+      !deepEqual(held, holdValue(field, field.defaultValue))
+    )
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field
@@ -609,6 +667,15 @@ export function useInputCore(
           (target, candidate, options) => {
             const newTarget = resolveTarget(target, props.field.name)
 
+            // The form opening, or the host writing a value, is nobody's
+            // change: what somebody answered stands, and the rule fills in the
+            // rest.
+            const isReplay =
+              chain.cause.source === 'mount' || chain.cause.source === 'host'
+            if (isReplay && isAnswered(newTarget)) {
+              return
+            }
+
             // A list is written by handing its rows over, not by setting a value.
             // It holds nothing under its own name -- its values are flat keys of
             // the form `list.<id>.<leaf>` -- and how many rows it has is state
@@ -651,6 +718,7 @@ export function useInputCore(
               unknown
             >
             const current = previousValues[newTarget]
+            const note = ownEntry(store.get(writtenAtom), newTarget)
 
             // Only honor `onlyIfTargetEmpty` when the user has actually changed
             // the target since our last auto-fill. If `current` still equals the
@@ -658,18 +726,22 @@ export function useInputCore(
             // should keep mirroring the source — otherwise targets with
             // transforms freeze after the first character (Bug A).
             if (options.onlyIfTargetEmpty && !isEmpty(current)) {
-              const applied = store.get(appliedAutoFillAtom)[newTarget]
-              if (!Object.is(applied, current)) {
+              if (!Object.is(note?.filled, current)) {
                 return
               }
             }
 
-            // A run the form opening or the host set off takes the host's
-            // record as the last word: a target it holds empty was emptied by
-            // someone, and is not filled in again. One it never held is.
-            const fromRecord =
-              chain.cause.source === 'mount' || chain.cause.source === 'host'
-            if (options.onlyIfTargetEmpty && fromRecord && carries(newTarget)) {
+            // A target the host holds as `null`, and no rule has written, was
+            // emptied by someone or never filled in: a rule for empty targets
+            // leaves it alone.
+            const handed = readHeld(newTarget)
+            if (
+              options.onlyIfTargetEmpty &&
+              isReplay &&
+              !note &&
+              handed !== undefined &&
+              isEmpty(handed)
+            ) {
               return
             }
 

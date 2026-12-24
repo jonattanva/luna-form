@@ -76,7 +76,7 @@ The `value` action is used to explicitly set or update the value of one or more 
 
 - `action` (string): Must be set to `"value"`.
 - `value` (object): A key-value mapping where each key represents a target field name, and the value is the new data to apply to that field. You can use string interpolation like `{value}` to pass the changed value.
-- `onlyIfTargetEmpty` (boolean, optional): If `true`, the target field's value will only be updated if it is currently empty. Useful for applying default or propagated values without overwriting user input. Ignored when the target is a `list` — a list has no single value to call empty. When the form opens, or the host writes a value, a target the host's `value` holds empty counts as filled: someone emptied it, and it stays empty until the source is changed again. A target the host does not hold at all is filled as before, and so is one it holds as `undefined`, which is how [`withDeclaredFields`](../setup.md#withdeclaredfields) names a field the host never stored.
+- `onlyIfTargetEmpty` (boolean, optional): If `true`, the target field's value will only be updated if it is currently empty. Useful for applying default or propagated values without overwriting user input. Ignored when the target is a `list` — a list has no single value to call empty. When the form opens, or the host writes a value, every `value` action [leaves what somebody answered](#when-a-change-event-runs-at-mount), and with this flag a target the host holds as `null` counts as answered too: someone emptied it, and it stays empty until the source is changed again. A target the host does not hold at all is filled, and so is one it holds as `undefined`, which is how [`withDeclaredFields`](../setup.md#withdeclaredfields) names a field the host never stored.
 
 **Example:**
 
@@ -485,11 +485,23 @@ In detail:
   is complete, and only then are the targets filled and the sources fetched.
   This is still before anything is painted: nothing flashes in between, and
   target order in the definition does not change what happens.
-- **It writes over what the form opened with.** A `value` action replaces what
-  the host passes for its target and reports it, as it does on a change. A
-  target that already holds what the action writes is left alone, and nothing is
-  reported. To keep what somebody saved there, give the action
-  `onlyIfTargetEmpty`.
+- **It leaves what somebody answered.** Opening a form is nobody's change, so a
+  `value` action only fills in what has no answer yet: a target the host holds
+  nothing for, `undefined` and `null` included, and one still on its
+  `defaultValue`. What the host saved stays, an
+  [empty text](../fields/input.md#when-the-default-comes-back) too, and so does
+  what a person or an agent changed while a select waited for its options. It
+  makes no difference whether the host hands its data from the start or once it
+  has loaded it.
+- **A list is left whole.** One the host saved keeps its rows, or stays without
+  any if it was saved that way, and so does one with a row somebody added,
+  removed or typed in.
+- **What a rule wrote is nobody's answer.** When two rules write the same target
+  as the form opens, the last one stands.
+- **What was worked out before is not worked out again.** A value a rule wrote
+  and the host saved is what the host holds, so a form opened on it keeps it,
+  even if the rule would write another by now. Changing the source writes it
+  anew.
 - **A select waits for its options.** For a field whose options come from a
   `source`, the initial run is held until the data has loaded, so an action
   keyed on the selected entity sees the entity rather than a bare value. Text
