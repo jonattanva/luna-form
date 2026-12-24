@@ -6,7 +6,10 @@ import {
   translate,
   translateBuiltIn,
 } from '@luna-form/core'
-import { ListPathContext } from '../../context/list-path-context'
+import {
+  HostPathContext,
+  ListPathContext,
+} from '../../context/list-path-context'
 import { Button } from '../../../component/button'
 import { twMerge } from 'tailwind-merge'
 import { useFieldList } from '../../hook/use-field-list'
@@ -28,6 +31,7 @@ export const FieldList = memo(function FieldList(props: ListProps) {
     canRemove,
     max,
     translatePath,
+    hostPath,
     initialValue,
   ] = useFieldList(field, value, onValueChange)
 
@@ -50,59 +54,61 @@ export const FieldList = memo(function FieldList(props: ListProps) {
 
   return (
     <ListPathContext.Provider value={translatePath}>
-      <div className="flex w-full flex-col gap-4">
-        {items.map((key, index) => (
-          <FieldListPreviewItem
-            canRemove={canRemove}
-            field={field}
-            index={index}
-            isMultiField={isMultiField}
-            itemKey={key}
-            key={key}
-            label={label}
-            localization={localization}
-            onRemove={handleRemove}
-            previewBadge={previewBadge}
-            previewLabel={previewLabel}
-            previewTags={previewTags}
-            value={initialValue}
-          >
-            {children}
-          </FieldListPreviewItem>
-        ))}
-        {/* A fixed list keeps its rows, so there is nothing to add. */}
-        {field.advanced?.fixed !== true && (
-          <Button
-            aria-disabled={!canAdd}
-            aria-label={
-              hasLimit ? `${action}, ${items.length} of ${max}` : action
-            }
-            className={twMerge(
-              'flex h-9 w-full items-center gap-2 rounded-md border border-dashed border-zinc-200 px-4 text-sm font-medium text-zinc-500 transition-none hover:border-zinc-300 hover:text-zinc-800 focus-visible:ring-offset-2 dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-200',
-              hasLimit ? 'justify-between' : 'justify-center',
-              !canAdd &&
-                'cursor-not-allowed opacity-50 hover:border-zinc-200 hover:text-zinc-500 dark:hover:border-zinc-800 dark:hover:text-zinc-400'
-            )}
-            disabled={!canAdd}
-            onClick={addItem}
-          >
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-base leading-none">
-                +
+      <HostPathContext.Provider value={hostPath}>
+        <div className="flex w-full flex-col gap-4">
+          {items.map((key, index) => (
+            <FieldListPreviewItem
+              canRemove={canRemove}
+              field={field}
+              index={index}
+              isMultiField={isMultiField}
+              itemKey={key}
+              key={key}
+              label={label}
+              localization={localization}
+              onRemove={handleRemove}
+              previewBadge={previewBadge}
+              previewLabel={previewLabel}
+              previewTags={previewTags}
+              value={initialValue}
+            >
+              {children}
+            </FieldListPreviewItem>
+          ))}
+          {/* A fixed list keeps its rows, so there is nothing to add. */}
+          {field.advanced?.fixed !== true && (
+            <Button
+              aria-disabled={!canAdd}
+              aria-label={
+                hasLimit ? `${action}, ${items.length} of ${max}` : action
+              }
+              className={twMerge(
+                'flex h-9 w-full items-center gap-2 rounded-md border border-dashed border-zinc-200 px-4 text-sm font-medium text-zinc-500 transition-none hover:border-zinc-300 hover:text-zinc-800 focus-visible:ring-offset-2 dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-200',
+                hasLimit ? 'justify-between' : 'justify-center',
+                !canAdd &&
+                  'cursor-not-allowed opacity-50 hover:border-zinc-200 hover:text-zinc-500 dark:hover:border-zinc-800 dark:hover:text-zinc-400'
+              )}
+              disabled={!canAdd}
+              onClick={addItem}
+            >
+              <span className="flex items-center gap-2">
+                <span aria-hidden="true" className="text-base leading-none">
+                  +
+                </span>
+                {action}
               </span>
-              {action}
-            </span>
-            {hasLimit && (
-              <span
-                aria-hidden="true"
-                className="text-zinc-400 tabular-nums dark:text-zinc-500"
-              >
-                {items.length} / {max}
-              </span>
-            )}
-          </Button>
-        )}
-      </div>
+              {hasLimit && (
+                <span
+                  aria-hidden="true"
+                  className="text-zinc-400 tabular-nums dark:text-zinc-500"
+                >
+                  {items.length} / {max}
+                </span>
+              )}
+            </Button>
+          )}
+        </div>
+      </HostPathContext.Provider>
     </ListPathContext.Provider>
   )
 }, sameButValue)

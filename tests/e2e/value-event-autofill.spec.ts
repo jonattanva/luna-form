@@ -489,6 +489,33 @@ test.describe(
       )
     })
 
+    // Until the host answers a removal, its record has the row removed where
+    // the next one is now: the key it stored empty there is not this row's.
+    test('a key never stored is filled when its label arrives after a removal', async ({
+      page,
+    }) => {
+      const removed = { label: 'Order id', name: '' }
+      const form = JSON.parse(autoFillList({ value: { field: [removed, {}] } }))
+      const host = { holdEcho: true, nested: true }
+      await inject(page, JSON.stringify({ ...form, host }))
+      await page.goto('/reactive')
+      await page.getByRole('button', { name: 'Remove Order id' }).click()
+      await expect(page.locator('input[name$=".name"]')).toHaveCount(1)
+
+      await page.evaluate(
+        (field) => {
+          const host = window as Window & {
+            __lunaWrite?: (values: Record<string, unknown>) => void
+          }
+          host.__lunaWrite?.({ field })
+        },
+        [removed, { label: 'Customer email' }]
+      )
+      await expect(page.locator('input[name="field.0.name"]')).toHaveValue(
+        'customeremail'
+      )
+    })
+
     // What a host stores for a key someone emptied is what tells it apart from
     // one never stored: the report says the key holds an empty value, not that
     // it is gone.

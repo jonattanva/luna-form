@@ -1,4 +1,4 @@
-import { isObject, isValidValue, type Nullable } from '@luna-form/core'
+import { isObject, isRows, isValidValue, type Nullable } from '@luna-form/core'
 import { resolveValue } from './resolve-value'
 import type { MountedList } from './list-store'
 
@@ -115,6 +115,27 @@ export function composeListValue(
 
     return item
   })
+}
+
+/**
+ * What the rows of a list say each field in them holds, by the name the store
+ * keeps the field under, down through the lists on screen inside them.
+ */
+export function rowEntries(
+  listName: string,
+  { items, leafNames }: MountedList,
+  rows: ListRows,
+  mounted: Record<string, MountedList>
+): Array<[name: string, value: unknown]> {
+  return items.flatMap((stableId, at) =>
+    leafNames.flatMap((leafName) => {
+      const name = itemKey(listName, stableId, leafName)
+      const value = rows[at]?.[leafName]
+      return mounted[name]
+        ? rowEntries(name, mounted[name], isRows(value) ? value : [], mounted)
+        : [[name, value] satisfies [string, unknown]]
+    })
+  )
 }
 
 // A row's values under the names they have inside the row, a list inside it

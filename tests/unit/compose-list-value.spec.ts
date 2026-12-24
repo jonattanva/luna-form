@@ -1,12 +1,18 @@
 import { describe, expect, test } from 'vitest'
-import { positionalEntries } from '@/packages/luna-react/src/client/lib/compose-list-value'
+import {
+  positionalEntries,
+  rowEntries,
+} from '@/packages/luna-react/src/client/lib/compose-list-value'
 
 // What a list tells a consumer about its positional names when its rows are
 // rewritten. A consumer that keeps every report in one record holds each leaf
 // under `items.<position>.<leaf>` as well as inside the list's array, so every
 // name a removal or an assignment can have left out of date has to come back:
 // with what its position holds now, or `undefined` where no row is left.
-describe('positional entries', () => {
+//
+// And what it says of each field in those rows, by the name the store has the
+// field under, which is what the host hands back to the field.
+describe('what a list reports of its rows', () => {
   const A = { value: 'A' }
   const B = { value: 'B' }
   const C = { value: 'C' }
@@ -100,5 +106,35 @@ describe('positional entries', () => {
 
   test('should report nothing from a position past both lists', () => {
     expect(positionalEntries('items', 2, [A, B], [A])).toEqual([])
+  })
+
+  test('should name each field by the id of its row, blank ones too', () => {
+    const list = { items: [3, 1], leafNames: ['kind', 'note'] }
+
+    expect(
+      rowEntries('pets', list, [{ kind: 'dog' }, { note: 'a' }], {})
+    ).toEqual([
+      ['pets.3.kind', 'dog'],
+      ['pets.3.note', undefined],
+      ['pets.1.kind', undefined],
+      ['pets.1.note', 'a'],
+    ])
+  })
+
+  test('should go down through the lists on screen inside a row', () => {
+    const groups = { items: [0, 2], leafNames: ['label', 'checks'] }
+    const rows = [
+      { label: 'G1', checks: [{ v: 'a' }] },
+      { label: 'G2', checks: [{ v: 'b' }, { v: 'c' }] },
+    ]
+    const mounted = { 'groups.2.checks': { items: [4, 5], leafNames: ['v'] } }
+
+    expect(rowEntries('groups', groups, rows, mounted)).toEqual([
+      ['groups.0.label', 'G1'],
+      ['groups.0.checks', [{ v: 'a' }]],
+      ['groups.2.label', 'G2'],
+      ['groups.2.checks.4.v', 'b'],
+      ['groups.2.checks.5.v', 'c'],
+    ])
   })
 })

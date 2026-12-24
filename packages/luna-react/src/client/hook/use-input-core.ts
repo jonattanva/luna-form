@@ -1,6 +1,6 @@
 import { fieldStateAtom } from '../lib/state-store'
-import { hostValueAtom } from '../lib/host-value-store'
-import { ListPathContext } from '../context/list-path-context'
+import { HostPathContext, ListPathContext } from '../context/list-path-context'
+import { settleReports } from '../lib/late-echo'
 import { isUnder, omitKey, omitUnder } from '../lib/store-helper'
 import { inputErrorAtom } from '../lib/error-store'
 import {
@@ -19,6 +19,7 @@ import {
 import { deepEqual } from 'fast-equals'
 import { use, useCallback, useTransition } from 'react'
 import { useEntryAtom } from './use-entry-atom'
+import { readFieldEntry } from './use-host-entry'
 import { useInput } from './use-input'
 import { useLatest } from './use-latest'
 import { useSetAtom, useStore } from 'jotai'
@@ -40,7 +41,6 @@ import {
   isRows,
   isValidValue,
   keepsValue,
-  resolveEntry,
   resolveTarget,
   translate,
   type AriaAttributes,
@@ -141,6 +141,7 @@ export function useInputCore(
   // rows of a list around this field move, and only then: exactly when the
   // name the control carries has to change with them.
   const translateListPath = use(ListPathContext)
+  const hostPath = use(HostPathContext)
   const getHandles = use(FieldHandlesContext)
 
   const { noteReported, setValue, value, setSource } = deps
@@ -262,6 +263,8 @@ export function useInputCore(
   // already run in it is written and goes no further, or two fields writing
   // each other would never stop.
   function applyAutoFill(target: string, value: unknown, chain: RuleChain) {
+    settleReports(store, target, readHeld(target))
+
     setValues((previous) => ({
       ...previous,
       [target]: value,
@@ -336,10 +339,8 @@ export function useInputCore(
       return cleared
     }
 
-    const held = pass.fromHost ? store.get(hostValueAtom) : null
-
     for (const key of cleared) {
-      if (held && !holds(held, key)) {
+      if (pass.fromHost && !isValidValue(readHeld(key))) {
         continue
       }
 
@@ -349,23 +350,17 @@ export function useInputCore(
     return cleared
   }
 
-  // Whether the host's record carries a value for a key, under the positional
-  // name the record uses. See `reportTarget`.
-  function holds(record: Record<string, unknown>, key: string): boolean {
-    const entry = resolveEntry(translateListPath(key), record)
-    return entry.found && isValidValue(entry.value)
+  // What the host's record holds for a key, under the name the record has it
+  // by. See `HostPathContext`.
+  function readHeld(key: string): unknown {
+    return readFieldEntry(store, hostPath, key).value
   }
 
   // Whether the host's record holds a key, empty included. A key named as
   // `undefined` says nothing about it: that is how `withDeclaredFields` names a
   // field the host never stored, and a record read back from JSON leaves it out.
   function carries(key: string): boolean {
-    const record = store.get(hostValueAtom)
-    if (!record) {
-      return false
-    }
-    const entry = resolveEntry(translateListPath(key), record)
-    return entry.found && entry.value !== undefined
+    return readHeld(key) !== undefined
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field

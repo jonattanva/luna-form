@@ -1,14 +1,30 @@
 import { clampRowCount, isRows } from '@luna-form/core'
 import { atom, useAtomValue, useStore } from 'jotai'
-import { useCallback, useMemo, useRef } from 'react'
-import { hostEntryAtom, readHostEntry } from '../lib/host-value-store'
-import { readEcho, rememberReport } from '../lib/late-echo'
+import { deepEqual } from 'fast-equals'
+import {
+  use,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { HostPathContext } from '../context/list-path-context'
+import {
+  readRowEntry,
+  useHostEntryAtom,
+  useHostEntryReader,
+} from './use-host-entry'
+import { findAnswered, rememberReport, type RowsReport } from '../lib/late-echo'
+import type { ListRows } from '../lib/compose-list-value'
 
-type Rows = Array<Record<string, unknown>>
+// The rows of a list by their stable ids, in order.
+type Items = readonly number[]
 
 /**
- * What the host says about a list's rows, under the name the host gives the
- * list, and the row counts the list told it that it has not handed back yet.
+ * What the host says about a list's rows, and under which name (`path`): none
+ * while the list is in a row the host does not have.
  *
  * `count` is how many rows the host holds once the list's bounds are applied,
  * or `undefined` while the host says nothing about the list. The count and not
@@ -17,56 +33,145 @@ type Rows = Array<Record<string, unknown>>
  * render the list on every keystroke for nothing. `readRows` reads the rows
  * themselves at the moment they are needed.
  *
- * `noteCount` and `isLateCount` read the host's count by the rule a field
- * reads its values by (see `readEcho`): a count the list reported by adding
- * or removing and the host has not handed back yet, older than the latest, is
- * the host catching up. The count the list held before the first of them is
- * remembered with them, since the host can still hand that one back late.
+ * `heldItemsAtom` is the rows the host's record holds, by position: the ones on
+ * screen, until the list adds or removes one. The record goes on holding the
+ * rows from before that until the host answers, if it ever does -- a host can
+ * hand `value` once and never again -- and read by the new positions, it gave a
+ * row that moved up, or one just added, the values of the row that was there.
+ *
+ * `noteRows` keeps the rows each time the list reports more or fewer, and
+ * `takeRows` the ones it takes from the host. Until the host hands back the
+ * last ones reported (`isBehind`), how many it holds is not its own word.
+ *
+ * `readOwn` reads what the rows named hold now.
  */
 export function useHostRows(
   name: string,
-  bounds: Readonly<{ min: number; max: number }>
+  items: Items,
+  options: Readonly<{
+    max: number
+    min: number
+    readOwn: (items: Items) => ListRows
+  }>
 ) {
-  const { min, max } = bounds
+  const { min, max, readOwn } = options
   const store = useStore()
 
-  const rowsAtom = useMemo(() => hostEntryAtom(store, name), [name, store])
+  const hostPath = use(HostPathContext)
+  const path = useAtomValue(
+    useMemo(() => atom((get) => hostPath(get, name)), [hostPath, name])
+  )
+
+  const entryAtom = useHostEntryAtom(name)
   const countAtom = useMemo(
     () =>
       atom((get) => {
-        const entry = readHostEntry(get(rowsAtom).value)
-        if (!entry.found) {
-          return undefined
-        }
-        const length = isRows(entry.value) ? entry.value.length : 0
-        return clampRowCount(length, { min, max })
+        const { found, value } = readRowEntry(get(entryAtom))
+        return found
+          ? clampRowCount(rowsOf(value).length, { min, max })
+          : undefined
       }),
-    [max, min, rowsAtom]
+    [entryAtom, max, min]
   )
   const count = useAtomValue(countAtom)
 
-  const readRows = useCallback((): Rows => {
-    const { value } = readHostEntry(store.get(rowsAtom).value)
-    return isRows(value) ? value : []
-  }, [rowsAtom, store])
+  const readEntry = useHostEntryReader(name)
+  const readRows = useCallback(() => rowsOf(readEntry().value), [readEntry])
 
-  const unechoedRef = useRef<number[]>([])
+  const [heldItemsAtom] = useState(() => atom(items))
 
-  const noteCount = useCallback((previous: number, next: number) => {
-    if (previous === next) {
+  // The rows the list has, from the moment it decides on them: the host can
+  // speak again before they are on screen.
+  const ownItemsRef = useRef(items)
+
+  // The rows reported that the host has not handed back yet, oldest first,
+  // after the ones it held when the first of them was.
+  const unechoedRef = useRef<RowsReport[]>([])
+
+  // The rows the host last handed.
+  const seenRowsRef = useRef<ListRows>(null)
+
+  const noteRows = useCallback((previous: RowsReport, next: RowsReport) => {
+    ownItemsRef.current = next.items
+    if (previous.items.length === next.items.length) {
       return
     }
-    if (unechoedRef.current.length === 0) {
-      rememberReport(unechoedRef.current, previous)
+    const unechoed = unechoedRef.current
+    const latest = unechoed.pop() ?? {
+      items: previous.items,
+      rows: seenRowsRef.current ?? [],
     }
-    rememberReport(unechoedRef.current, next)
+    rememberReport(unechoed, { ...latest, until: previous.rows })
+    rememberReport(unechoed, next)
   }, [])
 
-  const isLateCount = useCallback((handed: number) => {
-    const { late, unechoed } = readEcho(unechoedRef.current, handed, Object.is)
-    unechoedRef.current = unechoed
-    return late
-  }, [])
+  const takeRows = useCallback(
+    (next: Items) => {
+      ownItemsRef.current = next
+      store.set(heldItemsAtom, next)
+    },
+    [heldItemsAtom, store]
+  )
 
-  return { count, isLateCount, noteCount, readRows } as const
+  const isBehind = useCallback(() => unechoedRef.current.length > 0, [])
+
+  // Read from the record, under the name it has the list by at that moment. A
+  // list in a row hears of a write after the list above it, which has placed
+  // the row by then. See `collect`.
+  const readAnswer = useEffectEvent(() => {
+    const { listed, value } = readEntry()
+    const rows = rowsOf(value)
+    // A host that does not have this list's row says nothing about the list.
+    // Neither do the same rows handed again: a host that writes its `value`
+    // inline hands a new record on every render.
+    if (!listed || deepEqual(rows, seenRowsRef.current)) {
+      return
+    }
+    seenRowsRef.current = rows
+
+    const reports = unechoedRef.current.map((report) =>
+      report.until ? report : { ...report, until: readOwn(report.items) }
+    )
+    const answered = findAnswered(
+      reports,
+      rows,
+      clampRowCount(rows.length, { min, max })
+    )
+
+    const at = reports.indexOf(answered[0])
+    const isLast = at === reports.length - 1
+    unechoedRef.current =
+      at === -1 || isLast ? [] : unechoedRef.current.slice(at)
+    store.set(
+      heldItemsAtom,
+      at === -1 ? ownItemsRef.current : agreedItems(answered)
+    )
+  })
+
+  useEffect(() => {
+    readAnswer()
+    return store.sub(entryAtom, () => readAnswer())
+  }, [entryAtom, store])
+
+  return {
+    count,
+    heldItemsAtom,
+    isBehind,
+    noteRows,
+    path,
+    readRows,
+    takeRows,
+  } as const
+}
+
+function rowsOf(value: unknown): ListRows {
+  return isRows(value) ? value : []
+}
+
+// The row at each position, or none where the reports the host can be handing
+// back differ: whose value is there is not known, so no row takes it.
+function agreedItems([first, ...others]: readonly RowsReport[]): Items {
+  return first.items.map((id, at) =>
+    others.every(({ items }) => items[at] === id) ? id : -1
+  )
 }
