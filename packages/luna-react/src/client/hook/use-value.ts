@@ -2,6 +2,7 @@ import { deepEqual } from 'fast-equals'
 import {
   holdValue,
   isEmptied,
+  isUnanswered,
   isValidValue,
   type Field,
   type Nullable,
@@ -30,11 +31,10 @@ type Look = Readonly<{
 // Whether what a field holds stands over its default while the host hands it no
 // value.
 //
-// An emptied field does. The host answers in its own way -- an empty text,
-// `null`, or no value at all -- and none of them asks for the default, until a
-// host that held the blank takes it back: a reset. So does a value the field
-// came on screen with and the host does not name: a row a `value` rule adds is
-// written before its fields mount.
+// An emptied field does. The host can store that as `null`, or as no value at
+// all, and neither asks for the default, until a host that held the blank takes
+// it back: a reset. So does a value the field came on screen with and the host
+// does not name: a row a `value` rule adds is written before its fields mount.
 function standsOverDefault(held: unknown, look: Look, seen: Nullable<Look>) {
   if (isEmptied(held)) {
     const isTakenBack =
@@ -163,7 +163,7 @@ export function useValue(field: Field) {
     // new definition brings.
     const isUntouched =
       held === undefined ||
-      (!isValidValue(handed) && deepEqual(held, seen?.defaultValue))
+      (isUnanswered(field, handed) && deepEqual(held, seen?.defaultValue))
     if (isUnmoved && !isUntouched) {
       return
     }
@@ -183,7 +183,7 @@ export function useValue(field: Field) {
       return
     }
 
-    if (isValidValue(look.defaultValue)) {
+    if (isUnanswered(field, handed) && isValidValue(look.defaultValue)) {
       if (isUntouched || !standsOverDefault(held, look, seen)) {
         applyValue(look.defaultValue, true)
       }

@@ -5,7 +5,7 @@ import {
 } from '../context/list-path-context'
 import { atom, useAtomValue, useStore, type Atom, type Getter } from 'jotai'
 import { getHostEntry, readRowEntry } from './use-host-entry'
-import { holdValue, isValidValue, type Field } from '@luna-form/core'
+import { holdValue, isUnanswered, type Field } from '@luna-form/core'
 import { createContext, use, useMemo } from 'react'
 import { valueEntryAtom } from '../lib/value-store'
 
@@ -17,7 +17,7 @@ export const ShownValueContext = createContext<Atom<unknown>>(NO_VALUE)
 
 /**
  * What a name shows: what the form holds under it and, while it holds nothing,
- * what the host handed. Nothing for a blank of the host's.
+ * what the host handed.
  */
 export function readShown(
   get: Getter,
@@ -30,8 +30,7 @@ export function readShown(
     return held
   }
 
-  const handed = readHanded(get, name)
-  return isValidValue(handed) ? (handed ?? undefined) : undefined
+  return readHanded(get, name) ?? undefined
 }
 
 /**
@@ -47,16 +46,15 @@ export function useShownValueAtom(field: Field, hasLookedAtom: Atom<boolean>) {
   const hostPath = use(HostPathContext)
   const store = useStore()
   return useMemo(() => {
-    const readHanded: ReadHanded = (get, name) =>
-      readRowEntry(getHostEntry(get, store, hostPath, name)).value
+    const readHanded: ReadHanded = (get, name) => {
+      const { value } = readRowEntry(getHostEntry(get, store, hostPath, name))
+      return isUnanswered(field, value) ? field.defaultValue : value
+    }
 
     return atom((get): NonNullable<unknown> | undefined =>
       get(hasLookedAtom)
         ? get(valueEntryAtom(store, field.name))
-        : holdValue(
-            field,
-            readShown(get, store, readHanded, field.name) ?? field.defaultValue
-          )
+        : holdValue(field, readShown(get, store, readHanded, field.name))
     )
   }, [field, hasLookedAtom, hostPath, store])
 }
