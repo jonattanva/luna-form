@@ -293,6 +293,7 @@ export function InputBase(
       change,
       fetching,
       locked,
+      noteReported,
       options: () => options && flattenOptions(options),
       runRules: (value, chain) => {
         if (isValue(value)) {

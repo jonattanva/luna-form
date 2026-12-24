@@ -238,9 +238,9 @@ only `''` says somebody emptied it. See
 
 So an undo works once the host has handed back the field's latest value. One
 sent before that, to a value still waiting to be handed back, reads as a late
-echo. What is remembered of a field is what it reports itself and what its list
-does, which names every field of every row each time one is added or removed. A
-value another field's [`value` action](events/change.md) writes into it is not.
+echo. What is remembered of a field is what it reports itself, what another
+field's [`value` action](events/change.md) writes into it, and what its list
+reports, which names every field of every row each time one is added or removed.
 
 A [`list`](fields/list.md#when-the-host-puts-rows-back) reads the rows the host
 hands it by the same rule. It remembers the rows it had each time one was added

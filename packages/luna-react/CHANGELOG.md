@@ -31,6 +31,11 @@
   `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
   the rule writes is no longer reported. See
   [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+- **What a rule writes does not go back while the host catches up.** With a host
+  that answers late, a field a `value` rule wrote showed again each value the
+  host handed back in turn, and letters typed over it meanwhile were lost. What
+  a rule writes in a field is now remembered as what the field reports itself
+  is. See [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
 - **The header of a row shows what the row holds now.** It went on showing the
   text the form opened with after a rule had hidden the field or the host had
   taken the value away, and in a list with a `max`, a row added could show the

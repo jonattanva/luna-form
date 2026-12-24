@@ -1,6 +1,5 @@
 import { fieldStateAtom } from '../lib/state-store'
 import { HostPathContext, ListPathContext } from '../context/list-path-context'
-import { settleReports } from '../lib/late-echo'
 import { isUnder, omitKey, omitUnder } from '../lib/store-helper'
 import { inputErrorAtom } from '../lib/error-store'
 import {
@@ -244,6 +243,7 @@ export function useInputCore(
 
     const field = props.getField(target)
     if (field) {
+      getHandles().get(target)?.noteReported(value)
       props.onValueChange({
         cause,
         name: translateListPath(target),
@@ -263,8 +263,6 @@ export function useInputCore(
   // already run in it is written and goes no further, or two fields writing
   // each other would never stop.
   function applyAutoFill(target: string, value: unknown, chain: RuleChain) {
-    settleReports(store, target, readHeld(target))
-
     setValues((previous) => ({
       ...previous,
       [target]: value,

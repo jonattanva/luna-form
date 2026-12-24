@@ -46,7 +46,12 @@ import {
   type PendingRows,
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
-import { forgetReports, noteReport, type RowsReport } from '../lib/late-echo'
+import {
+  forgetReports,
+  noteReport,
+  settleReports,
+  type RowsReport,
+} from '../lib/late-echo'
 import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
 import { getHostEntry, readFieldEntry, readRowEntry } from './use-host-entry'
@@ -340,7 +345,8 @@ export function useFieldList(
       const list = { items, leafNames }
       for (const [name, value] of rowEntries(field.name, list, rows, mounted)) {
         const { value: handed } = readFieldEntry(store, hostPath, name)
-        noteReport(store, name, { isWaiting: isBehind, value }, handed)
+        settleReports(store, name, handed)
+        noteReport(store, name, { isWaiting: isBehind, value })
       }
     },
     [field.name, hostPath, isBehind, leafNames, store]

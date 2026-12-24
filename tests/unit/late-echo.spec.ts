@@ -7,6 +7,7 @@ import {
   noteReport,
   readEcho,
   rememberReport,
+  settleReports,
   takeEcho,
 } from '@/packages/luna-react/src/client/lib/late-echo'
 
@@ -80,10 +81,10 @@ describe('late echo', () => {
   test('keeps what each field reported apart from the rest of the form', () => {
     const store = createStore()
     for (const value of ['c', 'cat']) {
-      noteReport(store, 'pets.10.kind', { value }, '')
+      noteReport(store, 'pets.10.kind', { value })
     }
     for (const value of ['d', 'dog']) {
-      noteReport(store, 'pets.0.kind', { value }, '')
+      noteReport(store, 'pets.0.kind', { value })
     }
 
     expect(takeEcho(store, 'pets.0.kind', 'c')).toBe(false)
@@ -94,8 +95,8 @@ describe('late echo', () => {
   test('forgets what was reported in a row, and in no other', () => {
     const store = createStore()
     for (const name of ['pets.1.kind', 'pets.1.toys.0.name', 'pets.10.kind']) {
-      noteReport(store, name, { value: 'a' }, '')
-      noteReport(store, name, { value: 'ab' }, '')
+      noteReport(store, name, { value: 'a' })
+      noteReport(store, name, { value: 'ab' })
     }
     forgetReports(store, 'pets.1')
 
@@ -111,26 +112,24 @@ describe('late echo', () => {
     let isWaiting = true
     const said = { isWaiting: () => isWaiting, value: ['mon'] }
 
-    noteReport(store, 'days', said, ['mon'])
-    noteReport(store, 'days', { value: ['mon', 'tue'] }, ['mon'])
+    noteReport(store, 'days', said)
+    settleReports(store, 'days', ['mon'])
+    noteReport(store, 'days', { value: ['mon', 'tue'] })
     expect(takeEcho(store, 'days', ['mon'])).toBe(true)
 
-    noteReport(store, 'days', said, ['mon'])
+    noteReport(store, 'days', said)
     isWaiting = false
-    noteReport(store, 'days', { value: ['tue'] }, ['mon'])
+    settleReports(store, 'days', ['mon'])
+    noteReport(store, 'days', { value: ['tue'] })
     expect(takeEcho(store, 'days', ['mon'])).toBe(false)
   })
 
   // A host that has answered the list and not yet the field's own name in it.
   test('waits for a field the host still holds something else for', () => {
     const store = createStore()
-    noteReport(
-      store,
-      'pets.1.kind',
-      { isWaiting: () => false, value: 'cat' },
-      'dog'
-    )
-    noteReport(store, 'pets.1.kind', { value: 'cats' }, 'dog')
+    noteReport(store, 'pets.1.kind', { isWaiting: () => false, value: 'cat' })
+    settleReports(store, 'pets.1.kind', 'dog')
+    noteReport(store, 'pets.1.kind', { value: 'cats' })
 
     expect(takeEcho(store, 'pets.1.kind', 'cat')).toBe(true)
   })
