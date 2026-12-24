@@ -50,6 +50,10 @@ export function useValue(field: Field) {
 
   const skipNextOnChangeRef = useRef(false)
 
+  // Whether the control has yet to take in the value last put in the field: one
+  // it did not show already.
+  const isTakingRef = useRef(false)
+
   // What the host last put in this field that the field did not already hold,
   // waiting for `takeHostChange`. Boxed, so a change to nothing is still one.
   const hostChangeRef = useRef<Nullable<{ value: unknown }>>(null)
@@ -60,6 +64,11 @@ export function useValue(field: Field) {
   const [hasLookedAtom] = useState(() => atom(false))
   const shownAtom = useShownValueAtom(field, hasLookedAtom)
   const value = useAtomValue(shownAtom)
+
+  // A control takes a value in from its own effects, which run before this one.
+  useEffect(() => {
+    isTakingRef.current = false
+  }, [value])
 
   // The way out clears a field that does not keep its value (see `useInput`),
   // and in development React sends every field that way as it mounts, and back,
@@ -114,6 +123,7 @@ export function useValue(field: Field) {
     if (!deepEqual(store.get(entryAtom), held)) {
       if (!silent) {
         skipNextOnChangeRef.current = true
+        isTakingRef.current = !deepEqual(value, held)
       }
 
       // Not the echo of a change the field made: the latest one reaches the
@@ -209,6 +219,8 @@ export function useValue(field: Field) {
     return false
   }, [])
 
+  const isTakingValue = useCallback(() => isTakingRef.current, [])
+
   // A value this field reported to the host, which the host may hand back
   // later than the next one. See `isLateEcho`.
   const readEntry = useHostEntryReader(name)
@@ -231,6 +243,7 @@ export function useValue(field: Field) {
   return {
     hostFound: found,
     hostValue,
+    isTakingValue,
     noteReported,
     setValue,
     shouldSkipOnChange,

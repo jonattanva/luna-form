@@ -51,6 +51,7 @@ export function InputBase(
   const {
     hostFound,
     hostValue,
+    isTakingValue,
     noteReported,
     setValue,
     shouldSkipOnChange,
@@ -143,6 +144,7 @@ export function InputBase(
           shouldSkipOnChange: apply ? isNoEcho : shouldSkipOnChange,
           hasClickable,
           inputValue,
+          isTakingValue,
           valueRef,
         })
       ) {
@@ -214,6 +216,7 @@ export function InputBase(
       entity,
       getValue,
       hasClickable,
+      isTakingValue,
       locked,
       markReplayed,
       onValueChangeRef,
