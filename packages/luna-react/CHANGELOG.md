@@ -4,6 +4,41 @@
 
 ### Fixed
 
+- **A form shows what the host passes from its first render.** Every field was
+  drawn blank, or with its `defaultValue`, and took the host's `value` a moment
+  later: a flash on screen, a gap in which what a person typed was overwritten,
+  and blank fields in the HTML a server sends. A radio or a checkbox clicked
+  itself as it took the value, which could keep a menu that was closing open. A
+  description has its `{value}` from the start too, unless it writes a date,
+  which waits for the browser and its time zone. See
+  [docs/setup.md](docs/setup.md#rendering).
+- **What a `value` rule writes as the form opens stays.** The host was told of
+  it, and the field went back to the value the form had opened with, on screen and
+  in what the form sent, unless the host handed the report straight back. A form
+  handed what somebody saved shows now what the rule writes: give the rule
+  `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
+  the rule writes is no longer reported. See
+  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+- **The header of a row shows what the row holds now.** It went on showing the
+  text the form opened with after a rule had hidden the field or the host had
+  taken the value away, and in a list with a `max`, a row added could show the
+  text of one the list had no room for. What the host keeps in a row beside its
+  fields is followed too, where it stayed as the form opened. See
+  [docs/fields/list.md](docs/fields/list.md#collapsed-previews-preview-object).
+- **A list a rule hides goes from the host whole.** Only the values in its rows
+  were reported gone, so the host was left with as many blank rows, which came
+  back with the list and went out each time a row was added around it. One in a
+  row came back with the rows the form had opened with. The list itself is now
+  reported as `undefined`, after its values. See
+  [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
+- **Opening a form reports nothing of what its rules hide.** In the row of a
+  list, a field hidden on opening was reported gone, as if somebody had cleared
+  it. See
+  [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
+- **A control under a type of your own is cleared the first time.** The first
+  empty change after the form opened, or after the host wrote a value, was taken
+  for the control's own answer to that value, and the value stayed. See
+  [docs/fields/custom-inputs.md](docs/fields/custom-inputs.md#clearing-a-value-on-a-select-family-type).
 - **A field with a `defaultValue` stays empty when a person empties it.** The
   default came back as soon as the text was deleted: the form showed it again,
   never found a `required` field blank, and sent a value the person had taken

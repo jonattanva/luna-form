@@ -202,6 +202,15 @@ interactive.
 A report with `source: 'event'` also carries the `cause` that set it off: see
 [What set off a write](events/change.md#what-set-off-a-write).
 
+What `value` holds is on screen from the first render, and in the HTML when a
+server renders the form: each field, the rows of a list with their headers, and
+a description with `{value}`. A field the host has nothing for shows its
+`defaultValue`.
+
+A control of your own is drawn with its value on the server too, so what it
+writes from it has to read the same there and in the browser, whose language and
+time zone can be others.
+
 #### A host that hands values back late
 
 A host that passes what `onValueChange` reports back through `value` hands each
