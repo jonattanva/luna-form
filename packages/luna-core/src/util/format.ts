@@ -3,7 +3,7 @@ import { formatDuration } from 'date-fns/formatDuration'
 import { intervalToDuration } from 'date-fns/intervalToDuration'
 import { isValid } from 'date-fns/isValid'
 import { parseISO } from 'date-fns/parseISO'
-import { isString } from './is-type'
+import { isObject, isString } from './is-type'
 import { logger } from './logger'
 import { dateFnsLocale, readInstant, remember, toLocale } from './date'
 
@@ -75,6 +75,19 @@ function toDate(value: unknown): Date | null {
     return isValid(d) ? d : null
   }
   return null
+}
+
+const DATE_FILTER = /\|\s*(date|duration)\b/
+
+/**
+ * Whether a template writes a date with one of its filters. What day an instant
+ * falls on, and how far away a day is, depend on the zone of the machine that
+ * writes them, and a server is seldom in the zone of the person.
+ */
+export function writesDate(template: unknown): boolean {
+  return isObject(template)
+    ? Object.values(template).some(writesDate)
+    : isString(template) && DATE_FILTER.test(template)
 }
 
 // The contexts whose `now` was named already: the form reads it on every

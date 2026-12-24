@@ -255,7 +255,13 @@ Selecting `none` hides `advanced_body`, drops its value, and reports
 
 A target that holds nothing is not announced — there is nothing to clear —
 and a target that keeps its own values under compound names (a `group`, a
-`list`) has each of those cleared and reported in its own right.
+`list`) has each of those cleared and reported in its own right. A list's rows
+go with their values: after them the list itself is reported as `undefined`, a
+list in a row before the one the row is in, and shown again it opens with its
+`advanced.length.min` rows.
+
+A field a rule hides as the form opens is cleared without a word. Nobody has
+changed anything yet, and the host goes on holding what it handed.
 
 It does not matter how the form phrases the hiding. A rule whose state is
 `hidden: true`, and a rule that reveals with `hidden: false` and stops matching
@@ -470,7 +476,7 @@ same fields revealed, the same targets cleared and the same sources fetched as
 when it was filled in. It is worth knowing about because it means the actions
 below run before the user has touched anything.
 
-Two details:
+In detail:
 
 - **It happens once.** Re-rendering does not fire it again.
 - **It waits for the whole form.** What a `value` or a `source` action writes is
@@ -479,6 +485,11 @@ Two details:
   is complete, and only then are the targets filled and the sources fetched.
   This is still before anything is painted: nothing flashes in between, and
   target order in the definition does not change what happens.
+- **It writes over what the form opened with.** A `value` action replaces what
+  the host passes for its target and reports it, as it does on a change. A
+  target that already holds what the action writes is left alone, and nothing is
+  reported. To keep what somebody saved there, give the action
+  `onlyIfTargetEmpty`.
 - **A select waits for its options.** For a field whose options come from a
   `source`, the initial run is held until the data has loaded, so an action
   keyed on the selected entity sees the entity rather than a bare value. Text

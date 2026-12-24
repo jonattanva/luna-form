@@ -131,4 +131,80 @@ test.describe('Server entry', { tag: ['@e2e'] }, () => {
     await expect(select).toContainText('Colombia')
     expect(requests).toBe(0)
   })
+
+  // The client's `Form` is rendered on the server too, by any page that holds it,
+  // and what the host passes has to be in that HTML: the effects that put it in
+  // the form's store never run there. Rendered here by React alone, since the
+  // editor only knows its definition in the browser.
+  test('should put the value the host passes in the HTML of the client form', () => {
+    const script = `
+      import { createElement } from 'react'
+      import { renderToString } from 'react-dom/server'
+      import { Form } from 'react-luna-form'
+      import { defineConfig, defineInput } from 'react-luna-form/config'
+
+      const Input = ({ defaultValue, name, value }) =>
+        createElement('input', { name, readOnly: true, value: value ?? defaultValue ?? '' })
+      const text = (name, rest) => ({ label: name, name, type: 'input/text', ...rest })
+      const sections = [
+        {
+          fields: [
+            text('given', { defaultValue: 'guest', description: 'Hello {value}' }),
+            text('default', { defaultValue: 'guest', description: 'Bye {value}' }),
+            text('emptied', { defaultValue: 'guest' }),
+            text('since', { description: 'Since {value | date:long}' }),
+            {
+              advanced: { format: 'dd/MM/yyyy' },
+              description: 'On {value}',
+              label: 'Day',
+              name: 'day',
+              type: 'input/date',
+            },
+            {
+              advanced: { preview: { label: 'kind' } },
+              fields: [text('kind'), text('note')],
+              label: 'Pets',
+              name: 'pets',
+              type: 'list',
+            },
+          ],
+        },
+      ]
+      const value = {
+        day: '05/10/2026',
+        emptied: '',
+        given: 'Ana',
+        pets: [{ kind: 'dog', note: 'Sleeps' }],
+        since: '2026-10-06T02:30:00Z',
+      }
+      const config = defineConfig({ inputs: [defineInput(Input)] })
+      console.log(renderToString(createElement(Form, { config, sections, value })))
+    `
+    const html = execFileSync(
+      process.execPath,
+      ['--input-type=module', '-e', script],
+      { cwd: 'apps/react-luna-editor', encoding: 'utf8' }
+    )
+    const values = [...html.matchAll(/<input[^>]*>/g)].map(([input]) => [
+      input.match(/ name="([^"]*)"/)?.[1],
+      input.match(/ value="([^"]*)"/)?.[1],
+    ])
+
+    expect(values).toEqual([
+      ['given', 'Ana'],
+      ['default', 'guest'],
+      ['emptied', 'guest'],
+      ['since', '2026-10-06T02:30:00Z'],
+      ['day', '2026-10-05'],
+      ['pets.0.kind', 'dog'],
+      ['pets.0.note', 'Sleeps'],
+    ])
+    expect(html).toContain('Hello Ana')
+    expect(html).toContain('Bye guest')
+    expect(html).toContain('On 2026-10-05')
+    expect(html).toContain('>dog<')
+    // Still the 5th in Bogota. Written here, React would find another day in the
+    // browser and throw the whole form away.
+    expect(html).toContain('>Since <')
+  })
 })

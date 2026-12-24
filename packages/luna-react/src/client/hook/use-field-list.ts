@@ -9,11 +9,11 @@ import {
   isValidValue,
   keepsValue,
   normalizeListRows,
+  resolveEntry,
   type Field,
   type List,
-  type Nullable,
 } from '@luna-form/core'
-import { useAtom, useSetAtom, useStore } from 'jotai'
+import { atom, useAtom, useSetAtom, useStore } from 'jotai'
 import {
   use,
   useCallback,
@@ -32,7 +32,9 @@ import {
 import {
   HostPathContext,
   ListPathContext,
+  ReadHandedContext,
   type HostPath,
+  type ReadHanded,
   type TranslateListPath,
 } from '../context/list-path-context'
 import {
@@ -44,14 +46,13 @@ import {
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
 import { forgetReports, noteReport, type RowsReport } from '../lib/late-echo'
-import { resolveValue } from '../lib/resolve-value'
 import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
-import { readFieldEntry } from './use-host-entry'
+import { getHostEntry, readFieldEntry, readRowEntry } from './use-host-entry'
 import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
 import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
-import { omitUnder } from '../lib/store-helper'
+import { isUnder, omitUnder } from '../lib/store-helper'
 import type {
   RuleChain,
   ValueCause,
@@ -107,27 +108,32 @@ function placeRow(name: string, list: string, items: readonly number[]) {
 
 export function useFieldList(
   field: List,
-  value?: Nullable<Record<string, unknown>>,
   onValueChange?: (input: ValueChange) => void
 ) {
   const { min, max } = getListBounds(field)
 
   const store = useStore()
+  const parentHostPath = use(HostPathContext)
 
   // The rows this list held the last time it was on screen, if what they held
   // is still in the value atom. See `heldListRowsAtom`. A list that resumes is
   // already there -- its rows, and the rows of every list inside them, under
   // the same stable ids -- so it starts from there and from nothing else: the
-  // value it would otherwise be mounted with is the one its row was mounted
-  // with, and seeding or reading from that would put back what has been edited
-  // since.
+  // host may not have caught up with what has been edited since.
   const [resumed] = useState(() => {
     const held = store.get(heldListRowsAtom)[field.name]
     return held ? [...held] : undefined
   })
 
+  // Any other opens with the rows the host has for it by then, which are not
+  // the ones the form opened with when a rule shows the list again.
+  const [opened] = useState<unknown[]>(() => {
+    const { value } = readFieldEntry(store, parentHostPath, field.name)
+    return !resumed && Array.isArray(value) ? value.slice(0, max) : []
+  })
+
   const [items, setItems] = useState<number[]>(
-    () => resumed ?? getInitialList(field, value)
+    () => resumed ?? getInitialList(field, { [field.name]: opened })
   )
 
   // The rows the last commit left, written from a layout effect rather than
@@ -156,19 +162,6 @@ export function useFieldList(
   // listening now.
   const onValueChangeRef = useLatest(onValueChange)
 
-  // Snapshot of the value prop captured once at mount. The parent compacts the
-  // emitted array on every change, so the live prop can no longer be indexed by
-  // stable id after a non-last removal. This original snapshot keeps the
-  // `stable id -> initial value` mapping resolvable for seeding and as a
-  // serialization fallback.
-  //
-  // It is also what every row starts from, for the same reason, and that is
-  // what lets a row hold still: the snapshot keeps its identity for the life of
-  // the list, where the live prop is a new object on every keystroke of a
-  // controlled host. State rather than a ref, because the rows read it while
-  // rendering.
-  const [initialValue] = useState(resumed ? undefined : value)
-
   // A row's leaves, columns walked through, computed once per field. Kept as
   // the definitions rather than only the names because assigning has to tell a
   // leaf that is a list from one that is a value, and the names alone cannot.
@@ -196,6 +189,49 @@ export function useFieldList(
     [field.name, items, parentTranslate]
   )
 
+  // The rows the host's record holds, which `useHostRows` keeps up to date, and
+  // the name it has a row's field under.
+  const [heldItemsAtom] = useState(() => atom<readonly number[]>(items))
+  const hostPath = useCallback<HostPath>(
+    (get, name) => {
+      const placed = placeRow(name, field.name, get(heldItemsAtom))
+      return placed === undefined ? undefined : parentHostPath(get, placed)
+    },
+    [field.name, heldItemsAtom, parentHostPath]
+  )
+
+  // What the fields of the opening rows hold is only in the host's record until
+  // `seedRows` puts it in the store, and the header of a row reads it there.
+  // Not after that: a rule that hides a field takes its value out of the store,
+  // and the record can go on holding it.
+  //
+  // What a row carries besides its fields never reaches the store. It is what
+  // the host says now or, once the host lost it, what it said as the list
+  // opened: the rows a list reports hold their fields and nothing else.
+  const [isSeededAtom] = useState(() => atom(resumed !== undefined))
+  const readAbove = use(ReadHandedContext)
+  const readHanded = useCallback<ReadHanded>(
+    (get, name) => {
+      if (!isUnder(name, [field.name])) {
+        return readAbove(get, name)
+      }
+
+      const path = name.slice(field.name.length + 1)
+      const row = path.split('.', 1)[0]
+      const isField = isUnder(
+        path,
+        leafNames.map((leaf) => `${row}.${leaf}`)
+      )
+      if (isField && get(isSeededAtom)) {
+        return undefined
+      }
+
+      const entry = readRowEntry(getHostEntry(get, store, hostPath, name))
+      return entry.found ? entry.value : resolveEntry(path, opened).value
+    },
+    [field.name, hostPath, isSeededAtom, leafNames, opened, readAbove, store]
+  )
+
   const computeListValue = useCallback(
     (currentItems: readonly number[], values: Record<string, unknown>) => {
       // Where a leaf's value comes from, and why it is looked for in that
@@ -204,40 +240,30 @@ export function useFieldList(
       // which is why the reading lives outside this hook.
       return composeListValue(
         field.name,
-        { items: currentItems, leafNames },
+        { hostPath, items: currentItems, leafNames },
         {
           mounted: store.get(mountedListsAtom),
+          readHost: (path, name) => readFieldEntry(store, path, name).value,
           values,
-          initial: initialValue,
         }
       )
     },
-    [field.name, initialValue, leafNames, store]
+    [field.name, hostPath, leafNames, store]
   )
 
   const {
     count: hostCount,
-    heldItemsAtom,
     isBehind,
     noteRows,
     path: hostName,
     readRows: readHostRows,
     takeRows,
   } = useHostRows(field.name, items, {
+    heldItemsAtom,
     max,
     min,
     readOwn: (own) => computeListValue(own, store.get(valueAtom)),
   })
-
-  // The name the host's record has a row's field under.
-  const parentHostPath = use(HostPathContext)
-  const hostPath = useCallback<HostPath>(
-    (get, name) => {
-      const placed = placeRow(name, field.name, get(heldItemsAtom))
-      return placed === undefined ? undefined : parentHostPath(get, placed)
-    },
-    [field.name, heldItemsAtom, parentHostPath]
-  )
 
   // The same translation as the last commit left it, for the handlers below.
   // They run after that commit -- a click, the effect that applies an
@@ -248,20 +274,16 @@ export function useFieldList(
   // again, rows that had not moved included.
   const translatePathRef = useLatest(translatePath)
 
-  // Hydrate the flat value atom up front, keyed by stable id, from the initial
-  // value prop. Collapsed items live inside <Activity mode="hidden">, where the
-  // leaf inputs' hydration effect is suspended, so without this their values are
-  // only reachable positionally — which breaks once a non-last item is removed
-  // and the parent re-passes a compacted array. Seeding by stable id makes
-  // preview, inputs and serialization read from the atom regardless of how the
-  // parent reindexes `value`.
+  // Puts what the opening rows hold in the form, for the fields that will not do
+  // it themselves: one hidden from the start is not on screen, so nothing else
+  // reads its value. Left out, adding a row told the host that value was gone.
   //
   // Extracted as an Effect Event so the mount-only effect below can keep an
-  // empty dependency array honestly (no lint suppression needed): re-seeding
-  // after a removal or after a user clears a field would resurrect stale values
-  // from the snapshot, so it must run exactly once.
-  const seedInitialValues = useEffectEvent(() => {
-    if (!initialValue) {
+  // empty dependency array honestly (no lint suppression needed), and done once
+  // for the rows the list opens with: again after a removal, or after a user
+  // clears a field, it would bring back what the host still holds.
+  const seedRows = useEffectEvent(() => {
+    if (store.get(isSeededAtom)) {
       return
     }
 
@@ -275,9 +297,9 @@ export function useFieldList(
           continue
         }
 
-        const resolved = resolveValue(key, initialValue)
-        if (isValidValue(resolved)) {
-          next[key] = resolved
+        const { value } = readFieldEntry(store, hostPath, key)
+        if (isValidValue(value)) {
+          next[key] = value
           changed = true
         }
       }
@@ -286,10 +308,11 @@ export function useFieldList(
     if (changed) {
       setValues(next)
     }
+    store.set(isSeededAtom, true)
   })
 
   useEffect(() => {
-    seedInitialValues()
+    seedRows()
   }, [])
 
   // What brought these rows, for the rules their fields run once they first
@@ -464,12 +487,13 @@ export function useFieldList(
   const keepValue = keepsValue(field)
   useEffect(() => {
     reportMounted({
+      hostPath,
       items,
       leafNames,
       hidden: field.hidden === true,
       keepValue,
     })
-  }, [field.hidden, keepValue, items, leafNames, reportMounted])
+  }, [field.hidden, hostPath, keepValue, items, leafNames, reportMounted])
 
   // Held exactly when the leaves keep their values on the way out, by the same
   // rule they read. See `useKeepsValue`.
@@ -482,26 +506,27 @@ export function useFieldList(
   }, [holdRows, items, keepsRows])
 
   // On the way out, leave what this list holds under its own name -- where a
-  // list above it already looks -- and only then stop answering.
+  // list above it already looks -- and only then stop answering. Nothing is
+  // left by one whose rows go with it: a rule hid it, or its leaves do not keep
+  // their values, and the rows would be there with nothing in them.
   //
-  // Being on screen and being able to answer are not the same thing. A
-  // collapsed row lives in <Activity mode="hidden">, which keeps its state but
-  // tears its effects down, so this list stops answering while the values it
-  // owns are still the live ones. Without the hand-off the list above falls
-  // back to the value the form was mounted with and re-emits that over
-  // everything typed since: the same loss this registry exists to prevent, one
-  // collapse later.
+  // Being on screen and being able to answer are not the same thing. A list a
+  // rule hides with `keepValue` is put away (see `PutAway`): it keeps its state
+  // but its effects are torn down, so it stops answering while the values it
+  // owns are still the live ones. Without the hand-off the list above would
+  // report its row without them.
   //
   // Children unmount before their parent, so a list two deep has already
   // handed its own value over by the time the list above reads it here.
   useEffect(
     () => () => {
-      const values = store.get(valueAtom)
-
-      setValues({
-        ...values,
-        [field.name]: computeListValue(itemsRef.current, values),
-      })
+      if (field.name in store.get(heldListRowsAtom)) {
+        const values = store.get(valueAtom)
+        setValues({
+          ...values,
+          [field.name]: computeListValue(itemsRef.current, values),
+        })
+      }
 
       reportMounted(undefined)
     },
@@ -623,7 +648,7 @@ export function useFieldList(
         // three deep is reached, one level handing on to the next.
         //
         // The array is still left under the leaf's own key above, because that
-        // is where the inner list is read from while it is collapsed and its
+        // is where the inner list is read from while it is put away and its
         // effects are torn down, and it is what the delivery falls back to if
         // the inner list is not on screen to take it.
         if (isList(leaf)) {
@@ -741,6 +766,6 @@ export function useFieldList(
     max,
     translatePath,
     hostPath,
-    initialValue,
+    readHanded,
   ] as const
 }

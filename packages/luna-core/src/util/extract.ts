@@ -45,7 +45,7 @@ const MISSING: Entry = { found: false, value: undefined }
  * There were two of these, one per package, and they disagreed about that first
  * step: a list named `config.items` was found by the reader in luna-react and
  * not by the one here, so whether a form hydrated depended on which one the
- * caller happened to use. `extract` and `resolveValue` are both this now.
+ * caller happened to use. `extract` is this now too.
  *
  * Every step asks `hasOwn`, so an inherited member is not a value and a name
  * that reaches a prototype resolves to nothing. See SEG-2.

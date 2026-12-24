@@ -304,6 +304,10 @@ export function useInputCore(
   // has to name what was actually there: a target holding nothing is nothing
   // to announce.
   //
+  // The rows of a list go with their values, and the host is told that too: told
+  // only of the values, it is left with rows that hold nothing, which come back
+  // when the list does.
+  //
   // Returns the keys it emptied: what those fields asserted about others through
   // their own `state` rules stops holding with them. See `withdrawStates`.
   //
@@ -315,7 +319,8 @@ export function useInputCore(
   // its values back, and an undo stack records that write as a step of its own.
   // A user's change keeps announcing everything it empties: the host may not
   // have caught up with what the form reported a moment ago, and a value it
-  // missed would come back from it.
+  // missed would come back from it. Nobody changed anything when it is the form
+  // opening that set it off, so that one announces nothing.
   function clearTargets(targets: string[], pass: StatePass): string[] {
     const previous = store.get(valueAtom) as Record<string, unknown>
 
@@ -325,17 +330,12 @@ export function useInputCore(
     // And the rows of every list it held, which are only worth keeping for as
     // long as their values are: left standing, a list shown again would come
     // back with rows for values that are gone. See `heldListRowsAtom`.
+    const lists = listsUnder(targets)
     setHeldListRows((previous) => omitUnder(previous, targets))
 
-    if (cleared.length === 0) {
-      return cleared
-    }
+    setValues((previous) => omitUnder(previous, targets))
 
-    setValues((previous) => {
-      return cleared.reduce((next, key) => omitKey(next, key), previous)
-    })
-
-    if (!props.onValueChange) {
+    if (!props.onValueChange || pass.cause.source === 'mount') {
       return cleared
     }
 
@@ -347,7 +347,39 @@ export function useInputCore(
       reportTarget(key, undefined, pass.cause)
     }
 
+    for (const list of lists) {
+      const held = readHeld(list)
+      if (pass.fromHost && !(isRows(held) && held.length > 0)) {
+        continue
+      }
+
+      props.onValueChange({
+        cause: pass.cause,
+        name: translateListPath(list),
+        source: 'event',
+        type: 'list',
+        value: undefined,
+      })
+    }
+
     return cleared
+  }
+
+  // The lists under these targets that have rows, a list in a row before the
+  // one the row is in: told the other way round, a host that writes a name into
+  // the rows it leads to would build them again.
+  function listsUnder(targets: string[]): string[] {
+    const rows: Record<string, readonly number[]> = {
+      ...store.get(heldListRowsAtom),
+    }
+    for (const [name, { items }] of Object.entries(
+      store.get(mountedListsAtom)
+    )) {
+      rows[name] = items
+    }
+    return Object.keys(rows)
+      .filter((name) => isUnder(name, targets) && rows[name].length > 0)
+      .sort((one, other) => other.length - one.length)
   }
 
   // What the host's record holds for a key, under the name the record has it

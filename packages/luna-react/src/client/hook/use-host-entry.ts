@@ -7,7 +7,7 @@ import {
   type HostEntry,
 } from '../lib/host-value-store'
 import { HostPathContext, type HostPath } from '../context/list-path-context'
-import { atom, useAtomValue, useStore } from 'jotai'
+import { atom, useAtomValue, useStore, type Getter } from 'jotai'
 import { use, useCallback, useMemo } from 'react'
 
 /** What the host says about one field, and whether it has the field's row. */
@@ -15,6 +15,17 @@ export type RowEntry = HostEntry & { listed: boolean }
 
 export function readRowEntry(held: HeldHostValue): RowEntry {
   return { ...readHostEntry(held.value), listed: held !== NO_ROW }
+}
+
+/** The host's entry for a name, read inside an atom, which then follows it. */
+export function getHostEntry(
+  get: Getter,
+  store: ReturnType<typeof useStore>,
+  hostPath: HostPath,
+  name: string
+): HeldHostValue {
+  const path = hostPath(get, name)
+  return path === undefined ? NO_ROW : get(hostEntryAtom(store, path))
 }
 
 /**
@@ -30,11 +41,7 @@ export function useHostEntryAtom(name: string) {
   const hostPath = use(HostPathContext)
   const store = useStore()
   return useMemo(
-    () =>
-      atom((get) => {
-        const path = hostPath(get, name)
-        return path === undefined ? NO_ROW : get(hostEntryAtom(store, path))
-      }),
+    () => atom((get) => getHostEntry(get, store, hostPath, name)),
     [hostPath, name, store]
   )
 }

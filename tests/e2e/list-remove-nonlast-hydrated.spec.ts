@@ -234,7 +234,12 @@ test.describe(
       test(`leaves blank what the next row had blank, ${title}`, async ({
         page,
       }) => {
-        const pets = petsOf([{ kind: 'dog' }, { note: 'Sleeps' }])
+        // Neither the row removed nor the one after it fills the blank.
+        const pets = petsOf([
+          { kind: 'dog' },
+          { note: 'Sleeps' },
+          { kind: 'cat', note: 'Purrs' },
+        ])
         await inject(page, JSON.stringify({ ...pets, host }))
         await page.goto(route)
         const kind = page.locator('input[name="pets.0.kind"]')

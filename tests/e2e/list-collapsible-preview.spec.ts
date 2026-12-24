@@ -1,5 +1,18 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { inject } from './support/inject'
+
+// The host writing values of its own, by code: an undo, a record swapped.
+async function write(page: Page, values: Record<string, unknown>) {
+  await page.evaluate(
+    (written) =>
+      (
+        window as Window & {
+          __lunaWrite?: (values: Record<string, unknown>) => void
+        }
+      ).__lunaWrite?.(written),
+    values
+  )
+}
 
 const HEADER_FIXTURE = `{
   "sections": [
@@ -229,5 +242,230 @@ test.describe('List Collapsible - Controlled host', { tag: ['@e2e'] }, () => {
     await expect(rows.nth(0).getByText('Second', { exact: true })).toBeVisible()
     await expect(rows.nth(0).getByText('email', { exact: true })).toBeVisible()
     await expect(rows.nth(1).getByText('Third', { exact: true })).toBeVisible()
+  })
+})
+
+// A header shows what the form holds. The value a row opened with is what it
+// holds at first and no more than that: a field can lose it since.
+test.describe('List Collapsible - Header of a row', { tag: ['@e2e'] }, () => {
+  const text = (name: string, rest: object = {}) => ({
+    label: name,
+    name,
+    type: 'input/text',
+    ...rest,
+  })
+
+  const pets = (advanced: object, value: object[], host?: object) =>
+    JSON.stringify({
+      ...(host ? { host } : {}),
+      sections: [
+        {
+          fields: [
+            {
+              label: 'Pets',
+              name: 'pets',
+              type: 'list',
+              advanced,
+              fields: [
+                text('kind', {
+                  event: {
+                    change: [
+                      {
+                        action: 'state',
+                        target: 'pets/note',
+                        state: { hidden: true },
+                        when: 'dog',
+                      },
+                    ],
+                  },
+                }),
+                text('note'),
+              ],
+            },
+          ],
+        },
+      ],
+      value: { pets: value },
+    })
+
+  const cards = (page: Page) => page.locator('[data-slot="list-item-card"]')
+
+  test('drops what a rule took out of the row', async ({ page }) => {
+    await inject(
+      page,
+      pets({ preview: { label: 'kind', tags: ['note'] } }, [
+        { kind: 'cat', note: 'Sleeps' },
+      ])
+    )
+    await page.goto('/')
+    await page.locator('input[name="pets.0.kind"]').fill('dog')
+    await expect(page.locator('input[name="pets.0.note"]')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Collapse dog (Pets 1)' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Expand dog (Pets 1)' })
+    ).toBeVisible()
+    await expect(cards(page).getByText('Sleeps')).toHaveCount(0)
+  })
+
+  test('drops what the host took away', async ({ page }) => {
+    await inject(
+      page,
+      pets(
+        { collapsed: true, preview: { label: 'kind', tags: ['note'] } },
+        [{ kind: 'cat', note: 'Sleeps' }],
+        { declared: true, nested: true }
+      )
+    )
+    await page.goto('/reactive')
+    await expect(cards(page).getByText('Sleeps')).toBeVisible()
+
+    // Open, the field follows the host; closed again, so does the header.
+    await page.getByRole('button', { name: 'Expand cat (Pets 1)' }).click()
+    await expect(page.locator('input[name="pets.0.note"]')).toHaveValue(
+      'Sleeps'
+    )
+    await write(page, { pets: [{ kind: 'cat' }] })
+    await expect(page.locator('input[name="pets.0.note"]')).toHaveValue('')
+    await page.getByRole('button', { name: 'Collapse cat (Pets 1)' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Expand cat (Pets 1)' })
+    ).toBeVisible()
+    await expect(cards(page).getByText('Sleeps')).toHaveCount(0)
+  })
+
+  // A list opens with as many rows as it takes, and the ones left out are not
+  // waiting for a row to show them.
+  test('shows nothing of a row the list had no room for', async ({ page }) => {
+    await inject(
+      page,
+      pets(
+        {
+          collapsed: true,
+          length: { max: 2 },
+          preview: { label: 'kind', tags: ['code'] },
+        },
+        [
+          { code: 'C1', kind: 'cat' },
+          { code: 'C2', kind: 'fish' },
+          { code: 'C3', kind: 'bird' },
+        ]
+      )
+    )
+    await page.goto('/')
+    await expect(cards(page).getByText('C2')).toBeVisible()
+
+    await page
+      .getByRole('button', { name: 'Remove fish (Pets item 2)' })
+      .click()
+    await expect(cards(page)).toHaveCount(1)
+    await page.getByRole('button', { name: /^Add item/ }).click()
+
+    await expect(cards(page)).toHaveCount(2)
+    await expect(
+      cards(page).nth(1).getByText('Pets 2', { exact: true })
+    ).toBeVisible()
+    await expect(cards(page).getByText(/^C/)).toHaveText(['C1'])
+  })
+
+  // A blank counts as none, whether the host left it out, handed it empty or a
+  // person has just added the row.
+  test('counts a blank as none in a row handed and in one added', async ({
+    page,
+  }) => {
+    const preview = {
+      badge: {
+        label: 'Few',
+        when: { field: 'note', operator: 'lt', value: 5 },
+      },
+      label: 'kind',
+    }
+    await inject(
+      page,
+      pets({ collapsed: true, preview }, [
+        { kind: 'cat', note: '7' },
+        { kind: 'fish', note: '' },
+        { kind: 'bird' },
+      ])
+    )
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Add item' }).click()
+
+    await expect(cards(page)).toHaveCount(4)
+    await expect(cards(page).filter({ hasText: 'Few' })).toHaveCount(3)
+    await expect(cards(page).nth(0)).not.toContainText('Few')
+  })
+
+  // A row can carry what no field of the list holds, such as the title of the
+  // section its questions are in. It is the host's to change.
+  const survey = (titles: string[]) =>
+    JSON.stringify({
+      host: { nested: true },
+      sections: [
+        {
+          fields: [
+            {
+              label: 'Section',
+              name: 'section',
+              type: 'list',
+              advanced: { action: 'Add section' },
+              fields: [
+                text('note'),
+                {
+                  label: 'Question',
+                  name: 'field',
+                  type: 'list',
+                  advanced: {
+                    collapsed: true,
+                    length: { min: 0 },
+                    preview: {
+                      label: 'label',
+                      tags: ['code', { field: 'title', scope: 'parent' }],
+                    },
+                  },
+                  fields: [text('label'), text('hint')],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      value: { section: titles.map(titled) },
+    })
+
+  const titled = (title: string) => ({
+    field: [{ code: 'C1', label: 'Name' }],
+    title,
+  })
+
+  const tags = (page: Page) => page.getByLabel('Preview')
+
+  // The rows a list reports hold their fields alone, so a host that stores
+  // those has the title no more: the header goes on showing the one it had.
+  test('follows what the host keeps in a row beside its fields', async ({
+    page,
+  }) => {
+    await inject(page, survey(['About you']))
+    await page.goto('/reactive')
+    await expect(tags(page)).toHaveText('C1·About you')
+
+    await write(page, { section: [titled('Your request')] })
+    await expect(tags(page)).toHaveText('C1·Your request')
+
+    await page.getByRole('button', { name: 'Add section' }).click()
+    await expect(page.locator('input[name="section.1.note"]')).toBeVisible()
+    await expect(tags(page)).toHaveText('C1·About you')
+  })
+
+  test('follows it in a row that moved up', async ({ page }) => {
+    await inject(page, survey(['About you', 'Your request']))
+    await page.goto('/reactive')
+    await expect(tags(page)).toHaveText(['C1·About you', 'C1·Your request'])
+
+    await page.getByRole('button', { name: 'Remove Section item 1' }).click()
+    await expect(tags(page)).toHaveText(['C1·Your request'])
+
+    await write(page, { section: [titled('Anything else')] })
+    await expect(tags(page)).toHaveText(['C1·Anything else'])
   })
 })

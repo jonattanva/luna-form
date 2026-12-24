@@ -1,5 +1,19 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { captureValueChanges } from './support/value-changes'
 import { inject } from './support/inject'
+
+// The host writing values of its own, by code: an undo, a record swapped.
+async function write(page: Page, values: Record<string, unknown>) {
+  await page.evaluate(
+    (written) =>
+      (
+        window as Window & {
+          __lunaWrite?: (values: Record<string, unknown>) => void
+        }
+      ).__lunaWrite?.(written),
+    values
+  )
+}
 
 test.describe(
   'First user change is honored when defaultValue is set',
@@ -121,6 +135,72 @@ test.describe(
       await page.getByRole('option', { name: 'Yes' }).click()
 
       await expect(select).toContainText('Yes')
+    })
+
+    // A control of the host's own, under a type of its own. The form puts a value
+    // in it when it opens and whenever the host writes one, and used to take the
+    // next empty change for the control's answer to that, whoever made it: the
+    // first time a person cleared it, the value stayed.
+    test('a control of a type of its own is cleared the first time', async ({
+      page,
+    }) => {
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            { fields: [{ label: 'Stars', name: 'stars', type: 'rating' }] },
+          ],
+          value: { stars: '3' },
+        })
+      )
+      await page.goto('/reactive')
+      const stars = page.locator('input[name="stars"]')
+      await expect(stars).toHaveValue('3')
+      await stars.fill('')
+      await expect(stars).toHaveValue('')
+
+      await write(page, { stars: '4' })
+      await expect(stars).toHaveValue('4')
+      await stars.fill('')
+      await expect(stars).toHaveValue('')
+    })
+
+    // The answer itself: a select handed a value it has no option for can report
+    // an empty change from an effect. Nobody chose it, and the value stays.
+    test('a control that answers a value with an empty change keeps the value', async ({
+      page,
+    }) => {
+      const changes = captureValueChanges(page)
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            {
+              fields: [
+                {
+                  label: 'Plan',
+                  name: 'plan',
+                  type: 'plan',
+                  description: 'On {value}',
+                },
+                { label: 'Last', name: 'last', type: 'input/text' },
+              ],
+            },
+          ],
+          value: { plan: 'basic' },
+        })
+      )
+      await page.goto('/reactive')
+      await expect(page.getByText('On basic')).toBeVisible()
+
+      await write(page, { plan: 'retired' })
+      await expect(page.getByText('On retired')).toBeVisible()
+
+      await page.locator('input[name="last"]').fill('x')
+      await expect
+        .poll(() => changes.map(({ name, value }) => [name, value]))
+        .toEqual([['last', 'x']])
+      await expect(page.getByText('On retired')).toBeVisible()
     })
   }
 )

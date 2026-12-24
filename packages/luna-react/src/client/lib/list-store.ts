@@ -1,5 +1,6 @@
 import { hasOwn } from '@luna-form/core'
 import { createAtomStore } from './store-helper'
+import type { HostPath } from '../context/list-path-context'
 import type { RuleChain, ValueOrigin } from '../../type'
 
 /**
@@ -47,6 +48,8 @@ export const pendingListRowsEntryAtom = pendingRows.entry
  * reason it is published. See `composeListValue`.
  */
 export type MountedList = {
+  /** The name the host's record has a field of a row under. See `HostPath`. */
+  hostPath: HostPath
   items: readonly number[]
   leafNames: readonly string[]
   /**

@@ -92,6 +92,7 @@ Formats a date or ISO string with a named style.
 - **Backend**: `Intl.DateTimeFormat` with `dateStyle` for the named styles, `Intl.RelativeTimeFormat` for `relative`, and `date-fns`'s `format` for a pattern.
 - **Accepts**: `Date`, ISO string, or numeric timestamp (ms).
 - **`relative`** is measured from [`context.now`](overview.md#the-instant-relative-dates-use), the instant the host passes, never from the clock of the machine that renders it. Without it the date is shown in the `medium` style.
+- **Time zone**: a time with its offset, or a timestamp, is written as the day it is in the zone of the machine that renders it. On a page a server renders, a field's description leaves the date of its `{value}` for the browser, which knows the person's zone. One from `context` is written on both sides, so pass the day alone, such as `"2026-10-05"`, when their zones can differ.
 - **Examples**:
   - `"2026-05-10"` with `date:long` and `lang: en-US` → `May 10, 2026`.
   - `"2026-05-10"` with `date:long` and `lang: es-ES` → `10 de mayo de 2026`.

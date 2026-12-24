@@ -1,5 +1,5 @@
 import { clampRowCount, isRows } from '@luna-form/core'
-import { atom, useAtomValue, useStore } from 'jotai'
+import { atom, useAtomValue, useStore, type PrimitiveAtom } from 'jotai'
 import { deepEqual } from 'fast-equals'
 import {
   use,
@@ -8,7 +8,6 @@ import {
   useEffectEvent,
   useMemo,
   useRef,
-  useState,
 } from 'react'
 import { HostPathContext } from '../context/list-path-context'
 import {
@@ -33,8 +32,8 @@ type Items = readonly number[]
  * render the list on every keystroke for nothing. `readRows` reads the rows
  * themselves at the moment they are needed.
  *
- * `heldItemsAtom` is the rows the host's record holds, by position: the ones on
- * screen, until the list adds or removes one. The record goes on holding the
+ * `heldItemsAtom` keeps the rows the host's record holds, by position: the ones
+ * on screen, until the list adds or removes one. The record goes on holding the
  * rows from before that until the host answers, if it ever does -- a host can
  * hand `value` once and never again -- and read by the new positions, it gave a
  * row that moved up, or one just added, the values of the row that was there.
@@ -49,12 +48,13 @@ export function useHostRows(
   name: string,
   items: Items,
   options: Readonly<{
+    heldItemsAtom: PrimitiveAtom<Items>
     max: number
     min: number
     readOwn: (items: Items) => ListRows
   }>
 ) {
-  const { min, max, readOwn } = options
+  const { heldItemsAtom, min, max, readOwn } = options
   const store = useStore()
 
   const hostPath = use(HostPathContext)
@@ -77,8 +77,6 @@ export function useHostRows(
 
   const readEntry = useHostEntryReader(name)
   const readRows = useCallback(() => rowsOf(readEntry().value), [readEntry])
-
-  const [heldItemsAtom] = useState(() => atom(items))
 
   // The rows the list has, from the moment it decides on them: the host can
   // speak again before they are on screen.
@@ -155,7 +153,6 @@ export function useHostRows(
 
   return {
     count,
-    heldItemsAtom,
     isBehind,
     noteRows,
     path,

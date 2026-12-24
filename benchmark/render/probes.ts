@@ -252,12 +252,21 @@ const PROBES: Probe[] = [
     anchor: '  return (record: Record<string, unknown>) => {',
     replacement: `  return (record: Record<string, unknown>) => {\n    ${bump('liveScan')}`,
   },
-  // A list handing its value over as if it were unmounting.
+  // A list handing its value over as if it were unmounting: once whatever it
+  // held, now only the rows it keeps, and counted either way.
   {
-    name: 'handoff',
+    name: 'handoff (whole)',
     file: `${LIB}/client/hook/use-field-list.ts`,
     anchor: '    () => () => {\n      const values = store.get(valueAtom)',
+    legacy: true,
     replacement: `    () => () => {\n      ${bump('handoff')}\n      const values = store.get(valueAtom)`,
+  },
+  {
+    name: 'handoff (kept)',
+    file: `${LIB}/client/hook/use-field-list.ts`,
+    anchor:
+      '    () => () => {\n      if (field.name in store.get(heldListRowsAtom)) {',
+    replacement: `    () => () => {\n      ${bump('handoff')}\n      if (field.name in store.get(heldListRowsAtom)) {`,
   },
   // The anchor stops before the closing parenthesis, so it matches the call
   // both before and after `prepare` took the form's `context` as well.

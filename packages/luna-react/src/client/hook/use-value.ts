@@ -8,14 +8,15 @@ import {
 } from '@luna-form/core'
 import { useSharedEntryAtom } from './use-entry-atom'
 import { valueEntryAtom } from '../lib/value-store'
-import { useAtom, useStore } from 'jotai'
-import { useCallback, useEffect, useRef, useEffectEvent } from 'react'
+import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   useHostEntry,
   useHostEntryReader,
   type RowEntry,
 } from './use-host-entry'
 import { useKeepsValue } from '../context/keep-value-context'
+import { useShownValueAtom } from './use-resolved-value'
 import { forgetReports, noteReport, takeEcho } from '../lib/late-echo'
 
 // What a field goes by when it looks at its host: its default, and what the
@@ -49,12 +50,25 @@ export function useValue(field: Field) {
 
   const skipNextOnChangeRef = useRef(false)
 
+  // Whether the control has yet to take in the value last put in the field: one
+  // it did not show already.
+  const isTakingRef = useRef(false)
+
   // What the host last put in this field that the field did not already hold,
   // waiting for `takeHostChange`. Boxed, so a change to nothing is still one.
   const hostChangeRef = useRef<Nullable<{ value: unknown }>>(null)
   const entryAtom = useSharedEntryAtom(valueEntryAtom, name)
-  const [value, setValue] = useAtom(entryAtom)
+  const setValue = useSetAtom(entryAtom)
   const store = useStore()
+
+  const [hasLookedAtom] = useState(() => atom(false))
+  const shownAtom = useShownValueAtom(field, hasLookedAtom)
+  const value = useAtomValue(shownAtom)
+
+  // A control takes a value in from its own effects, which run before this one.
+  useEffect(() => {
+    isTakingRef.current = false
+  }, [value])
 
   // The way out clears a field that does not keep its value (see `useInput`),
   // and in development React sends every field that way as it mounts, and back,
@@ -109,6 +123,7 @@ export function useValue(field: Field) {
     if (!deepEqual(store.get(entryAtom), held)) {
       if (!silent) {
         skipNextOnChangeRef.current = true
+        isTakingRef.current = !deepEqual(value, held)
       }
 
       // Not the echo of a change the field made: the latest one reaches the
@@ -193,7 +208,8 @@ export function useValue(field: Field) {
 
   useEffect(() => {
     onEntryChange({ found, listed, value: hostValue })
-  }, [found, hostValue, listed, field.defaultValue])
+    store.set(hasLookedAtom, true)
+  }, [found, hasLookedAtom, hostValue, listed, field.defaultValue, store])
 
   const shouldSkipOnChange = useCallback(() => {
     if (skipNextOnChangeRef.current) {
@@ -202,6 +218,8 @@ export function useValue(field: Field) {
     }
     return false
   }, [])
+
+  const isTakingValue = useCallback(() => isTakingRef.current, [])
 
   // A value this field reported to the host, which the host may hand back
   // later than the next one. See `isLateEcho`.
@@ -225,9 +243,11 @@ export function useValue(field: Field) {
   return {
     hostFound: found,
     hostValue,
+    isTakingValue,
     noteReported,
     setValue,
     shouldSkipOnChange,
+    shownAtom,
     takeHostChange,
     value,
   } as const
