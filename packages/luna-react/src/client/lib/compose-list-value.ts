@@ -1,4 +1,4 @@
-import { isObject, type Nullable } from '@luna-form/core'
+import { isObject, isValidValue, type Nullable } from '@luna-form/core'
 import { resolveValue } from './resolve-value'
 import type { MountedList } from './list-store'
 
@@ -61,7 +61,10 @@ export type ValueSources = {
  * 3. The value the list was mounted with, by the same stable-id path. Never
  *    the live value prop: the consumer compacts the array it is emitted, so
  *    after a row is removed from the middle it can no longer be indexed by
- *    stable id at all.
+ *    stable id at all. And only a blank, which goes back as the consumer wrote
+ *    it: the list put every other value in the atom as it mounted, so one that
+ *    is not there has been taken out since, by a rule that hid its field or by
+ *    the host.
  *
  * Returning `undefined` is an answer and not a failure: a leaf nobody has
  * filled in is worth `undefined`, and `composeListValue` writes it down.
@@ -81,11 +84,8 @@ function readLeaf(key: string, sources: ValueSources): unknown {
     return stored
   }
 
-  if (!initial) {
-    return undefined
-  }
-
-  return resolveValue(key, initial)
+  const opened = initial ? resolveValue(key, initial) : undefined
+  return isValidValue(opened) ? undefined : opened
 }
 
 /**
