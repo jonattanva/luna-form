@@ -117,6 +117,9 @@ kind hides, whether or not someone chose a kind by hand before.
 - **Rows it rewrites run theirs.** When a `value` assigns a list's rows, every
   field of a row that stays whose value the rows changed runs its events, and a
   new row's fields run theirs as they mount.
+- **An empty text empties it.** The target is left blank, whatever its
+  `defaultValue`. See
+  [When the default comes back](../fields/input.md#when-the-default-comes-back).
 
 #### Targeting a list
 
@@ -150,7 +153,7 @@ Points worth knowing:
 - **It assigns, it does not add.** The list ends up with the rows you gave it and nothing else; the values of the rows that went away are discarded. To append, send the current array plus the new element — the sender is the one that knows what is already there.
 - **`advanced.length` still applies.** A shorter array leaves the remainder standing and empty up to `min` and anything past `max` is dropped — the same clamp an initial `value` gets at mount, so a list holds the same rows however they arrived.
 - **Rows that survive keep their identity.** They are matched by position, so growing a list does not remount the rows already on screen, and a caret sitting in one of them stays put.
-- **A row that only carries some of the keys leaves the rest empty**, rather than keeping what the previous row in that position had.
+- **A row that only carries some of the keys leaves the rest empty**, rather than keeping what the previous row in that position had. A field that declares a `defaultValue` starts from it, as in a row added by hand, and so does one the row gives an empty text.
 - **Assigning what is already there does nothing.** No rebuild, and no report to the consumer. Deduplication is still the sender's job, though: this only recognises an assignment that matches the list as a whole, and by the time it does the event has already been raised.
 
 A **nested** list works the same way, reached with the relative syntax described in [Target Resolution in Lists](#target-resolution-in-lists). A field inside a row of `group` fills the `items` list in its own row with `"group/items"`; the plain name would not reach it, because once rendered a nested list is called by its path (`group.0.items`).
@@ -271,7 +274,8 @@ its rules decided as well; see below.
 
 A field that declares `advanced.keepValue: true` is put away rather than
 dropped: hiding it leaves what it held, showing it again gives it back, and the
-consumer is told nothing because nothing was taken.
+consumer is told nothing because nothing was taken. A blank comes back too: the
+field's `defaultValue` does not take its place.
 
 ```json
 {
@@ -457,8 +461,9 @@ value left to act on.
 ## When a change event runs at mount
 
 A `change` event does not only fire when the user edits the field. A field that
-mounts already holding something — either a `value` passed to the form or its
-own `defaultValue` — runs its `change` events **once**, at mount.
+mounts already holding something — a `value` passed to the form, its own
+`defaultValue`, or what a rule wrote in it before it appeared, as in a row a
+`value` adds — runs its `change` events **once**, at mount.
 
 This is usually what you want: a form reopened on saved data arrives with the
 same fields revealed, the same targets cleared and the same sources fetched as

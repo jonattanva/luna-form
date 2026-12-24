@@ -22,7 +22,7 @@ Luna Form's input fields inherit the standard logical properties available to al
 - **`name`** _(string, required)_: The unique identifier for the field in the form output.
 - **`type`** _(string, required)_: Evaluates the type of input to render (e.g., `"input/text"`, `"input/password"`).
 - **`label`** _(string, optional)_: The human-readable label shown to the user.
-- **`defaultValue`** _(any, optional)_: The initial value of the field when the form is mounted and no external value is provided. A value the form already holds for the field when it appears counts as one: the values of a row a [`value` event](../events/change.md#1-value-action-valueevent) adds to a list stay as they were given, whether or not the host hands them back. Once the host names such a field, it decides: a key it empties or leaves out brings the default back, as for any field.
+- **`defaultValue`** _(any, optional)_: What the field starts with when the form is mounted and no external value is provided. It is a start and nothing more: once a person empties the field, or a [`value` event](../events/change.md#1-value-action-valueevent) writes an empty text into it, the field stays empty, and that is what the form shows, checks and sends. See [When the default comes back](#when-the-default-comes-back).
 - **`description`** _(string | object, optional)_: Help text or extra context for the form field. Supports **Markdown** (specifically links).
   - Can be a direct string.
   - Or an object payload: `{ title: string, message: string, collapsed?: boolean }`.
@@ -32,6 +32,34 @@ Luna Form's input fields inherit the standard logical properties available to al
 - **`readonly`** _(boolean, optional)_: If `true`, the field's value is locked and cannot be modified by the user, but it is still submitted. The control renders disabled, the one lock every input component understands, and the form sends the value itself; a change the control sends anyway is not applied. A field that is both `readonly` and `disabled` is not submitted.
 - **`hidden`** _(boolean, optional)_: If `true`, the field is hidden from the user interface.
 - **`order`** _(number, optional)_: A numeric order determining the field's position relative to adjacent fields.
+
+### When the default comes back
+
+Emptying a field is an answer, and so is unpicking the last of its `chips`: the
+field stays empty. The host may hand that back as an empty text, as `null` or as
+no value at all, and none of them asks for the default.
+
+The default comes back when:
+
+- **The host takes the field's value away.** It hands no value for a field that
+  held one, or leaves out a blank it was holding as `''` or `null`: a reset, an
+  undo, a record swapped for another.
+- **The form opens or [starts over](../forms/submit.md#the-form-starts-over-on-a-successful-submit)**
+  and the host hands no value for the field. An empty text is none: a host that
+  stored one shows the default the next time.
+- **The field is shown again** after a rule hid it, unless it
+  [keeps its value](../events/change.md#keeping-a-value-through-a-hide).
+
+A value the form already holds for the field when it appears counts as one from
+the host: the values of a row a
+[`value` event](../events/change.md#1-value-action-valueevent) adds to a list
+stay as they were given, whether or not the host hands them back. Once the host
+names such a field, it decides.
+
+A definition that brings another default changes the fields still on the old one,
+and leaves alone any that somebody changed. A Yes/No has no empty state:
+[`select/active`](specialized-selectors.md#5-activebinary-selector-selectactive)
+left empty takes its default.
 
 ---
 

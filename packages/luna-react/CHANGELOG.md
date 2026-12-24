@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.1.10
+
+### Fixed
+
+- **A field with a `defaultValue` stays empty when a person empties it.** The
+  default came back as soon as the text was deleted: the form showed it again,
+  never found a `required` field blank, and sent a value the person had taken
+  out. A default is now where a field starts and nothing more. An emptied field
+  stays empty whether the host hands that back as `''`, as `null` or as no value,
+  and so does one a `value` rule writes an empty text into. The default comes
+  back when the host takes the field's value away, as on a reset, and when the
+  form starts over. A Yes/No left empty still takes its default. See
+  [docs/fields/input.md](docs/fields/input.md#when-the-default-comes-back).
+- **A field keeps what it holds when the host has nothing new to say.** One with
+  `keepValue`, shown again after a hide, went back to its `defaultValue`, or to a
+  `value` the host never changed, over what had been typed. `chips` with a
+  `defaultValue` lost what had been picked when the definition was built again
+  with the same default. See
+  [docs/events/change.md](docs/events/change.md#keeping-a-value-through-a-hide).
+- **A host may store an emptied field as `null` or drop its key.** Handed back,
+  that was taken as a change of the host's own: what the person had typed since
+  was lost, to a blank or to the `defaultValue`, and what a `state` rule had
+  shown for the empty field went away again. It is now read as the echo of the
+  blank the field reported. See
+  [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
+- **Removing a row leaves the rows below it as they were.** A row that moves up
+  answers to the name of the one that was there, and it took what the host still
+  held under it. In a form handed its `value` once, the row removed stayed and
+  the last one went, on screen and in what the form sent. With a host that drops
+  blank keys, the fields the next row had blank kept the removed row's values.
+  See [docs/fields/list.md](docs/fields/list.md#when-a-row-is-added-or-removed).
+- **A row added after removing another starts blank.** In a form handed its
+  `value` once, it came back with the values of the row that had been removed,
+  and so did a row a `value` rule assigned after assigning fewer. See
+  [docs/fields/list.md](docs/fields/list.md#when-a-row-is-added-or-removed).
+- **A host that answers late no longer mixes up the rows of a list.** What had
+  been typed in a row just added was lost when the host handed back the blank row
+  the list had reported. After removing a row and adding another, the new one
+  could take what had been typed in the one removed. What a list reports of its
+  rows is now remembered for every field in them, and the rows the host hands
+  back are told apart by what they hold, not only by how many there are. See
+  [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
+- **A list no longer reports what is gone from its rows.** Adding or removing a
+  row reports them all, and a field a rule had hidden, or one emptied in a host
+  that stores blanks as `null`, went out with the value the form opened with. The
+  host stored it again, and it came back on screen. See
+  [docs/fields/list.md](docs/fields/list.md#when-a-row-is-added-or-removed).
+- **The fields of a row a `value` rule adds run their change events on what the
+  row gave them.** In a form that holds its own values they ran them on their
+  `defaultValue`, and with no default they ran none, so what the given value
+  reveals stayed hidden. See
+  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+- **In development, a field holds what a rule wrote in it before it came on
+  screen.** Under `StrictMode` React takes a field off and on again as it mounts,
+  and one without `keepValue` came back with nothing: a field shown by the rule
+  that fills it was blank, and so were the rows a rule or an agent assigned to a
+  list of a single field, in a form that holds its own values. Production was not
+  affected.
+
 ## 0.1.9
 
 ### Fixed
