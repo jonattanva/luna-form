@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { inject } from './support/inject'
+import { captureValueChanges, lastEventFor } from './support/value-changes'
 
 // A list inside a row of another list, declared with `keepValue`, keeps what
 // its rows hold through a hide. Showing it again has to give the rows back on
@@ -195,6 +196,56 @@ for (const [form, path] of [
   })
 }
 
+// The rows a list opened with are the host's, and once a hide took them the host
+// was told they are gone: they are not the list's to come back with.
+test.describe(
+  'A nested list opened with rows that does not keep its value',
+  { tag: ['@e2e'] },
+  () => {
+    const opened = {
+      host: { nested: true },
+      ...JSON.parse(definition(false)),
+      value: {
+        field: [
+          { type: 'group', inner: [{ label: 'Name' }, { label: 'Phone' }] },
+        ],
+      },
+    }
+
+    test('comes back without them', async ({ page }) => {
+      await inject(page, JSON.stringify(opened))
+      await page.goto('/reactive')
+      await expect(labels(page)).toHaveCount(2)
+      await expect(labels(page).nth(1)).toHaveValue('Phone')
+
+      await chip(page, 'Text').click()
+      await expect(labels(page)).toHaveCount(0)
+
+      await chip(page, 'Group').click()
+      await expect(addInner(page)).toBeVisible()
+      await expect(labels(page)).toHaveCount(0)
+    })
+
+    // Every row is reported when one is added, and the list put away has none.
+    test('is reported without rows when another row is added', async ({
+      page,
+    }) => {
+      const changes = captureValueChanges(page)
+      await inject(page, JSON.stringify(opened))
+      await page.goto('/reactive')
+      await expect(labels(page)).toHaveCount(2)
+
+      await chip(page, 'Text').click()
+      await expect(labels(page)).toHaveCount(0)
+      await page.getByRole('button', { name: 'Add item' }).click()
+
+      await expect
+        .poll(() => lastEventFor(changes, 'field')?.value)
+        .toEqual([{ type: ['text'] }, {}])
+    })
+  }
+)
+
 // What the form sends, read off the request to the action: the page shows the
 // last answer until the new one renders.
 async function submitted(page: Page): Promise<unknown> {
@@ -313,6 +364,26 @@ test.describe(
           { type: ['group'], inner: [{ label: 'Email' }, { label: 'Phone' }] },
         ],
       })
+    })
+
+    // Every row is reported when one is added, the ones put away among them, as
+    // they were left.
+    test('when another row is added while it is hidden', async ({ page }) => {
+      const changes = captureValueChanges(page)
+      await groupWithRows(page, '/reactive')
+      await page.getByRole('button', { name: 'Remove Inside item 1' }).click()
+      await expect(labels(page)).toHaveCount(1)
+      await chip(page, 'Text').click()
+      await expect(shownLabels(page)).toHaveCount(0)
+
+      await page.getByRole('button', { name: 'Add item' }).click()
+      await expect
+        .poll(() => lastEventFor(changes, 'field')?.value)
+        .toEqual([{ type: ['text'], inner: [{ label: 'Phone' }] }, {}])
+
+      await chip(page, 'Group').nth(0).click()
+      await expect(shownLabels(page)).toHaveCount(1)
+      await expect(labels(page)).toHaveValue('Phone')
     })
 
     test('three levels down', async ({ page }) => {

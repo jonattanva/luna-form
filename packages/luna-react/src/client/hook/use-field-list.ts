@@ -506,26 +506,27 @@ export function useFieldList(
   }, [holdRows, items, keepsRows])
 
   // On the way out, leave what this list holds under its own name -- where a
-  // list above it already looks -- and only then stop answering.
+  // list above it already looks -- and only then stop answering. Nothing is
+  // left by one whose rows go with it: a rule hid it, or its leaves do not keep
+  // their values, and the rows would be there with nothing in them.
   //
-  // Being on screen and being able to answer are not the same thing. A
-  // collapsed row lives in <Activity mode="hidden">, which keeps its state but
-  // tears its effects down, so this list stops answering while the values it
-  // owns are still the live ones. Without the hand-off the list above falls
-  // back to the value the form was mounted with and re-emits that over
-  // everything typed since: the same loss this registry exists to prevent, one
-  // collapse later.
+  // Being on screen and being able to answer are not the same thing. A list a
+  // rule hides with `keepValue` is put away (see `PutAway`): it keeps its state
+  // but its effects are torn down, so it stops answering while the values it
+  // owns are still the live ones. Without the hand-off the list above would
+  // report its row without them.
   //
   // Children unmount before their parent, so a list two deep has already
   // handed its own value over by the time the list above reads it here.
   useEffect(
     () => () => {
-      const values = store.get(valueAtom)
-
-      setValues({
-        ...values,
-        [field.name]: computeListValue(itemsRef.current, values),
-      })
+      if (field.name in store.get(heldListRowsAtom)) {
+        const values = store.get(valueAtom)
+        setValues({
+          ...values,
+          [field.name]: computeListValue(itemsRef.current, values),
+        })
+      }
 
       reportMounted(undefined)
     },

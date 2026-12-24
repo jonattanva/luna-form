@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { captureValueChanges, lastEventFor } from './support/value-changes'
 import { inject } from './support/inject'
 
 test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
@@ -69,6 +70,17 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
       }]
     }`
   }
+
+  const text = (name: string, rest: object = {}) => ({
+    label: name,
+    name,
+    type: 'input/text',
+    ...rest,
+  })
+
+  const hidesOn = (when: string, target: string) => ({
+    change: [{ action: 'state', target, state: { hidden: true }, when }],
+  })
 
   const getSelect = (page: Page) => {
     return page
@@ -184,14 +196,10 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
   // under both phrasings -- which is exactly what the four above stopped
   // taking for granted.
 
-  // A row added reports every row of its list, and what a rule cleared in one
-  // is no part of that any more.
-  test('leaves what it cleared in a row gone when another row is added', async ({
-    page,
-  }) => {
-    const pets = {
-      host: { nested: true },
-      value: { pets: [{ kind: 'cat', note: 'Sleeps' }] },
+  // A dog has no note.
+  const pets = (host: object) =>
+    JSON.stringify({
+      host,
       sections: [
         {
           fields: [
@@ -200,29 +208,22 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
               name: 'pets',
               type: 'list',
               fields: [
-                {
-                  label: 'Kind',
-                  name: 'kind',
-                  type: 'input/text',
-                  event: {
-                    change: [
-                      {
-                        action: 'state',
-                        target: 'pets/note',
-                        state: { hidden: true },
-                        when: 'dog',
-                      },
-                    ],
-                  },
-                },
-                { label: 'Note', name: 'note', type: 'input/text' },
+                text('kind', { event: hidesOn('dog', 'pets/note') }),
+                text('note'),
               ],
             },
           ],
         },
       ],
-    }
-    await inject(page, JSON.stringify(pets))
+      value: { pets: [{ kind: 'cat', note: 'Sleeps' }] },
+    })
+
+  // A row added reports every row of its list, and what a rule cleared in one
+  // is no part of that any more.
+  test('leaves what it cleared in a row gone when another row is added', async ({
+    page,
+  }) => {
+    await inject(page, pets({ nested: true }))
     await page.goto('/reactive')
     const kind = page.locator('input[name="pets.0.kind"]')
     const petNote = page.locator('input[name="pets.0.note"]')
@@ -239,6 +240,24 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
     await added.fill('Mine')
     await expect(added).toHaveValue('Mine')
     await expect(petNote).toHaveValue('')
+  })
+
+  // The same before the host has heard of the clear: it still holds the note.
+  test('reports a row without what it cleared to a host that has yet to answer', async ({
+    page,
+  }) => {
+    const changes = captureValueChanges(page)
+    await inject(page, pets({ holdEcho: true, nested: true }))
+    await page.goto('/reactive')
+    const petNote = page.locator('input[name="pets.0.note"]')
+    await expect(petNote).toHaveValue('Sleeps')
+    await page.locator('input[name="pets.0.kind"]').fill('dog')
+    await expect(petNote).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect
+      .poll(() => lastEventFor(changes, 'pets')?.value)
+      .toEqual([{ kind: 'dog' }, {}])
   })
 
   test('keeps an input hidden by an explicit rule that declares keepValue', async ({
@@ -307,4 +326,219 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
     await fillHideShow(page, 'explicit', true, '')
     await expect(item(page)).toHaveValue(ITEM)
   })
+
+  // The rows go with what they held. Told of the values alone, the host was left
+  // with rows that hold nothing, and they came back with the list.
+  test('leaves no blank row of a list it hid, on screen or in the host', async ({
+    page,
+  }) => {
+    const changes = captureValueChanges(page)
+    await inject(page, definition('explicit', false))
+    await page.goto('/reactive')
+
+    await item(page).fill(ITEM)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    const second = page.locator('input[name="items.1.value"]')
+    await second.fill('another')
+    await expect(second).toHaveValue('another')
+
+    await choose(page, 'Hide')
+    await expect(item(page)).toHaveCount(0)
+    await expect
+      .poll(() =>
+        changes
+          .filter(({ value }) => value === undefined)
+          .map(({ name }) => name)
+      )
+      .toEqual(['items.0.value', 'items.1.value', 'items'])
+
+    await choose(page, 'Show')
+    await expect(item(page)).toHaveValue('')
+    await expect(second).toHaveCount(0)
+  })
+
+  // Groups with parts, which "off" hides, and a field of their own after them.
+  const groups = (groups: object[]) =>
+    JSON.stringify({
+      host: { nested: true },
+      sections: [
+        {
+          fields: [
+            text('mode', { event: hidesOn('off', 'groups') }),
+            {
+              label: 'Groups',
+              name: 'groups',
+              type: 'list',
+              advanced: { length: { min: 0 } },
+              fields: [
+                text('title'),
+                {
+                  label: 'Parts',
+                  name: 'parts',
+                  type: 'list',
+                  advanced: { length: { min: 0 } },
+                  fields: [text('part')],
+                },
+              ],
+            },
+            text('last'),
+          ],
+        },
+      ],
+      value: { groups, mode: 'on' },
+    })
+
+  // A host that writes a name into the rows it leads to would build again the
+  // ones it was told are gone, told of what they held after that.
+  test('reports the lists it hid from the inside out, after what they held', async ({
+    page,
+  }) => {
+    const changes = captureValueChanges(page)
+    await inject(
+      page,
+      groups([
+        { parts: [{ part: 'a' }], title: 'One' },
+        { parts: [], title: 'Two' },
+      ])
+    )
+    await page.goto('/reactive')
+    await expect(
+      page.locator('input[name="groups.0.parts.0.part"]')
+    ).toHaveValue('a')
+    await page.locator('input[name="mode"]').fill('off')
+    await expect(page.locator('input[name="groups.0.title"]')).toHaveCount(0)
+
+    // The second group has no parts, so there is no list of them to lose.
+    await expect
+      .poll(() => changes.map(({ name }) => name))
+      .toEqual([
+        'mode',
+        'groups.0.title',
+        'groups.0.parts.0.part',
+        'groups.1.title',
+        'groups.0.parts',
+        'groups',
+      ])
+  })
+
+  // The host puts back a record of its own, which has no groups. Told they are
+  // gone, it would take that for a change made in the form.
+  test('says nothing of rows the host has taken away itself', async ({
+    page,
+  }) => {
+    const changes = captureValueChanges(page)
+    await inject(page, groups([{ parts: [{ part: 'a' }], title: 'One' }]))
+    await page.goto('/reactive')
+    await expect(page.locator('input[name="groups.0.title"]')).toHaveValue(
+      'One'
+    )
+
+    await page.evaluate(
+      (written) =>
+        (
+          window as Window & {
+            __lunaWrite?: (values: Record<string, unknown>) => void
+          }
+        ).__lunaWrite?.(written),
+      { groups: [], mode: 'off' }
+    )
+    await expect(page.locator('input[name="mode"]')).toHaveValue('off')
+    await expect(page.locator('input[name="groups.0.title"]')).toHaveCount(0)
+    await expect(page.getByText('Groups')).toHaveCount(0)
+
+    await page.locator('input[name="last"]').fill('x')
+    await expect
+      .poll(() => changes.map(({ name, value }) => [name, value]))
+      .toEqual([['last', 'x']])
+  })
+
+  // Nobody changed anything: the host hands the form a record, and a rule finds
+  // on opening that part of it does not apply. In a row it used to answer with a
+  // clear, which a host that saves what it is told took for an edit.
+  test('says nothing of what a rule hides as the form opens', async ({
+    page,
+  }) => {
+    const changes = captureValueChanges(page)
+    await inject(
+      page,
+      JSON.stringify({
+        host: { nested: true },
+        sections: [
+          {
+            fields: [
+              text('mode', { event: hidesOn('off', 'extra') }),
+              text('extra'),
+              {
+                label: 'Pets',
+                name: 'pets',
+                type: 'list',
+                fields: [
+                  text('mode', { event: hidesOn('off', 'pets/note') }),
+                  text('note'),
+                ],
+              },
+              text('last'),
+            ],
+          },
+        ],
+        value: {
+          extra: 'E',
+          mode: 'off',
+          pets: [{ mode: 'off', note: 'N' }],
+        },
+      })
+    )
+    await page.goto('/reactive')
+    await expect(page.locator('input[name="pets.0.mode"]')).toHaveValue('off')
+    await expect(page.locator('input[name="extra"]')).toHaveCount(0)
+    await expect(page.locator('input[name="pets.0.note"]')).toHaveCount(0)
+
+    // The first thing the host hears of is the first thing a person does.
+    await page.locator('input[name="last"]').fill('x')
+    await expect
+      .poll(() => changes.map(({ name, value }) => [name, value]))
+      .toEqual([['last', 'x']])
+  })
+
+  // Nothing hid it, so nothing cleared it: it has yet to be on screen. The form
+  // has to hold its value all the same, or the first row added would tell the
+  // host it is gone.
+  for (const route of ['/', '/reactive']) {
+    test(`keeps in its row what a field hidden from the start holds, in ${route}`, async ({
+      page,
+    }) => {
+      const changes = captureValueChanges(page)
+      const pets = [{ code: 'A1', kind: 'dog' }, { kind: 'cat' }]
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            {
+              fields: [
+                {
+                  label: 'Pets',
+                  name: 'pets',
+                  type: 'list',
+                  advanced: { action: 'Add pet', preview: { label: 'code' } },
+                  fields: [text('kind'), text('code', { hidden: true })],
+                },
+              ],
+            },
+          ],
+          value: { pets },
+        })
+      )
+      await page.goto(route)
+      await expect(page.locator('input[name="pets.1.kind"]')).toHaveValue('cat')
+      await expect(page.locator('input[name="pets.0.code"]')).toHaveCount(0)
+
+      await page.getByRole('button', { name: 'Add pet' }).click()
+
+      await expect(page.locator('input[name="pets.2.kind"]')).toHaveCount(1)
+      await expect
+        .poll(() => lastEventFor(changes, 'pets')?.value)
+        .toEqual([...pets, {}])
+      await expect(page.getByText('A1')).toBeVisible()
+    })
+  }
 })
