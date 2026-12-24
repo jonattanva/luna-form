@@ -66,6 +66,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+// What the page keeps of a report, by `host.blank`. `undefined` is no key.
+function storedAs(blank: unknown, value: unknown): unknown {
+  const isBlank = value === '' || (Array.isArray(value) && value.length === 0)
+  if (!blank || !isBlank) {
+    return value
+  }
+  return blank === 'null' ? null : undefined
+}
+
 function childOf(container: Container, key: string): unknown {
   return Array.isArray(container) ? container[Number(key)] : container[key]
 }
@@ -178,7 +187,8 @@ export function ReactiveFormPreview() {
   // whose action does not accept what it is sent: `"answer"` answers a failure
   // and `"throw"` throws. `host.holdEcho` keeps each report back until a test
   // releases it through `window.__lunaEcho`, as a host whose store hands the
-  // value back a task later does.
+  // value back a task later does. `host.blank` is what it keeps for a field
+  // reported empty: `"null"`, or `"missing"` for no key at all.
   const { agent: offered, host, ...formProps } = form
 
   // A host whose form edits whichever item is open, as a settings panel does
@@ -249,6 +259,7 @@ export function ReactiveFormPreview() {
   const declared = host?.declared === true
   const clearOnSuccess = host?.clearOnSuccess === true
   const holdEcho = host?.holdEcho === true
+  const blank = host?.blank
 
   const formAction =
     host?.fail === 'throw'
@@ -281,12 +292,18 @@ export function ReactiveFormPreview() {
   // The reports `host.holdEcho` keeps back, oldest first.
   const heldRef = useRef<ValueChange[]>([])
 
-  function record(input: ValueChange) {
-    setValues((prev) =>
-      nested
-        ? writeNested(prev, input.name, input.value)
-        : { ...prev, [input.name]: input.value }
-    )
+  function record({ name, value }: ValueChange) {
+    const stored = storedAs(blank, value)
+    setValues((prev) => {
+      if (nested) {
+        return writeNested(prev, name, stored)
+      }
+      const next = { ...prev, [name]: stored }
+      if (blank && stored === undefined) {
+        delete next[name]
+      }
+      return next
+    })
   }
 
   function handleValueChange(input: ValueChange) {

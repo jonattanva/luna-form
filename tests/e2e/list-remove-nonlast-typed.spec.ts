@@ -13,24 +13,28 @@ import { inject } from './support/inject'
 // Rows typed in, not hydrated: a row filled from `value` never reports its
 // leaves, which is why `list-remove-nonlast-hydrated` does not see this.
 
-const ITEMS = JSON.stringify({
-  sections: [
-    {
-      fields: [
-        {
-          label: 'Items',
-          name: 'items',
-          type: 'list',
-          fields: [{ label: 'Value', name: 'value', type: 'input/text' }],
-        },
-      ],
-    },
-  ],
-})
+function itemsOf(value: Record<string, unknown> = {}) {
+  return JSON.stringify({
+    sections: [
+      {
+        fields: [
+          {
+            label: 'Items',
+            name: 'items',
+            type: 'list',
+            fields: [
+              { label: 'Value', name: 'value', type: 'input/text', ...value },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+}
 
 /** Three rows typed in: A, B and C, at positions 0, 1 and 2. */
-async function typeThreeRows(page: Page) {
-  await inject(page, ITEMS)
+async function typeThreeRows(page: Page, definition = itemsOf()) {
+  await inject(page, definition)
   await page.goto('/reactive')
   await expect(page.locator('input[name="items.0.value"]')).toBeVisible()
   const add = page.getByRole('button', { name: 'Add item' })
@@ -80,6 +84,23 @@ test.describe(
       await expect(payload).toContainText('"value": "A"')
       await expect(payload).toContainText('"value": "C"')
       await expect(payload).not.toContainText('"value": "B"')
+    })
+
+    test('should leave a row that moves up as empty as it was', async ({
+      page,
+    }) => {
+      await typeThreeRows(page, itemsOf({ defaultValue: 'auto' }))
+      await page.locator('input[name="items.1.value"]').fill('')
+
+      await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+
+      await expect(page.locator('input[name="items.0.value"]')).toHaveValue('')
+      await expect(page.locator('input[name="items.1.value"]')).toHaveValue('C')
+
+      const payload = await submit(page)
+      await expect(payload).toContainText('"value": ""')
+      await expect(payload).toContainText('"value": "C"')
+      await expect(payload).not.toContainText('"value": "auto"')
     })
   }
 )

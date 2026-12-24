@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { inject } from './support/inject'
+import { swap } from './support/render-counters'
 import { captureValueChanges, lastEventFor } from './support/value-changes'
 
 // A controlled host hands each report back through `value`: the echo of what
@@ -62,10 +63,26 @@ async function echo(page: Page): Promise<number> {
   return left
 }
 
-async function echoAll(page: Page) {
-  while ((await echo(page)) > 0) {
-    // Released one at a time, each read before the next.
+// Every report still held back, one at a time, with a `check` after each.
+async function echoAll(page: Page, check?: () => Promise<void>) {
+  let left = 1
+  while (left > 0) {
+    left = await echo(page)
+    await check?.()
   }
+}
+
+// The same for every report held back, handed at once.
+async function echoTogether(page: Page) {
+  const marker = `t${++releases}`
+  await page.evaluate((marker) => {
+    const host = window as Host
+    while ((host.__lunaEcho?.() ?? 0) > 0) {
+      // One update for all of them: the page draws once this is over.
+    }
+    host.__lunaWrite?.({ marker })
+  }, marker)
+  await expect(page.locator('input[name="marker"]')).toHaveValue(marker)
 }
 
 async function open(page: Page, definition: string) {
@@ -228,6 +245,173 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(input).toHaveValue('x')
   })
 
+  // Emptying a field is a report like any other, and the host hands it back the
+  // way it stores it: the empty text, `null`, no key at all, or a key with
+  // nothing in it, through `withDeclaredFields`. None of them asks for the
+  // default, and none takes away what was typed since.
+  for (const [stored, host] of [
+    ['an empty text', {}],
+    ['null', { blank: 'null' }],
+    ['no key', { blank: 'missing' }],
+    ['a key with nothing', { blank: 'missing', declared: true }],
+  ] as const) {
+    test(`leaves a field with a default empty when the host stores the clear as ${stored}`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        form(
+          [
+            {
+              defaultValue: 'x',
+              label: 'Label',
+              name: 'label',
+              type: 'input/text',
+            },
+          ],
+          host
+        )
+      )
+      const input = page.locator('input[name="label"]')
+      await input.fill('Ana')
+      await echoAll(page)
+      await input.fill('')
+      await echoAll(page)
+      await expect(input).toHaveValue('')
+
+      // Typing goes on, and the field can be emptied again.
+      await input.fill('Bob')
+      await echoAll(page)
+      await input.fill('')
+      await echoAll(page)
+      await expect(input).toHaveValue('')
+    })
+
+    test(`keeps what was typed after a clear the host hands back late as ${stored}`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        form(
+          [
+            {
+              defaultValue: 'x',
+              label: 'With a default',
+              name: 'filled',
+              type: 'input/text',
+            },
+            { label: 'Without one', name: 'plain', type: 'input/text' },
+          ],
+          host
+        )
+      )
+
+      for (const name of ['filled', 'plain']) {
+        const input = page.locator(`input[name="${name}"]`)
+        await input.fill('Ana')
+        await echoAll(page)
+        await input.fill('')
+        await input.fill('Bob')
+
+        // The host says the field is empty while it holds `Bob`.
+        await echo(page)
+        await expect(input).toHaveValue('Bob')
+
+        // Once it has caught up, what it puts in is its own again.
+        await echoAll(page)
+        await write(page, { [name]: 'Ana' })
+        await expect(input).toHaveValue('Ana')
+      }
+    })
+  }
+
+  test('leaves chips with a default unpicked when the host stores no key for them', async ({
+    page,
+  }) => {
+    const days = {
+      label: 'Days',
+      source: [{ label: 'Monday', value: 'mon' }],
+      type: 'chips',
+    }
+    await open(
+      page,
+      form(
+        [
+          { ...days, defaultValue: ['mon'], name: 'days' },
+          { ...days, name: 'twin' },
+        ],
+        { blank: 'missing' }
+      )
+    )
+    // Unpicked, picked and unpicked again, so the host has a key to let go of.
+    const monday = page.getByRole('button', { name: 'Monday' }).first()
+    for (let click = 0; click < 3; click++) {
+      await monday.click()
+      await echoAll(page)
+    }
+
+    await page.getByRole('button', { name: 'Submit', exact: true }).click()
+    await expect(page.getByText('Form submitted successfully')).toBeVisible()
+    const sent = JSON.parse(
+      (await page.locator('pre code').textContent()) ?? ''
+    )
+    expect(sent.days).toEqual(sent.twin)
+  })
+
+  // The definition can be built again while the host still owes its answers.
+  // That is none of them, and the field goes on waiting.
+  test('passes over a late echo after the definition was rebuilt', async ({
+    page,
+  }) => {
+    const days = (label: string) =>
+      form([
+        {
+          defaultValue: ['mon'],
+          label,
+          name: 'days',
+          source: [{ label: 'Monday', value: 'mon' }],
+          type: 'chips',
+        },
+      ])
+    await open(page, days('Before'))
+    const monday = page.getByRole('button', { name: 'Monday' })
+    await monday.click()
+    await monday.click()
+
+    await swap(page, JSON.parse(days('After')))
+    await expect(page.getByText('After')).toBeVisible()
+
+    // The host says nothing is picked, as it was between the two clicks.
+    await echo(page)
+    await page.getByRole('button', { name: 'Submit', exact: true }).click()
+    await expect(page.locator('pre code')).toContainText('"mon"')
+  })
+
+  test('puts a defaultValue back on a reset after the field was emptied', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      form([
+        {
+          defaultValue: 'x',
+          label: 'Label',
+          name: 'label',
+          type: 'input/text',
+        },
+      ])
+    )
+    const input = page.locator('input[name="label"]')
+    await expect(input).toHaveValue('x')
+
+    await input.fill('')
+    await echoAll(page)
+    await expect(input).toHaveValue('')
+
+    await page.getByRole('button', { name: 'Reset values' }).click()
+    await expect(input).toHaveValue('x')
+  })
+
   for (const nested of [false, true]) {
     test(`keeps every letter of a list row${nested ? ' in a nested host' : ''}`, async ({
       page,
@@ -345,6 +529,82 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(extra).toBeHidden()
   })
 
+  // A field somebody emptied is empty already, however the host stores that, so
+  // its answer takes nothing back from what a rule shows for an empty field.
+  test('keeps what a state rule shows for an empty field when the host stores the clear as null', async ({
+    page,
+  }) => {
+    const reveal = {
+      action: 'state',
+      state: { hidden: false },
+      target: 'extra',
+      when: { operator: 'empty' },
+    }
+    await open(
+      page,
+      form(
+        [
+          {
+            event: { change: [reveal] },
+            label: 'Label',
+            name: 'label',
+            type: 'input/text',
+          },
+          { hidden: true, label: 'Extra', name: 'extra', type: 'input/text' },
+        ],
+        { blank: 'null' }
+      )
+    )
+    const input = page.locator('input[name="label"]')
+    const extra = page.locator('input[name="extra"]')
+    await input.fill('Ana')
+    await echoAll(page)
+    await input.fill('')
+    await expect(extra).toBeVisible()
+    await echoAll(page)
+
+    // Written in once the host has answered: hidden by then, it would be gone.
+    await extra.fill('why')
+    await echoAll(page)
+    await expect(extra).toHaveValue('why')
+  })
+
+  // A field off the screen hears none of the host's answers, so what it said
+  // before does not tell them apart once it is back.
+  test('takes what the host put back while the field was hidden', async ({
+    page,
+  }) => {
+    const hide = {
+      action: 'state',
+      state: { hidden: true },
+      target: 'label',
+      when: 'hide',
+    }
+    await open(
+      page,
+      form([
+        {
+          event: { change: [hide] },
+          label: 'Mode',
+          name: 'mode',
+          type: 'input/text',
+        },
+        { label: 'Label', name: 'label', type: 'input/text' },
+      ])
+    )
+    const mode = page.locator('input[name="mode"]')
+    const input = page.locator('input[name="label"]')
+    await input.fill('a')
+    await input.fill('ab')
+    await mode.fill('hide')
+    await expect(input).toBeHidden()
+    await echoAll(page)
+
+    await write(page, { label: 'a' })
+    await mode.fill('show')
+    await expect(input).toHaveValue('a')
+  })
+
   // A host that keeps the rows as an array and puts an earlier one back -- an
   // undo -- is the host changing its mind about how many rows there are, the
   // way a field takes an undo to a value it held.
@@ -414,6 +674,85 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(rowKeys(page).nth(1)).toHaveValue('b')
   })
 
+  // The host puts back every row, and the ones that did not change are the
+  // same rows: a field emptied in one of them is no field to fill.
+  test('leaves empty what was emptied in a row when the host puts back another', async ({
+    page,
+  }) => {
+    const fields = [{ ...ROWS.fields[0], defaultValue: 'x' }]
+    await open(page, form([{ ...ROWS, fields }], SHAPED))
+    const add = page.getByRole('button', { name: 'Add item' })
+    await add.click()
+    await add.click()
+    await echoAll(page)
+    await rowKeys(page).nth(0).fill('')
+    await page.getByRole('button', { name: 'Remove Items item 2' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await echoAll(page)
+
+    await write(page, { items: [{ key: '' }, { key: 'b' }] })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await expect(rowKeys(page).nth(0)).toHaveValue('')
+    await expect(rowKeys(page).nth(1)).toHaveValue('b')
+  })
+
+  // A row that moves up reads the host under another name, and passes over the
+  // row the host still holds there. What the host writes after that is its own.
+  test('takes a value the host writes in a row that moved up beside equal ones', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], SHAPED))
+    for (const key of ['same', 'same', 'same']) {
+      await addRow(page, key)
+    }
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(2)
+    await echoAll(page)
+
+    await write(page, { items: [{ key: 'other' }, { key: 'same' }] })
+    await expect(rowKeys(page).nth(0)).toHaveValue('other')
+    await expect(rowKeys(page).nth(1)).toHaveValue('same')
+  })
+
+  // A host that writes its `value` inline hands a new record on every render,
+  // with the rows it always had.
+  test('goes on with its rows when the host hands again the ones it had', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], SHAPED))
+    const items = [{ key: 'a' }, { key: 'b' }]
+    await write(page, { items })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(rowKeys(page)).toHaveCount(2)
+
+    await write(page, { items: structuredClone(items) })
+    await expect(rowKeys(page).nth(0)).toHaveValue('b')
+    await expect(rowKeys(page).nth(1)).toHaveValue('')
+  })
+
+  // The same host after more changes than a list keeps waiting for an answer.
+  test('goes on with its rows after more changes than it remembers', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], SHAPED))
+    const items = [{ key: 'a' }, { key: 'b' }]
+    await write(page, { items })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    for (let added = 0; added < 33; added++) {
+      await page.getByRole('button', { name: 'Add item' }).click()
+      await page.getByRole('button', { name: 'Remove Items item 2' }).click()
+    }
+
+    await write(page, { items: structuredClone(items) })
+    await expect(rowKeys(page)).toHaveCount(1)
+    await expect(rowKeys(page)).toHaveValue('b')
+  })
+
   test('keeps the rows just added when the host catches up with an older count', async ({
     page,
   }) => {
@@ -430,6 +769,293 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
 
     await echoAll(page)
     await expect(rowKeys(page)).toHaveCount(2)
+  })
+
+  // What the list says of its rows it says of every field in them, and the host
+  // hands that back as late as anything else: blank, in a row just added.
+  for (const [title, host] of [
+    ['a record of names', {}],
+    ['rows with null for a blank', { blank: 'null', nested: true }],
+    ['rows with no key for a blank', { blank: 'missing', nested: true }],
+    ['rows with every field named', { ...SHAPED, blank: 'missing' }],
+  ] as const) {
+    test(`keeps what was typed in a row just added when the host answers, ${title}`, async ({
+      page,
+    }) => {
+      const fields = [{ ...ROWS.fields[0], defaultValue: 'x' }]
+      await open(page, form([{ ...ROWS, fields }], host))
+      await page.getByRole('button', { name: 'Add item' }).click()
+      await rowKeys(page).fill('a')
+
+      await echo(page)
+      await expect(rowKeys(page)).toHaveValue('a')
+      await echoAll(page)
+      await expect(rowKeys(page)).toHaveValue('a')
+    })
+  }
+
+  test('keeps what was typed in a field the host left out when it answers a row added before', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await write(page, { items: [{}] })
+    await expect(rowKeys(page)).toHaveCount(1)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await rowKeys(page).nth(0).fill('a')
+
+    // The list names every field of its rows, this one with nothing in it.
+    await echo(page)
+    await expect(rowKeys(page).nth(0)).toHaveValue('a')
+  })
+
+  // One row removed and one added leave as many as there were, so how many the
+  // host hands does not say which rows they are.
+  test('starts blank a row added after a removal when the host answers what was typed before', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await write(page, { items: [{ key: 'a' }, { key: 'b' }, { key: 'c' }] })
+    await expect(rowKeys(page)).toHaveCount(3)
+    await rowKeys(page).nth(0).fill('z')
+    await page.getByRole('button', { name: 'Remove Items item 3' }).click()
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(rowKeys(page)).toHaveCount(3)
+
+    await echo(page)
+    await expect(rowKeys(page).nth(2)).toHaveValue('')
+    await echoAll(page)
+    await expect(rowKeys(page)).toHaveCount(3)
+    await expect(rowKeys(page).nth(2)).toHaveValue('')
+  })
+
+  test('keeps out of a row just added what was typed in the one removed before', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await write(page, { items: [{ key: 'a' }] })
+    await expect(rowKeys(page)).toHaveCount(1)
+    const add = page.getByRole('button', { name: 'Add item' })
+    await add.click()
+    await rowKeys(page).nth(1).fill('x')
+    await rowKeys(page).nth(1).fill('xy')
+    await page.getByRole('button', { name: 'Remove Items item 2' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await add.click()
+
+    // The row that was added and removed, then `x` and `xy` in it.
+    for (let handed = 0; handed < 3; handed++) {
+      await echo(page)
+      await expect(rowKeys(page).nth(1)).toHaveValue('')
+    }
+    await echoAll(page)
+    await expect(rowKeys(page)).toHaveCount(2)
+    await expect(rowKeys(page).nth(1)).toHaveValue('')
+  })
+
+  // What the rows hold goes on changing once the list has reported them, and the
+  // host hands them back with that too.
+  test('keeps what was typed after a row was added and removed when the host answers', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await write(page, { items: [{}] })
+    await expect(rowKeys(page)).toHaveCount(1)
+    await rowKeys(page).fill('a')
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 2' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await rowKeys(page).fill('b')
+
+    await echoAll(page, () => expect(rowKeys(page)).toHaveValue('b'))
+  })
+
+  // The list says what a row that moves up holds twice, in the rows and by the
+  // name of each field, and a host with no key for a blank answers in two ways.
+  test('keeps every letter typed in a row that moved up when the host answers the removal', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await write(page, { items: [{ key: 'a' }, {}] })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await rowKeys(page).fill('b')
+    await rowKeys(page).fill('bc')
+
+    await echoAll(page, () => expect(rowKeys(page)).toHaveValue('bc'))
+  })
+
+  // The rows from before the removal and the ones after the addition are alike
+  // for all the host has said, so it may not have the second one yet.
+  test('keeps what was typed over a default in a row the host may not have yet', async ({
+    page,
+  }) => {
+    const fields = [{ ...ROWS.fields[0], defaultValue: 'x' }]
+    await open(page, form([{ ...ROWS, fields }], { nested: true }))
+    await write(page, { items: [{}, {}] })
+    await expect(rowKeys(page)).toHaveCount(2)
+    const add = page.getByRole('button', { name: 'Add item' })
+    await add.click()
+    await expect(rowKeys(page)).toHaveCount(3)
+    await echoAll(page)
+    await rowKeys(page).nth(0).fill('a')
+    await page.getByRole('button', { name: 'Remove Items item 2' }).click()
+    await expect(rowKeys(page)).toHaveCount(2)
+    await add.click()
+    await expect(rowKeys(page)).toHaveCount(3)
+    await rowKeys(page).nth(1).fill('b')
+
+    await echoAll(page, () => expect(rowKeys(page).nth(1)).toHaveValue('b'))
+  })
+
+  // An answer that leaves a field as it was is one the field never hears of. The
+  // same value handed once the field holds another is not that answer any more:
+  // it is the host refusing the change. Before the list is answered, it is.
+  const PICKS = {
+    ...ROWS,
+    fields: [
+      {
+        label: 'Days',
+        name: 'days',
+        source: [
+          { label: 'Monday', value: 'mon' },
+          { label: 'Tuesday', value: 'tue' },
+        ],
+        type: 'chips',
+      },
+    ],
+  }
+  const PICKED = [{ days: ['mon'] }]
+  const isPicked = /bg-violet-600/
+
+  test('takes back a pick the host refuses in a list a row was added to', async ({
+    page,
+  }) => {
+    await open(page, form([PICKS], { nested: true }))
+    await write(page, { items: PICKED })
+    const tuesday = page.getByRole('button', { name: 'Tuesday' })
+    await expect(tuesday).toHaveCount(1)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(tuesday).toHaveCount(2)
+    await echoAll(page)
+    await tuesday.first().click()
+    await expect(tuesday.first()).toHaveClass(isPicked)
+
+    await write(page, { items: [...PICKED, {}] })
+    await expect(tuesday.first()).not.toHaveClass(isPicked)
+  })
+
+  test('keeps a pick made before the host answers a row added', async ({
+    page,
+  }) => {
+    await open(page, form([PICKS], { nested: true }))
+    await write(page, { items: PICKED })
+    const tuesday = page.getByRole('button', { name: 'Tuesday' })
+    await expect(tuesday).toHaveCount(1)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(tuesday).toHaveCount(2)
+    await tuesday.first().click()
+    await expect(tuesday.first()).toHaveClass(isPicked)
+
+    // The rows as the list reported them, copied, which is all the host has
+    // heard of so far.
+    await write(page, { items: [...PICKED, {}] })
+    await expect(tuesday.first()).toHaveClass(isPicked)
+  })
+
+  test('takes back what a rule wrote in a row just added when the host refuses it', async ({
+    page,
+  }) => {
+    const copy = { action: 'value', value: { 'items/copy': '{value}' } }
+    const fields = [
+      { ...ROWS.fields[0], event: { change: [copy] } },
+      { label: 'Copy', name: 'copy', type: 'input/text' },
+    ]
+    await open(page, form([{ ...ROWS, fields }], { nested: true }))
+    const add = page.getByRole('button', { name: 'Add item' })
+    await add.click()
+    await add.click()
+    // Both rows heard of, and stored without what they hold nothing in.
+    await write(page, { items: [{}, {}] })
+    const copied = page.locator('input[name="items.0.copy"]')
+    await rowKeys(page).nth(0).fill('a')
+    await expect(copied).toHaveValue('a')
+
+    await write(page, { items: [{ copy: '', key: 'a' }, {}] })
+    await expect(copied).toHaveValue('')
+  })
+
+  test('keeps rows alike apart once the host catches up with a removal and an addition', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await write(page, { items: [{ key: '' }, { key: '' }] })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(rowKeys(page)).toHaveCount(2)
+    await echoTogether(page)
+
+    await rowKeys(page).nth(1).fill('a')
+    await rowKeys(page).nth(1).fill('ab')
+    await echo(page)
+    await expect(rowKeys(page).nth(0)).toHaveValue('')
+    await echoAll(page)
+    await expect(rowKeys(page).nth(0)).toHaveValue('')
+    await expect(rowKeys(page).nth(1)).toHaveValue('ab')
+
+    // The host has caught up, so what it writes is its own.
+    await write(page, { items: [{ key: 'h' }, { key: 'ab' }] })
+    await expect(rowKeys(page).nth(0)).toHaveValue('h')
+  })
+
+  test('brings the only row back when the host keeps no key for an empty list', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { blank: 'missing', nested: true }))
+    await write(page, { items: [{ key: 'a' }] })
+    await expect(rowKeys(page)).toHaveCount(1)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(0)
+    await echoAll(page)
+
+    await write(page, { items: [{ key: 'a' }] })
+    await expect(rowKeys(page)).toHaveValue('a')
+  })
+
+  // An undo and what the host makes of it, one after the other. The list takes
+  // the rows of the first some tasks before it has them on screen, and how many
+  // depends on the browser, so the second is tried after each.
+  test('takes what the host writes in a row it has only just put back', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], SHAPED))
+    for (const tasks of [1, 2, 3, 4]) {
+      await write(page, { items: [{ key: 'a' }] })
+      await expect(rowKeys(page)).toHaveCount(1)
+
+      const last = `b${tasks}`
+      await page.evaluate(
+        async ({ last, tasks }) => {
+          const put = (key: string) =>
+            (window as Host).__lunaWrite?.({ items: [{ key: 'a' }, { key }] })
+          put('b')
+          for (let passed = 0; passed < tasks; passed++) {
+            await new Promise((resolve) => {
+              const { port1, port2 } = new MessageChannel()
+              port1.onmessage = resolve
+              port2.postMessage(null)
+            })
+          }
+          put(last)
+        },
+        { last, tasks }
+      )
+      await expect(rowKeys(page).nth(1)).toHaveValue(last)
+    }
   })
 
   test('adds after the rows the host kept once it took some away', async ({
@@ -455,37 +1081,39 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     expect(lastEventFor(events, 'items.1.key')?.value).toBe('z')
   })
 
+  // Two groups with a list of parts in each: A with one, and B with two.
+  function groups(host: Record<string, unknown>) {
+    return JSON.stringify({
+      host: { holdEcho: true, ...host },
+      sections: [
+        {
+          fields: [
+            {
+              fields: [
+                { label: 'Title', name: 'title', type: 'input/text' },
+                { ...ROWS, label: 'Parts', name: 'parts' },
+              ],
+              label: 'Groups',
+              name: 'groups',
+              type: 'list',
+            },
+            MARKER,
+          ],
+        },
+      ],
+      value: {
+        groups: [
+          { parts: [{ key: 'a1' }], title: 'A' },
+          { parts: [{ key: 'b1' }, { key: 'b2' }], title: 'B' },
+        ],
+      },
+    })
+  }
+
   test('keeps the rows of a list in a row that moved up before the host answers', async ({
     page,
   }) => {
-    await open(
-      page,
-      JSON.stringify({
-        host: { holdEcho: true, ...SHAPED },
-        sections: [
-          {
-            fields: [
-              {
-                fields: [
-                  { label: 'Title', name: 'title', type: 'input/text' },
-                  { ...ROWS, label: 'Parts', name: 'parts' },
-                ],
-                label: 'Groups',
-                name: 'groups',
-                type: 'list',
-              },
-              MARKER,
-            ],
-          },
-        ],
-        value: {
-          groups: [
-            { parts: [{ key: 'a1' }], title: 'A' },
-            { parts: [{ key: 'b1' }, { key: 'b2' }], title: 'B' },
-          ],
-        },
-      })
-    )
+    await open(page, groups(SHAPED))
     const parts = page.locator('input[name^="groups.0.parts."]')
     await expect(parts).toHaveCount(1)
 
@@ -498,5 +1126,138 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
 
     await echoAll(page)
     await expect(parts).toHaveCount(2)
+  })
+
+  // A record of names has a list under its own once it adds a row, and hands
+  // that back apart from the groups. Until then it still has A's parts there.
+  test('keeps the rows of a list in a row that moved up while the host has the ones before', async ({
+    page,
+  }) => {
+    await open(page, groups({}))
+    const parts = page.locator('input[name^="groups.0.parts."]')
+    const add = page.getByRole('button', { name: 'Add item' }).first()
+    await add.click()
+    await add.click()
+    await expect(parts).toHaveCount(3)
+    await echoAll(page)
+
+    await page.getByRole('button', { name: 'Remove Groups item 1' }).click()
+    await expect(page.locator('input[name$=".title"]')).toHaveCount(1)
+    await echo(page)
+    await expect(parts).toHaveCount(2)
+    await echoAll(page)
+    await expect(parts).toHaveCount(2)
+    await expect(parts.nth(1)).toHaveValue('b2')
+  })
+
+  test('keeps what was typed in a list of a row that moved up when the host answers the row', async ({
+    page,
+  }) => {
+    await open(page, groups({ nested: true }))
+    const parts = page.locator('input[name^="groups.0.parts."]')
+    await page.getByRole('button', { name: 'Remove Groups item 1' }).click()
+    await expect(parts).toHaveCount(2)
+    await parts.nth(1).fill('b2 and more')
+
+    // The host hands B with the parts it had when A was removed.
+    await echo(page)
+    await expect(parts.nth(1)).toHaveValue('b2 and more')
+    await echoAll(page)
+    await expect(parts.nth(1)).toHaveValue('b2 and more')
+  })
+
+  // What the outer list says of its rows goes down to the lists inside them.
+  test('keeps a pick in a list inside a row made before the host answers another row added', async ({
+    page,
+  }) => {
+    const outer = {
+      fields: [PICKS],
+      label: 'Groups',
+      name: 'groups',
+      type: 'list',
+    }
+    await open(page, form([outer], { nested: true }))
+    await write(page, { groups: [{ items: PICKED }] })
+    const tuesday = page.getByRole('button', { name: 'Tuesday' }).first()
+    await expect(tuesday).toBeVisible()
+    await page.getByRole('button', { name: 'Add item' }).last().click()
+    await expect(
+      page.getByRole('button', { name: /^Remove Groups/ })
+    ).toHaveCount(2)
+    await tuesday.click()
+    await expect(tuesday).toHaveClass(isPicked)
+
+    await write(page, { groups: [{ items: PICKED }, {}] })
+    await expect(tuesday).toHaveClass(isPicked)
+  })
+
+  test('keeps what is left of a list in a row that moved up when the host answers the row', async ({
+    page,
+  }) => {
+    await open(page, groups({ nested: true }))
+    const parts = page.locator('input[name^="groups.0.parts."]')
+    await page.getByRole('button', { name: 'Remove Groups item 1' }).click()
+    await expect(parts).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Parts item 1' }).click()
+    await expect(parts).toHaveCount(1)
+
+    // The host hands B with the two parts it had when A was removed.
+    await echo(page)
+    await expect(parts).toHaveValue('b2')
+    await echoAll(page)
+    await expect(parts).toHaveCount(1)
+    await expect(parts).toHaveValue('b2')
+  })
+
+  test('keeps out of a group the part of the one removed above it when the host answers', async ({
+    page,
+  }) => {
+    await open(page, groups({}))
+    const titles = page.locator('input[name$=".title"]')
+    const parts = page.locator('input[name^="groups.1.parts."]')
+    const add = page.getByRole('button', { name: 'Add item' })
+    const remove = page.getByRole('button', { name: 'Remove Groups item 2' })
+    await add.last().click()
+    await expect(titles).toHaveCount(3)
+    await add.last().click()
+    await expect(titles).toHaveCount(4)
+    await remove.click()
+    await expect(titles).toHaveCount(3)
+    await echo(page)
+    await add.nth(1).click()
+    await expect(parts).toHaveCount(1)
+    await remove.click()
+    await expect(titles).toHaveCount(2)
+    await add.last().click()
+    await expect(titles).toHaveCount(3)
+
+    await echoAll(page, () => expect(parts).toHaveCount(0))
+  })
+
+  // While the host can hold one group or another alike, it says nothing of the
+  // parts in them.
+  test('keeps a part out of its group once removed when the host answers groups alike', async ({
+    page,
+  }) => {
+    await open(page, groups({ nested: true }))
+    const blank = { parts: [{ key: '' }], title: '' }
+    await write(page, { groups: [blank, blank] })
+    const titles = page.locator('input[name$=".title"]')
+    const parts = page.locator('input[name^="groups.0.parts."]')
+    const add = page.getByRole('button', { name: 'Add item' })
+    await expect(titles.first()).toHaveValue('')
+    await add.last().click()
+    await expect(titles).toHaveCount(3)
+    await page.getByRole('button', { name: 'Remove Groups item 1' }).click()
+    await expect(titles).toHaveCount(2)
+    await add.last().click()
+    await expect(titles).toHaveCount(3)
+    await add.first().click()
+    await expect(parts).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Parts item 2' }).click()
+    await expect(parts).toHaveCount(1)
+    await add.nth(1).click()
+
+    await echoAll(page, () => expect(parts).toHaveCount(1))
   })
 })

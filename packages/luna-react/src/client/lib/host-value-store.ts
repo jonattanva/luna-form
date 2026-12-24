@@ -50,6 +50,9 @@ export function readHostEntry(entry: unknown): HostEntry {
  */
 export type HeldHostValue = Readonly<{ value: unknown }>
 
+/** What is read for a field in a row the host's record does not have. */
+export const NO_ROW: HeldHostValue = { value: MISSING }
+
 type Store = ReturnType<typeof createStore>
 
 type Node = {
@@ -94,7 +97,7 @@ export function readHostValue(store: Store, name: string): unknown {
  * Keyed by the name the record actually uses -- the POSITIONAL one. A leaf
  * inside a list is named after its row's stable id, and the two diverge the
  * moment a non-tail row is removed, so the caller translates before it asks.
- * See `ListPathContext`.
+ * See `HostPathContext`.
  *
  * One per name and store, so two readers of a name share it, and let go when
  * its last reader unmounts: kept for the life of the page instead, ten
@@ -207,9 +210,9 @@ function at(value: unknown, key: string): unknown {
   return entry.found ? entry.value : MISSING
 }
 
-// Every entry under a part of the record that is not what it was. A part that
-// is the same value is skipped whole, which is what keeps a write that touches
-// one key from walking the rest.
+// Every entry under a part of the record that is not what it was, a list's
+// before the ones in its rows. A part that is the same value is skipped whole,
+// which is what keeps a write that touches one key from walking the rest.
 function collect(node: Node, previous: unknown, next: unknown): Node[] {
   if (Object.is(previous, next)) {
     return []

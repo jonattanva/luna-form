@@ -32,6 +32,13 @@ const sections = [
         description: 'Issued as {value}.',
       },
       {
+        // The host passes it empty below, which is no value to start from.
+        label: 'Nickname',
+        name: 'nickname',
+        type: 'input/text',
+        defaultValue: 'guest',
+      },
+      {
         // Disabled, so its source is never fetched: the object the host
         // passes below is its only option, and the saved choice still reads.
         label: 'Country',
@@ -70,6 +77,7 @@ const context = {
 const value = {
   code: 'LF-0042',
   country: { label: 'Colombia', value: 'co' },
+  nickname: '',
 }
 
 export default function ServerPage() {

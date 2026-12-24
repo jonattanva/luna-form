@@ -1,9 +1,14 @@
-import { holdValue, isValidValue, type Field } from '@luna-form/core'
+import { hasOwn, holdValue, isValidValue, type Field } from '@luna-form/core'
 import { deepEqual } from 'fast-equals'
 import { useSetAtom, useStore } from 'jotai'
 import { use, useCallback, useEffect, useRef } from 'react'
 import { ListPathContext } from '../context/list-path-context'
-import { dropRuleCause, findRuleCause, ruleCauseAtom } from '../lib/value-store'
+import {
+  dropRuleCause,
+  findRuleCause,
+  ruleCauseAtom,
+  valueAtom,
+} from '../lib/value-store'
 import { useHostEntryReader } from './use-host-entry'
 import type { InputCoreProps, useInputCore } from './use-input-core'
 import type { InputStrategies } from '../component/input-strategies'
@@ -110,11 +115,17 @@ export function useReplayedChangeEvents(
       }
 
       const { found, value: hostValue } = readHostEntry()
-      const held = found ? hostValue : undefined
-      openedRef.current ??= { value: held }
+      const handed = found ? hostValue : undefined
+      openedRef.current ??= { value: handed }
 
-      const hasInitialSource = found || isValidValue(field.defaultValue)
-      if (!hasInitialSource) {
+      // What the host hands the field, held the way the field holds it so the
+      // events fired at mount see the same shape as the ones fired once the
+      // user has typed. Without it, what the field holds by now: its default,
+      // or what a rule wrote in it before it came on screen.
+      const values = store.get(valueAtom)
+      const held = hasOwn(values, field.name) ? values[field.name] : undefined
+      const opening = isValidValue(handed) ? holdValue(field, handed) : held
+      if (!isValidValue(opening)) {
         return
       }
 
@@ -123,20 +134,7 @@ export function useReplayedChangeEvents(
         return
       }
 
-      const resolvedValue = found ? hostValue : undefined
-
-      // Held the way the field holds it, so the events fired at mount see the
-      // same shape as the ones fired once the user has typed.
-      const hydratedValue = holdValue(
-        field,
-        isValidValue(resolvedValue) ? resolvedValue : field.defaultValue
-      )
-
-      if (!isValidValue(hydratedValue)) {
-        return
-      }
-
-      if (!isInitialReady(field, hydratedValue, data)) {
+      if (!isInitialReady(field, opening, data)) {
         return
       }
 
@@ -149,8 +147,10 @@ export function useReplayedChangeEvents(
         return
       }
 
-      const selected = buildInitialSelected(hydratedValue, data, entity)
-      const source = deepEqual(held, openedRef.current.value) ? 'mount' : 'host'
+      const selected = buildInitialSelected(opening, data, entity)
+      const source = deepEqual(handed, openedRef.current.value)
+        ? 'mount'
+        : 'host'
       const cause: ValueCause = inherited ?? {
         name: translateListPath(field.name),
         source,

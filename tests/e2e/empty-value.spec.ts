@@ -1,4 +1,10 @@
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test'
+import {
+  expect,
+  test,
+  type ConsoleMessage,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 import { inject } from './support/inject'
 
 // A form can be filled from the outside. Whether it can be EMPTIED from the
@@ -98,15 +104,19 @@ test.describe('Emptying a field from the value prop', { tag: ['@e2e'] }, () => {
 
 type ValueChange = { name: string; value: unknown }
 
+type Host = Window & {
+  __lunaWrite?: (values: Record<string, unknown>) => void
+}
+
 // The same two rules inside a list's rows, for a host that keeps the shape the
 // form declares -- `field` an array of row objects -- and drops a key when the
 // field under it is reported empty, which is what a store that only holds what
 // was written does. Such a host passes its record through `withDeclaredFields`,
 // and that has to reach every row, including a field a row takes from
 // `definition` through a `$ref`. See `writeNested` in the /reactive page.
-function rowsWith(value: string): string {
+function rowsWith(value: string, blank = 'missing'): string {
   return `{
-    "host": { "nested": true, "declared": true },
+    "host": { "nested": true, "declared": true, "blank": "${blank}" },
     "value": ${value},
     "definition": {
       "key": { "label": "Key", "name": "key", "type": "input/text" }
@@ -164,10 +174,10 @@ test.describe(
   'Emptying a list row from the value prop',
   { tag: ['@e2e'] },
   () => {
-    // Removing a row that is not the last moves every row below it up, and each
-    // moved row reads its new position in the record the host still holds from
-    // before the removal: the row it replaced. The host's answer has to name the
-    // fields the moved row does not have, or nothing takes that value back.
+    // Removing a row that is not the last moves every row below it up, and the
+    // record the host still holds from before the removal has the row it
+    // replaced at its new position. A field the moved row left blank takes
+    // nothing from it.
     test('should keep a row empty when a row above it is removed', async ({
       page,
     }) => {
@@ -227,5 +237,62 @@ test.describe(
       await expect(key).toHaveValue('')
       await expect(note).toHaveValue('')
     })
+
+    // A field nobody touched goes back as the host stored it: a blank it holds
+    // is not the same as one it never had, for a rule that fills in what is
+    // missing.
+    test('should report a blank the way the host holds it when a row is added', async ({
+      page,
+    }) => {
+      const reports = captureRows(page)
+      const row = { key: '', label: 'First', note: null }
+      await inject(page, rowsWith(JSON.stringify({ field: [row] })))
+      await page.goto('/reactive')
+      await expect(page.locator('input[name="field.0.label"]')).toHaveValue(
+        'First'
+      )
+
+      await page.getByRole('button', { name: 'Add field' }).click()
+      await expect.poll(() => reports.at(-1)?.[0]).toEqual(row)
+    })
+
+    // A row added reports every row of the list, and what a row opened with is
+    // no part of that once it is gone from it: the person emptied the field, and
+    // the host stores the blank as `null`, or the host took the value back.
+    for (const [how, take] of [
+      ['emptied', (key: Locator) => key.fill('')],
+      [
+        'taken back',
+        (key: Locator) =>
+          key.evaluate(() => {
+            ;(window as Host).__lunaWrite?.({ field: [{ label: 'First' }] })
+          }),
+      ],
+    ] as const) {
+      test(`should not bring back what was ${how} in a row when another is added`, async ({
+        page,
+      }) => {
+        const reports = captureRows(page)
+        await inject(
+          page,
+          rowsWith(
+            `{ "field": [{ "label": "First", "key": "first" }] }`,
+            'null'
+          )
+        )
+        await page.goto('/reactive')
+        const key = page.locator('input[name="field.0.key"]')
+        await expect(key).toHaveValue('first')
+        await take(key)
+        await expect(key).toHaveValue('')
+
+        await page.getByRole('button', { name: 'Add field' }).click()
+        await page.locator('input[name="field.1.key"]').fill('second')
+        await page.getByRole('button', { name: 'Add field' }).click()
+
+        await expect.poll(() => keysOf(reports.at(-1))).toEqual(['second'])
+        await expect(key).toHaveValue('')
+      })
+    }
   }
 )
