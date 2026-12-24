@@ -40,7 +40,9 @@ type Items = readonly number[]
  *
  * `noteRows` keeps the rows each time the list reports more or fewer, and
  * `takeRows` the ones it takes from the host. Until the host hands back the
- * last ones reported (`isBehind`), how many it holds is not its own word.
+ * last ones reported (`isBehind`), how many it holds is not its own word. A
+ * host that does not listen (`isHeard`) is told of none, and has none to hand
+ * back.
  *
  * `readOwn` reads what the rows named hold now.
  */
@@ -49,12 +51,13 @@ export function useHostRows(
   items: Items,
   options: Readonly<{
     heldItemsAtom: PrimitiveAtom<Items>
+    isHeard: boolean
     max: number
     min: number
     readOwn: (items: Items) => ListRows
   }>
 ) {
-  const { heldItemsAtom, min, max, readOwn } = options
+  const { heldItemsAtom, isHeard, min, max, readOwn } = options
   const store = useStore()
 
   const hostPath = use(HostPathContext)
@@ -89,19 +92,22 @@ export function useHostRows(
   // The rows the host last handed.
   const seenRowsRef = useRef<ListRows>(null)
 
-  const noteRows = useCallback((previous: RowsReport, next: RowsReport) => {
-    ownItemsRef.current = next.items
-    if (previous.items.length === next.items.length) {
-      return
-    }
-    const unechoed = unechoedRef.current
-    const latest = unechoed.pop() ?? {
-      items: previous.items,
-      rows: seenRowsRef.current ?? [],
-    }
-    rememberReport(unechoed, { ...latest, until: previous.rows })
-    rememberReport(unechoed, next)
-  }, [])
+  const noteRows = useCallback(
+    (previous: RowsReport, next: RowsReport) => {
+      ownItemsRef.current = next.items
+      if (!isHeard || previous.items.length === next.items.length) {
+        return
+      }
+      const unechoed = unechoedRef.current
+      const latest = unechoed.pop() ?? {
+        items: previous.items,
+        rows: seenRowsRef.current ?? [],
+      }
+      rememberReport(unechoed, { ...latest, until: previous.rows })
+      rememberReport(unechoed, next)
+    },
+    [isHeard]
+  )
 
   const takeRows = useCallback(
     (next: Items) => {

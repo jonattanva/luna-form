@@ -242,6 +242,9 @@ echo. What is remembered of a field is what it reports itself, what another
 field's [`value` action](events/change.md) writes into it, and what its list
 reports, which names every field of every row each time one is added or removed.
 
+A host that passes no `onValueChange` is told of nothing, so it has nothing to
+catch up with: what it hands is always its own.
+
 A [`list`](fields/list.md#when-the-host-puts-rows-back) reads the rows the host
 hands it by the same rule. It remembers the rows it had each time one was added
 or removed, and tells which of those the host is handing back by how many there

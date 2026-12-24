@@ -266,6 +266,7 @@ export function useFieldList(
     takeRows,
   } = useHostRows(field.name, items, {
     heldItemsAtom,
+    isHeard: onValueChange !== undefined,
     max,
     min,
     readOwn: (own) => computeListValue(own, store.get(valueAtom)),

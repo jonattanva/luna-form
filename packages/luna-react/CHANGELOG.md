@@ -36,6 +36,11 @@
   host handed back in turn, and letters typed over it meanwhile were lost. What
   a rule writes in a field is now remembered as what the field reports itself
   is. See [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
+- **A host that passes no `onValueChange` can change how many rows a list has.**
+  After a rule or an agent had given the list its rows, the number the form had
+  opened with was taken for a late answer: an empty list did not empty it, and a
+  single row came in over the first one and left the rest. See
+  [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
 - **The header of a row shows what the row holds now.** It went on showing the
   text the form opened with after a rule had hidden the field or the host had
   taken the value away, and in a list with a `max`, a row added could show the
