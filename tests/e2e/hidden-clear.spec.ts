@@ -538,7 +538,9 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
       await expect
         .poll(() => lastEventFor(changes, 'pets')?.value)
         .toEqual([...pets, {}])
-      await expect(page.getByText('A1')).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: 'Collapse A1 (Pets 1)' })
+      ).toBeVisible()
     })
   }
 })
