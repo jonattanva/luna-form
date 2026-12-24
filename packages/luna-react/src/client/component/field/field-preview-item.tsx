@@ -43,7 +43,6 @@ function previewLabels(
 export function FieldPreviewItem({
   className,
   dateFormat,
-  initialValue,
   lang,
   name,
   options,
@@ -52,14 +51,13 @@ export function FieldPreviewItem({
 }: Readonly<{
   className?: string
   dateFormat?: DateFormat
-  initialValue?: unknown
   lang?: string
   name?: string
   options?: Array<Option | string>
   separator?: boolean
   staticLabel?: string
 }>) {
-  const value = useResolvedValue(name ?? '', initialValue)
+  const value = useResolvedValue(name ?? '')
 
   // One entry for a text, one per selected option for a field with options,
   // and the same markup for both: a dot before each one but the first of the

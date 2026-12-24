@@ -8,14 +8,15 @@ import {
 } from '@luna-form/core'
 import { useSharedEntryAtom } from './use-entry-atom'
 import { valueEntryAtom } from '../lib/value-store'
-import { useAtom, useStore } from 'jotai'
-import { useCallback, useEffect, useRef, useEffectEvent } from 'react'
+import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   useHostEntry,
   useHostEntryReader,
   type RowEntry,
 } from './use-host-entry'
 import { useKeepsValue } from '../context/keep-value-context'
+import { useShownValueAtom } from './use-resolved-value'
 import { forgetReports, noteReport, takeEcho } from '../lib/late-echo'
 
 // What a field goes by when it looks at its host: its default, and what the
@@ -53,8 +54,12 @@ export function useValue(field: Field) {
   // waiting for `takeHostChange`. Boxed, so a change to nothing is still one.
   const hostChangeRef = useRef<Nullable<{ value: unknown }>>(null)
   const entryAtom = useSharedEntryAtom(valueEntryAtom, name)
-  const [value, setValue] = useAtom(entryAtom)
+  const setValue = useSetAtom(entryAtom)
   const store = useStore()
+
+  const [hasLookedAtom] = useState(() => atom(false))
+  const shownAtom = useShownValueAtom(field, hasLookedAtom)
+  const value = useAtomValue(shownAtom)
 
   // The way out clears a field that does not keep its value (see `useInput`),
   // and in development React sends every field that way as it mounts, and back,
@@ -193,7 +198,8 @@ export function useValue(field: Field) {
 
   useEffect(() => {
     onEntryChange({ found, listed, value: hostValue })
-  }, [found, hostValue, listed, field.defaultValue])
+    store.set(hasLookedAtom, true)
+  }, [found, hasLookedAtom, hostValue, listed, field.defaultValue, store])
 
   const shouldSkipOnChange = useCallback(() => {
     if (skipNextOnChangeRef.current) {
@@ -228,6 +234,7 @@ export function useValue(field: Field) {
     noteReported,
     setValue,
     shouldSkipOnChange,
+    shownAtom,
     takeHostChange,
     value,
   } as const

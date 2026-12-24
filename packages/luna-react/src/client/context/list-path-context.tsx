@@ -23,3 +23,13 @@ export type HostPath = (get: Getter, name: string) => string | undefined
 const hostIdentity: HostPath = (_get, name) => name
 
 export const HostPathContext = createContext<HostPath>(hostIdentity)
+
+/**
+ * What the host handed for a name the header of a row shows, while the form
+ * holds nothing under it. The list the name is in answers. See `useFieldList`.
+ */
+export type ReadHanded = (get: Getter, name: string) => unknown
+
+const nothingHanded: ReadHanded = () => undefined
+
+export const ReadHandedContext = createContext<ReadHanded>(nothingHanded)

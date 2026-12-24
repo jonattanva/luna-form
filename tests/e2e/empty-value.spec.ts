@@ -256,6 +256,27 @@ test.describe(
       await expect.poll(() => reports.at(-1)?.[0]).toEqual(row)
     })
 
+    // The host answers the removal with its rows one place up, and the row that
+    // moved is still the one whose blanks it wrote that way.
+    test('should report a blank the way the host holds it in a row that moved up', async ({
+      page,
+    }) => {
+      const reports = captureRows(page)
+      const row = { key: '', label: 'Second', note: null }
+      const field = [{ key: 'first', label: 'First' }, row, { label: 'Third' }]
+      await inject(page, rowsWith(JSON.stringify({ field })))
+      await page.goto('/reactive')
+      const labels = page.locator('input[name^="field."][name$=".label"]')
+      await expect(labels.nth(2)).toHaveValue('Third')
+
+      await page.getByRole('button', { name: 'Remove Field item 1' }).click()
+      await expect(labels).toHaveCount(2)
+      await page.getByRole('button', { name: 'Add field' }).click()
+      await expect
+        .poll(() => reports.at(-1))
+        .toEqual([row, { label: 'Third' }, {}])
+    })
+
     // A row added reports every row of the list, and what a row opened with is
     // no part of that once it is gone from it: the person emptied the field, and
     // the host stores the blank as `null`, or the host took the value back.

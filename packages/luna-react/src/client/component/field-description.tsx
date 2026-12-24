@@ -1,15 +1,13 @@
 import { FormattedDescription } from './formatted-description'
-import { atom, useAtomValue } from 'jotai'
 import { fieldStateEntryAtom } from '../lib/state-store'
-import { isInterpolated } from '@luna-form/core'
-import { memo } from 'react'
+import { isInterpolated, writesDate } from '@luna-form/core'
+import { memo, use, useSyncExternalStore } from 'react'
+import { NO_VALUE, ShownValueContext } from '../hook/use-resolved-value'
+import { useAtomValue } from 'jotai'
 import { useSharedEntryAtom } from '../hook/use-entry-atom'
-import { valueEntryAtom } from '../lib/value-store'
 import type { DescriptionProps } from '../../component/field-description'
 
-// Read in place of the field's value when there is nowhere to put it: an atom
-// nobody writes, so it never wakes the description up.
-const NO_VALUE = atom<unknown>(undefined)
+const neverChanges = () => () => undefined
 
 // The description as it stands: the text a `state` event may have replaced, and
 // the value `{value}` interpolates with. Both are the client's to know, which
@@ -34,8 +32,17 @@ export const FieldDescription = memo(function FieldDescription(
   )
   const text = state?.description ?? props.field.description
 
-  const entryAtom = useSharedEntryAtom(valueEntryAtom, props.field.name)
-  const value = useAtomValue(isInterpolated(text) ? entryAtom : NO_VALUE)
+  const shownAtom = use(ShownValueContext)
+  const value = useAtomValue(isInterpolated(text) ? shownAtom : NO_VALUE)
+
+  // The HTML of a server and the first render over it have to say the same, or
+  // React throws that HTML away. A date waits for the browser, which knows the
+  // zone of the person.
+  const isWaiting = useSyncExternalStore(
+    neverChanges,
+    () => false,
+    () => writesDate(text)
+  )
 
   // A field that holds nothing has nothing to put in `{value}`, the same as one
   // the user emptied. Handed over as missing, the placeholder stayed on screen
@@ -46,7 +53,7 @@ export const FieldDescription = memo(function FieldDescription(
       context={props.context}
       localization={props.localization}
       text={text}
-      value={value ?? ''}
+      value={isWaiting ? '' : (value ?? '')}
     />
   )
 })

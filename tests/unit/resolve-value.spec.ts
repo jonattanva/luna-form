@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { extract, resolveEntry } from '@/packages/luna-core/src/util/extract'
-import { resolveValue } from '@/packages/luna-react/src/client/lib/resolve-value'
 
-// `found` is the half `resolveValue` cannot express. Both a path nobody
+// `found` is the half a value alone cannot express. Both a path nobody
 // mentioned and a path holding an empty value read back as `undefined`, and
 // `useValue` has to treat them differently: the first leaves the field alone,
 // the second empties it.
@@ -136,14 +135,6 @@ describe('resolve value', () => {
       value: undefined,
     })
   })
-
-  test('should return the value alone', () => {
-    expect(resolveValue('auth.token', { auth: { token: 'x' } })).toBe('x')
-  })
-
-  test('should return undefined for a path that is not there', () => {
-    expect(resolveValue('auth.token', { auth: {} })).toBeUndefined()
-  })
 })
 
 // Two walks, one per package, disagreed about the first step: a flat key that
@@ -163,7 +154,7 @@ describe('one walk for every reader', () => {
   test.each(cases)(
     '%s resolves the same way everywhere',
     (path, value, expected) => {
-      expect(resolveValue(path, value)).toBe(expected)
+      expect(resolveEntry(path, value).value).toBe(expected)
       expect(extract(value, path) ?? undefined).toBe(expected)
     }
   )

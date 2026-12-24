@@ -3,6 +3,7 @@ import {
   applyFormatFilter,
   formatFilters,
   readNow,
+  writesDate,
 } from '@/packages/luna-core/src/util/format'
 
 describe('formatFilters.currency', () => {
@@ -182,6 +183,30 @@ describe('applyFormatFilter', () => {
 // `context.now` is read only as an ISO date, time and offset; anything else is
 // named once for the context that carries it, since without it nothing on the
 // form measures from "now".
+describe('writesDate', () => {
+  test.each([
+    '{value | date}',
+    'Due {value|date:long}',
+    'Due {value | date:relative}',
+    '{value | duration}',
+    { message: '{value | date:long}', title: 'Due' },
+    { message: 'The day it is due', title: 'Due {value | date}' },
+  ])('finds the date in %j', (template) => {
+    expect(writesDate(template)).toBe(true)
+  })
+
+  test.each([
+    'Hello {value}',
+    '{date}',
+    '{value | currency:USD}',
+    'Pick a date',
+    { message: 'Hello {value}', title: 'Date' },
+    undefined,
+  ])('finds none in %j', (template) => {
+    expect(writesDate(template)).toBe(false)
+  })
+})
+
 describe('readNow', () => {
   test('should read an instant with its offset', () => {
     expect(readNow({ now: '2026-10-05T19:30:00-05:00' })).toBe(

@@ -9,10 +9,9 @@ import {
 import { FieldListItem } from '../../../component/field/field-list-item'
 import { FieldPreview } from './field-preview'
 import { FieldPreviewValue } from './field-preview-value'
-import { resolveValue } from '../../lib/resolve-value'
 import { useLiveItemValue } from '../../hook/use-live-item-value'
 import { memo, useMemo } from 'react'
-import type { DateFormat, List, Nullable, PreviewItem } from '@luna-form/core'
+import type { DateFormat, List, PreviewItem } from '@luna-form/core'
 import type { ReactNode } from 'react'
 
 /**
@@ -20,13 +19,12 @@ import type { ReactNode } from 'react'
  * not because the host handed its value back.
  *
  * The default comparison, as for `Field`, and for the same reason: every prop
- * reaching it is steady across a keystroke. The row is handed the value its
- * list was mounted with rather than the host's live one, and the callback that
+ * reaching it is steady across a keystroke. The row is handed the callback that
  * renders its fields rather than the fields already rendered -- elements made
  * by the list on each of its renders would be new every time, and the memo
- * would never hold. What the user types reaches the row's preview through the
- * preview's own subscriptions, by name, so the row typed in follows it without
- * rendering and its siblings do not render at all.
+ * would never hold. What a field of the row holds reaches the row's preview
+ * through the preview's own subscriptions, by name, so the row typed in follows
+ * it without rendering and its siblings do not render at all.
  */
 export const FieldListPreviewItem = memo(function FieldListPreviewItem({
   canRemove,
@@ -41,13 +39,9 @@ export const FieldListPreviewItem = memo(function FieldListPreviewItem({
   previewBadge,
   previewLabel,
   previewTags,
-  value,
 }: {
   canRemove: boolean
-  children: (
-    index: number,
-    value?: Nullable<Record<string, unknown>>
-  ) => ReactNode
+  children: (index: number) => ReactNode
   field: List
   index: number
   isMultiField: boolean
@@ -58,7 +52,6 @@ export const FieldListPreviewItem = memo(function FieldListPreviewItem({
   previewBadge?: PreviewItem
   previewLabel?: PreviewItem
   previewTags?: PreviewItem[]
-  value?: Nullable<Record<string, unknown>>
 }) {
   const { lang, translations } = localization ?? {}
   const name = `${field.name}.${itemKey}`
@@ -88,7 +81,6 @@ export const FieldListPreviewItem = memo(function FieldListPreviewItem({
         name,
         previewLabel,
         translations,
-        value,
       })}
       previewBadge={
         previewBadge ? (
@@ -98,7 +90,6 @@ export const FieldListPreviewItem = memo(function FieldListPreviewItem({
             localization={localization}
             name={name}
             previews={previewBadge}
-            value={value}
           />
         ) : undefined
       }
@@ -109,13 +100,12 @@ export const FieldListPreviewItem = memo(function FieldListPreviewItem({
             localization={localization}
             name={name}
             previews={previewTags}
-            value={value}
           />
         ) : undefined
       }
       translations={translations}
     >
-      {children(itemKey, value)}
+      {children(itemKey)}
     </FieldListItem>
   )
 })
@@ -127,7 +117,6 @@ type PreviewLabelProps = Readonly<{
   item: Exclude<PreviewItem, string>
   name: string
   translations?: Record<string, string>
-  value?: Nullable<Record<string, unknown> | unknown[]>
 }>
 
 function renderPreviewLabel({
@@ -137,7 +126,6 @@ function renderPreviewLabel({
   name,
   previewLabel,
   translations,
-  value,
 }: {
   dateFormat?: DateFormat
   fallbackLabel: string
@@ -145,7 +133,6 @@ function renderPreviewLabel({
   name: string
   previewLabel?: PreviewItem
   translations?: Record<string, string>
-  value?: Nullable<Record<string, unknown> | unknown[]>
 }): ReactNode {
   if (previewLabel === undefined) {
     return undefined
@@ -166,7 +153,6 @@ function renderPreviewLabel({
         lang={lang}
         name={name}
         translations={translations}
-        value={value}
       />
     )
   }
@@ -178,13 +164,12 @@ function renderPreviewLabel({
     lang,
     name,
     translations,
-    value,
   })
 }
 
 function ConditionalPreviewLabel(props: PreviewLabelProps) {
   const conditions = useMemo(() => [props.item.when], [props.item.when])
-  const liveItemValue = useLiveItemValue(props.name, conditions, props.value)
+  const liveItemValue = useLiveItemValue(props.name, conditions)
 
   const content = evaluateCondition(liveItemValue, props.item.when)
     ? previewLabelContent(props)
@@ -203,7 +188,6 @@ function previewLabelContent({
   lang,
   name,
   translations,
-  value,
 }: PreviewLabelProps): ReactNode {
   if (item.label !== undefined) {
     return translate(item.label, translations)
@@ -213,14 +197,11 @@ function previewLabelContent({
     return undefined
   }
 
-  const fieldName = `${name}.${item.field}`
-
   return (
     <FieldPreviewValue
       dateFormat={dateFormat}
-      initialValue={value ? resolveValue(fieldName, value) : undefined}
       lang={lang}
-      name={fieldName}
+      name={`${name}.${item.field}`}
     >
       {(value) => value || fallbackLabel}
     </FieldPreviewValue>

@@ -1,5 +1,5 @@
-import { isObject, isRows, isValidValue, type Nullable } from '@luna-form/core'
-import { resolveValue } from './resolve-value'
+import { isObject, isRows, isValidValue } from '@luna-form/core'
+import type { HostPath } from '../context/list-path-context'
 import type { MountedList } from './list-store'
 
 /** A list's rows as a consumer is given them, in order. */
@@ -40,8 +40,11 @@ export type ValueSources = {
   /** The flat value atom, keyed by stable id. */
   values: Record<string, unknown>
 
-  /** The value the list was mounted with, if it had one. */
-  initial?: Nullable<Record<string, unknown>>
+  /**
+   * What the host holds for a leaf, under the path of the list it is in. Left
+   * out, a blank is `undefined` whatever the host has there.
+   */
+  readHost?: (hostPath: HostPath, name: string) => unknown
 }
 
 /**
@@ -56,13 +59,10 @@ export type ValueSources = {
  *    document was loaded with, seeded once at mount, and the list has been
  *    edited since.
  * 2. The atom, keyed by stable id. Where edited and seeded leaves live, and
- *    where a nested list that is currently collapsed -- unmounted, so unable
- *    to answer for itself -- is still readable as its seeded value.
- * 3. The value the list was mounted with, by the same stable-id path. Never
- *    the live value prop: the consumer compacts the array it is emitted, so
- *    after a row is removed from the middle it can no longer be indexed by
- *    stable id at all. And only a blank, which goes back as the consumer wrote
- *    it: the list put every other value in the atom as it mounted, so one that
+ *    where a nested list that is put away -- its effects torn down, so unable
+ *    to answer for itself -- left its rows as it went.
+ * 3. What the host holds, and only a blank, which goes back as the host wrote
+ *    it. The list puts every other value in the atom as it mounts, so one that
  *    is not there has been taken out since, by a rule that hid its field or by
  *    the host.
  *
@@ -71,8 +71,12 @@ export type ValueSources = {
  *
  * @param key - The leaf's full path, `<list>.<stableId>.<leaf>`.
  */
-function readLeaf(key: string, sources: ValueSources): unknown {
-  const { initial, mounted, values } = sources
+function readLeaf(
+  key: string,
+  hostPath: HostPath,
+  sources: ValueSources
+): unknown {
+  const { mounted, readHost, values } = sources
 
   const nested = mounted[key]
   if (nested) {
@@ -84,8 +88,8 @@ function readLeaf(key: string, sources: ValueSources): unknown {
     return stored
   }
 
-  const opened = initial ? resolveValue(key, initial) : undefined
-  return isValidValue(opened) ? undefined : opened
+  const handed = readHost?.(hostPath, key)
+  return isValidValue(handed) ? undefined : handed
 }
 
 /**
@@ -103,14 +107,18 @@ function readLeaf(key: string, sources: ValueSources): unknown {
  */
 export function composeListValue(
   listName: string,
-  { items, leafNames }: MountedList,
+  { hostPath, items, leafNames }: MountedList,
   sources: ValueSources
 ): ListRows {
   return items.map((stableId) => {
     const item: Record<string, unknown> = {}
 
     for (const name of leafNames) {
-      item[name] = readLeaf(itemKey(listName, stableId, name), sources)
+      item[name] = readLeaf(
+        itemKey(listName, stableId, name),
+        hostPath,
+        sources
+      )
     }
 
     return item
@@ -123,7 +131,7 @@ export function composeListValue(
  */
 export function rowEntries(
   listName: string,
-  { items, leafNames }: MountedList,
+  { items, leafNames }: Omit<MountedList, 'hostPath'>,
   rows: ListRows,
   mounted: Record<string, MountedList>
 ): Array<[name: string, value: unknown]> {
