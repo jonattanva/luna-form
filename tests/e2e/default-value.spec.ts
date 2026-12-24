@@ -496,11 +496,11 @@ test.describe('Field defaultValue', { tag: ['@e2e'] }, () => {
       type: 'chips',
     })
     await open(page, days('Before'))
-    await expect(page.getByText('Before')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Before' })).toBeVisible()
     await page.getByRole('button', { name: 'Tuesday' }).click()
 
     await swap(page, formOf(days('After')))
-    await expect(page.getByText('After')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'After' })).toBeVisible()
 
     const { days: sent } = await submitted(page)
     expect(sent).toEqual(['mon', 'tue'])
