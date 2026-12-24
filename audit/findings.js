@@ -258,7 +258,7 @@ window.AUDIT = {
       title: 'Análisis del valor inicial que vuelve al vaciar un campo',
       date: '2026-12-23',
       summary:
-        '<p>Por qué un campo con <code>defaultValue</code> vuelve a su valor inicial en cuanto la persona lo vacía, y dónde más vuelve lo que alguien quitó. Encontrado al usar la librería en una pantalla de perfil: el nombre se podía borrar y reaparecía.</p><p><b>De dónde viene.</b> <code>defaultValue</code> nació en <code>572c117</code> (2026-05-20) con 7 casos en <code>default-value.spec.ts</code>, y ninguno vaciaba el campo. El respaldo de <code>getInputValue</code> está para que el campo no se dibuje en blanco antes de que el almacén tenga su valor (PR #71), y no distinguía ese instante de un campo vaciado a propósito. BUG-VC1 corrigió un síntoma en las filas.</p><div class="table-wrap"><table><thead><tr><th>Qué se hace</th><th>0.1.9</th><th>Con la corrección</th></tr></thead><tbody><tr><td>Vaciar un campo con valor inicial</td><td>reaparece y se envía</td><td>queda vacío y se envía vacío</td></tr><tr><td>Quitar la primera de tres filas, el formulario guarda sus valores</td><td>queda la quitada y se va la última</td><td>se va la quitada</td></tr><tr><td>Agregar una fila después de quitar otra, el formulario guarda sus valores</td><td>trae los valores de la quitada</td><td>en blanco, o con su valor inicial</td></tr><tr><td>Escribir después de vaciar, el host guarda el vacío como <code>null</code> o sin clave y responde tarde</td><td>se pierde lo escrito</td><td>se conserva</td></tr><tr><td>Vaciar un campo de una fila y agregar otra, el host guarda <code>null</code></td><td>el valor borrado se informa y reaparece</td><td>sigue vacío</td></tr><tr><td>Ocultar con una regla un campo de una fila y agregar otra</td><td>se informa y reaparece al mostrarlo</td><td>sigue vacío</td></tr><tr><td>Agregar una fila y escribir en ella, el host responde tarde</td><td>se pierde lo escrito</td><td>se conserva</td></tr></tbody></table></div><p>Átomos de módulo: 14, sin cambio. Cada lista agrega dos átomos propios (las filas que tiene el host y el nombre que les da) y cada campo uno derivado, que se van con el componente. Los 22 presupuestos de dibujado quedan como estaban. Entrada del cliente en esm con gzip: 35,6 → 36,9 kB de 50. Total de todos los archivos: 445,6 → 452,3 kB, por encima del tope de 450, que sube a 480 en un commit aparte.</p><p><b>7 hallazgos y 1 decisión:</b> seis corregidos (BUG-DV1 a BUG-DV6); uno de las herramientas para agentes, encontrado al correr las pruebas con el equipo cargado, abierto (AG-02); y una pregunta: qué hacer con un texto vacío que el host guardó (C-DV1).</p>',
+        '<p>Por qué un campo con <code>defaultValue</code> vuelve a su valor inicial en cuanto la persona lo vacía, y dónde más vuelve lo que alguien quitó. Encontrado al usar la librería en una pantalla de perfil: el nombre se podía borrar y reaparecía.</p><p><b>De dónde viene.</b> <code>defaultValue</code> nació en <code>572c117</code> (2026-05-20) con 7 casos en <code>default-value.spec.ts</code>, y ninguno vaciaba el campo. El respaldo de <code>getInputValue</code> está para que el campo no se dibuje en blanco antes de que el almacén tenga su valor (PR #71), y no distinguía ese instante de un campo vaciado a propósito. BUG-VC1 corrigió un síntoma en las filas.</p><div class="table-wrap"><table><thead><tr><th>Qué se hace</th><th>0.1.9</th><th>Con la corrección</th></tr></thead><tbody><tr><td>Vaciar un campo con valor inicial</td><td>reaparece y se envía</td><td>queda vacío y se envía vacío</td></tr><tr><td>Quitar la primera de tres filas, el formulario guarda sus valores</td><td>queda la quitada y se va la última</td><td>se va la quitada</td></tr><tr><td>Agregar una fila después de quitar otra, el formulario guarda sus valores</td><td>trae los valores de la quitada</td><td>en blanco, o con su valor inicial</td></tr><tr><td>Escribir después de vaciar, el host guarda el vacío como <code>null</code> o sin clave y responde tarde</td><td>se pierde lo escrito</td><td>se conserva</td></tr><tr><td>Vaciar un campo de una fila y agregar otra, el host guarda <code>null</code></td><td>el valor borrado se informa y reaparece</td><td>sigue vacío</td></tr><tr><td>Ocultar con una regla un campo de una fila y agregar otra</td><td>se informa y reaparece al mostrarlo</td><td>sigue vacío</td></tr><tr><td>Agregar una fila y escribir en ella, el host responde tarde</td><td>se pierde lo escrito</td><td>se conserva</td></tr></tbody></table></div><p>Átomos de módulo: 14, sin cambio. Cada lista agrega dos átomos propios (las filas que tiene el host y el nombre que les da) y cada campo uno derivado, que se van con el componente. Los 22 presupuestos de dibujado quedan como estaban. Entrada del cliente en esm con gzip: 35,6 → 36,9 kB de 50. Total de todos los archivos: 445,6 → 452,3 kB, por encima del tope de 450, que sube a 480 en un commit aparte.</p><p><b>Segunda parte: el valor que entrega el host.</b> El mismo respaldo escondía otro defecto: el formulario se dibujaba en blanco y tomaba el <code>value</code> un instante después. Al hacer que esté desde el primer dibujado aparecieron otros sitios que leían el valor de apertura demasiado tarde o por demasiado tiempo (BUG-DV7 a BUG-DV14). Átomos de módulo: 14, sin cambio; cada lista agrega uno propio y cada campo dos, que se van con el componente. Presupuestos de dibujado: 22 de 22, sin cambiar ninguno.</p><p><b>15 hallazgos y 2 decisiones:</b> doce corregidos (BUG-DV1 a BUG-DV12); tres abiertos que ya estaban en 0.1.9: uno de las herramientas para agentes, encontrado al correr las pruebas con el equipo cargado (AG-02), otro de una lista cuando el host cambia la definición (BUG-DV13) y otro de las fechas de <code>context</code> en una página que dibuja un servidor (BUG-DV14); y dos preguntas: qué hacer con un texto vacío que el host guardó (C-DV1) y si una regla puede reemplazar al abrir lo que alguien guardó (C-DV2).</p>',
     },
   ],
   findings: [
@@ -469,6 +469,273 @@ window.AUDIT = {
         {
           label: 'Corrección',
           html: '<p>El campo recuerda lo que tenía cuando React bajó sus efectos y, si vuelve el mismo y no guarda nada, lo recupera antes de mirar al host (<code>packages/luna-react/src/client/hook/use-value.ts</code>). Uno nuevo, como el que una regla muestra otra vez, empieza de cero como antes.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV7',
+      title:
+        'Un formulario se dibuja en blanco y toma el value del host un instante después: parpadea, pisa lo que se escribe en ese instante y sale sin valores en el HTML del servidor',
+      sev: 'mejora',
+      sevNote: 'se ve en cada apertura',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/host-value-first-render',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/component/form.tsx</code> escribía el registro del host desde un efecto, cuando los campos ya estaban dibujados, y <code>packages/luna-react/src/client/hook/use-value.ts</code> tomaba su valor en el dibujado siguiente.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Con <code>value: { name: 'Ana' }</code> el campo aparece vacío, o con su <code>defaultValue</code>, y luego cambia a «Ana». En el HTML que manda el servidor todos los campos van en blanco, también los de las filas de una lista, y una descripción con <code>{value}</code> dice «Hola » sin el nombre. Lo que alguien escribe antes de que llegue el valor se pierde, como ya anotaba el PR #71. Y un botón de opción o una casilla que reciben su valor ya dibujados se hacen clic solos: un menú que se estaba cerrando por el clic de la persona se queda abierto.</p>",
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/initial-value.spec.ts :: shows the value it is given and nothing before it</code> (anota cada texto que muestra cada campo, no solo el último), <code>opens without a click or a change nobody made</code> y <code>tests/e2e/server-entry.spec.ts :: should put the value the host passes in the HTML of the client form</code>. Ninguna prueba lo miraba: todas esperaban al valor final, que siempre llegaba.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>De 10 aperturas, 10 sin nada antes del valor; en 0.1.9 y con solo el primer arreglo, 0. Al abrir con un botón de opción, una casilla y un selector, 0.1.9 hace por su cuenta dos clics y un cambio; ahora ninguno. Un formulario dibujado por un servidor y tomado por Chromium conserva sus campos sin que React encuentre diferencias, en desarrollo y en producción, con el servidor en la misma zona horaria y en otra.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>14 roturas a propósito y 12 las nota alguna prueba: el almacén sin el registro del host, el valor o su forma mal leídos en el primer dibujado, la fila buscada por su sitio en pantalla, el respaldo que no se apaga, las filas que no llegan al almacén, la lista que no retoma las suyas y la fecha escrita en el servidor. Las otras dos solo cambian el primer dibujado de una lista que vuelve con sus filas, sin efecto visible encontrado.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>El almacén de cada formulario nace con el registro del host (<code>openStore</code>), y un campo muestra lo que el host o su definición le dan hasta que lo toma (<code>packages/luna-react/src/client/hook/use-resolved-value.ts</code>). Desde ahí muestra solo lo que el formulario guarda, porque una regla puede dejarlo sin valor mientras el host todavía tiene uno. El valor deja de bajar como prop por la lista y sus filas. Una descripción que escribe una fecha la espera del navegador: el día depende de la zona horaria, y con un servidor en otra React encontraba un texto distinto y dibujaba todo el formulario de nuevo.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV8',
+      title:
+        'Lo que una regla value escribe al abrir se avisa al host, pero la pantalla y el envío conservan el valor con que se abrió',
+      sev: 'crit',
+      sevNote: 'envía un valor distinto del que avisó',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/host-value-first-render',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p>La misma causa que BUG-DV7: la regla escribía antes de que el campo tomara el valor del host, que caía encima.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Con <code>value</code> de <code>title: 'Ana'</code> y <code>slug: 'saved'</code>, y una regla que copia <code>{value}!</code> en <code>slug</code>, el host recibe <code>slug: 'Ana!'</code> y el campo muestra y envía «saved». Pasa cuando el host no devuelve lo que se le avisa o tarda en hacerlo; con uno que contesta enseguida sale bien. Las filas que una regla asigna a una lista ya quedaban bien.</p><p>Con reglas encadenadas el formulario se contradice: si <code>a</code> escribe en <code>b</code>, y <code>b</code> escribe en <code>c</code> y oculta <code>d</code>, la pantalla deja en <code>b</code> lo guardado, pero <code>c</code> y <code>d</code> ya siguen al valor nuevo.</p>",
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/initial-value.spec.ts :: shows what a rule writes over it on opening, with a host that never answers</code>, <code>… that has yet to answer</code>, <code>sends what a rule writes over it on opening</code> y <code>says nothing of what a rule writes on opening when the host has it</code>. Las cuatro fallan en 0.1.9.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>El campo toma el valor del host antes de que corran las reglas de apertura, así que lo que ellas escriben es lo último, como dice <code>docs/events/change.md</code>. Con <code>onlyIfTargetEmpty</code> un valor guardado se sigue respetando, y a un host que ya tiene lo que la regla escribe no se le avisa. Es un cambio visible en un formulario que recibe datos guardados y no los devuelve: ver C-DV2.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV9',
+      title:
+        'El encabezado de una fila sigue mostrando el texto con que se abrió después de que la fila lo perdió',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/host-value-first-render',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-resolved-value.ts</code>: cuando el formulario no guardaba nada bajo un nombre, el encabezado leía las filas con que se abrió la lista, por posición.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Una regla oculta un campo de la fila y su texto sigue en el encabezado; igual si el host lo retira. En una lista con <code>max</code> que se abrió con más filas de las que caben, quitar una y agregar otra muestra en la nueva el texto de la que no cupo. Y lo que el host guarda en la fila además de sus campos, como el título de una sección que se edita en otra parte, se queda como estaba al abrir cuando el host lo cambia.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-collapsible-preview.spec.ts</code>, los seis casos de <code>Header of a row</code>. Cinco fallan en 0.1.9; el sexto fija que una condición sigue contando como vacío lo que está en blanco.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>7 roturas a propósito y las 7 se notan.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>El registro del host responde por los campos de una fila solo hasta que la lista los toma. Por lo que la fila trae además de sus campos responde siempre, bajo la posición que la fila tiene en el registro.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV10',
+      title:
+        'Una lista que una regla oculta deja en el host una fila en blanco por cada una que tenía, y dentro de una fila vuelve con las del comienzo',
+      sev: 'mejora',
+      sevNote: 'guarda filas vacías',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/host-value-first-render',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-input-core.ts</code>, <code>clearTargets</code>: avisaba de los valores de la lista y no de la lista. <code>packages/luna-react/src/client/hook/use-field-list.ts</code>: al irse dejaba sus filas anotadas, ya vacías.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Ocultar una lista de dos filas deja <code>[{}, {}]</code> en lo que el host guarda; al mostrarla vuelven dos filas en blanco. Si está dentro de una fila, vuelven las filas con que se abrió el formulario aunque al host se le dijo que ya no estaban, y agregar otra fila las informa otra vez.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/hidden-clear.spec.ts :: leaves no blank row of a list it hid, on screen or in the host</code>, <code>reports the lists it hid from the inside out, after what they held</code>, <code>says nothing of rows the host has taken away itself</code>, y en <code>tests/e2e/list-nested-keep-value.spec.ts</code> <code>comes back without them</code>, <code>is reported without rows when another row is added</code> y <code>when another row is added while it is hidden</code>.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>11 roturas a propósito, con las de los avisos al abrir (BUG-DV11), y las 11 se notan.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Después de sus valores se avisa la lista misma como <code>undefined</code>, y primero la que está dentro de otra: al revés, un host que escribe cada nombre volvería a construir las filas. Es un aviso nuevo para el host, descrito en <code>docs/events/change.md</code>.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV11',
+      title:
+        'Un campo de una fila que una regla oculta al abrir se avisa como borrado, sin que nadie haya tocado el formulario',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/host-value-first-render',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-input-core.ts</code>, <code>clearTargets</code>. Fuera de una lista no pasaba porque el campo todavía no tenía su valor.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Abrir el formulario le dice al host que ese valor ya no está, y uno que guarda solo lo pierde.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/hidden-clear.spec.ts :: says nothing of what a rule hides as the form opens</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: "<p>Lo que las reglas ocultan al abrir se limpia sin avisar. Lo que escribe una regla <code>value</code> se sigue avisando con <code>cause.source: 'mount'</code>.</p>",
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV12',
+      title:
+        'En un control registrado con un tipo propio, el primer borrado se pierde',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/host-value-first-render',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/component/input-selectable.tsx</code>: un cambio vacío que llega después de poner un valor se tomaba por la respuesta del propio control, sin mirar si el control ya lo había recibido.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La primera vez que alguien limpia el control después de abrir, o después de que el host escribe, el valor sigue ahí. La segunda vez sí se va.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/select-default-value-skip.spec.ts :: a control of a type of its own is cleared the first time</code>, y <code>a control that answers a value with an empty change keeps the value</code> para que el resguardo siga en pie.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>4 roturas a propósito y las 4 se notan.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>El resguardo dura lo que el control tarda en tomar el valor: hasta que corren sus efectos (<code>packages/luna-react/src/client/hook/use-value.ts</code>, <code>isTakingValue</code>).</p>',
+        },
+      ],
+    },
+    {
+      code: 'C-DV2',
+      title:
+        'Al abrir un formulario con datos guardados, una regla value sin onlyIfTargetEmpty los reemplaza',
+      sev: 'mejora',
+      sevNote: 'documentado así; hay que decidir',
+      cat: 'contrato',
+      st: 'pendiente',
+      stLabel: 'Espera decisión',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-input-core.ts</code>, el manejo de <code>value</code>. Descrito en <code>docs/events/change.md</code>, «When a change event runs at mount».</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La persona elige un país, la regla pone la moneda y ella la cambia por otra. Al volver a abrir, la regla corre de nuevo y repone la suya. Con un host que contesta ya era así; con uno que no, lo guardado quedaba en pantalla por llegar tarde (BUG-DV8), y ahora también gana la regla. <code>onlyIfTargetEmpty</code> lo evita, si quien arma el formulario se acuerda de ponerlo.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que al abrir una regla <code>value</code> no escriba en un campo para el que el host ya tiene un valor: el formulario abriría como se guardó. A cambio, un valor calculado que quedó viejo en el host no se recalcula al abrir. Cambia un comportamiento documentado, así que espera una decisión.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV13',
+      title:
+        'Una lista dentro de una fila que se va y vuelve porque el host cambió la definición mezcla sus filas con una que se quitó',
+      sev: 'optim',
+      sevNote:
+        'solo al cambiar la definición, con un host que no ha contestado',
+      cat: 'errores',
+      st: 'pendiente',
+      stLabel: 'Abierto',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-field-list.ts</code> y <code>packages/luna-react/src/client/hook/use-host-rows.ts</code>: la lista conserva sus filas en <code>heldListRowsAtom</code>, pero cuáles de ellas tiene el host vive en el componente y se pierde con él.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Con tres filas <code>a/x, b, c/z</code> se quita la primera, el host entrega una definición donde la lista está <code>hidden</code> y luego la de antes. Debe volver <code>b, c/z</code> y vuelve <code>a/x, b/z</code>. En 0.1.9 pasa igual. Una regla que la oculta no pasa por aquí: se lleva las filas.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Guardar lo que la lista sabe del host junto con las filas que conserva, para que siga donde iba. En un cambio aparte.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV14',
+      title:
+        'Una fecha con hora de context escrita con el filtro date es otro día en el servidor que en el navegador, y React descarta el HTML',
+      sev: 'mejora',
+      sevNote: 'solo con el servidor en otra zona horaria',
+      cat: 'errores',
+      st: 'pendiente',
+      stLabel: 'Abierto',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-core/src/util/format.ts</code>, el filtro <code>date</code>: escribe con la zona del equipo que dibuja.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Con <code>context.at</code> en <code>2026-10-06T02:30:00Z</code> y una descripción o una etiqueta con <code>{context.at | date:long}</code>, un servidor en UTC escribe el 6 y un navegador en Bogotá el 5. React avisa que no coinciden y dibuja todo el formulario otra vez. En 0.1.9 pasa igual. Una descripción con la fecha del propio campo no pasa por aquí: espera al navegador (BUG-DV7).</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que el host diga la zona, como ya dice la hora con <code>context.now</code>, y que el filtro escriba con ella en los dos lados. Mientras tanto <code>docs/interpolation/format-filters.md</code> dice que se pase el día solo.</p>',
         },
       ],
     },
