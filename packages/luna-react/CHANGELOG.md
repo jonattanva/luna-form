@@ -35,8 +35,9 @@
   [docs/setup.md](docs/setup.md#rendering).
 - **A form a server renders keeps what is done in it before its code arrives.**
   The text stayed on screen, but the form never learned of it: the field was
-  blank again as soon as it showed an error. The form now takes what each control
-  was left with as that person's change. See
+  blank again as soon as it showed an error, and a form sent that early came
+  back empty when it failed. The form now takes what each control was left with
+  as that person's change, and a failed submit clears nothing there either. See
   [docs/setup.md](docs/setup.md#rendering).
 - **What a rule writes does not go back while the host catches up.** With a host
   that answers late, a field a `value` rule wrote showed again each value the

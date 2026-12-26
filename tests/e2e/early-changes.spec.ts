@@ -55,6 +55,55 @@ test.describe('What is done as a form opens', { tag: ['@e2e'] }, () => {
       ])
   })
 
+  test('stays when the form was sent with an error', async ({ page }) => {
+    const letCodeIn = await holdCode(page)
+    const [section] = CONTACT.sections
+    await openHydrated(page, {
+      sections: [
+        {
+          fields: [
+            {
+              label: 'Country',
+              name: 'country',
+              type: 'select/native',
+              placeholder: 'Pick one',
+              source: OPTIONS,
+              event: { change: [{ action: 'value', value: { news: true } }] },
+            },
+            {
+              label: 'Plan',
+              name: 'plan',
+              type: 'radio/native',
+              source: OPTIONS,
+            },
+            { label: 'Terms', name: 'terms', type: 'checkbox/native' },
+            { label: 'News', name: 'news', type: 'checkbox' },
+            ...section.fields,
+          ],
+        },
+      ],
+    })
+
+    await page.getByLabel('Country').selectOption('two')
+    await page.getByLabel('Two').press('Space')
+    await page.getByLabel('Terms').press('Space')
+    await page.getByLabel('Name').fill('Ana')
+    await page.getByLabel('Email').fill('ana@')
+    await page.getByLabel('Email').press('Enter')
+    await letCodeIn()
+
+    await expect(
+      page.getByText('There were validation errors submitting the form.')
+    ).toBeVisible()
+    await expect(page.getByLabel('Country')).toHaveValue('two')
+    await expect(page.getByLabel('Two')).toBeChecked()
+    await expect(page.getByLabel('Terms')).toBeChecked()
+    // Ticked by the country's rule, not by hand.
+    await expect(page.getByLabel('News')).toBeChecked()
+    await expect(page.getByLabel('Name')).toHaveValue('Ana')
+    await expect(page.getByLabel('Email')).toHaveValue('ana@')
+  })
+
   test('is what a rule reads', async ({ page }) => {
     const letCodeIn = await holdCode(page)
     await openHydrated(page, {
