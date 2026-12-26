@@ -207,6 +207,12 @@ server renders the form: each field, the rows of a list with their headers, and
 a description with `{value}`. A field the host has nothing for, `undefined` or
 `null`, shows its `defaultValue`. One it hands as an empty text is empty.
 
+A form a server renders can be filled in before its code arrives. Once it does,
+the form takes what each control was left with as that person's change: it holds
+it, reports it with `source: 'user'` and runs the field's change events. What the
+browser puts back by itself, as Firefox does on a reload, counts too. A
+`textarea` rendered with text in it is the exception: React puts that text back.
+
 A control of your own is drawn with its value on the server too, so what it
 writes from it has to read the same there and in the browser, whose language and
 time zone can be others.

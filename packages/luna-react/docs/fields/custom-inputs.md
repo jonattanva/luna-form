@@ -87,6 +87,11 @@ renders for it is sent, so it is sent once, whatever your component renders.
 While a field is disabled or read-only, a change your component sends is not
 applied, so a part of it left enabled cannot change the value.
 
+On a form a server renders, a native control works before the page's code
+arrives, with no `onChange` to call yet. The form reads that change from what
+the control submits under its `name`: `true` or `false` for a `checkbox`, an
+array of texts for `chips`, and a text for anything else.
+
 ## Forwarding `id` is what gives the field its name
 
 The label is rendered by this library, outside your component, as

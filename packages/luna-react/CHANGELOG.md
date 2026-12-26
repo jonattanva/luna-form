@@ -33,6 +33,11 @@
   description has its `{value}` from the start too, unless it writes a date,
   which waits for the browser and its time zone. See
   [docs/setup.md](docs/setup.md#rendering).
+- **A form a server renders keeps what is done in it before its code arrives.**
+  The text stayed on screen, but the form never learned of it: the field was
+  blank again as soon as it showed an error. The form now takes what each control
+  was left with as that person's change. See
+  [docs/setup.md](docs/setup.md#rendering).
 - **What a rule writes does not go back while the host catches up.** With a host
   that answers late, a field a `value` rule wrote showed again each value the
   host handed back in turn, and letters typed over it meanwhile were lost. What

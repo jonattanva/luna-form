@@ -34,9 +34,11 @@ type Apply = (value: Value, options?: ApplyOptions) => boolean
  * as they write or leave a field. `runRules` runs the field's change events on
  * a value another field's rule wrote into it, as part of that rule's chain, and
  * `noteReported` tells the field what the consumer hears of it from that rule.
+ * `change` is the one its control calls: a person's.
  */
 export type FieldHandle = Readonly<{
   apply: Apply
+  change: (event: InputChangeEvent) => void
   isFetching: () => boolean
   isLocked: () => boolean
   noteReported: (value: unknown) => void
@@ -114,6 +116,7 @@ export function useRegisterApply(
     return onRegisterApply(name, {
       apply: (value, options) =>
         partsRef.current.change({ target: { value } }, options ?? {}),
+      change: (event) => partsRef.current.change(event),
       isFetching: () => partsRef.current.fetching,
       isLocked: () => partsRef.current.locked,
       noteReported: (value) => partsRef.current.noteReported(value),
