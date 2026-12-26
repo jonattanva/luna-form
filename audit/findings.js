@@ -260,8 +260,207 @@ window.AUDIT = {
       summary:
         '<p>Por qué un campo con <code>defaultValue</code> vuelve a su valor inicial en cuanto la persona lo vacía, y dónde más vuelve lo que alguien quitó. Encontrado al usar la librería en una pantalla de perfil: el nombre se podía borrar y reaparecía.</p><p><b>De dónde viene.</b> <code>defaultValue</code> nació en <code>572c117</code> (2026-05-20) con 7 casos en <code>default-value.spec.ts</code>, y ninguno vaciaba el campo. El respaldo de <code>getInputValue</code> está para que el campo no se dibuje en blanco antes de que el almacén tenga su valor (PR #71), y no distinguía ese instante de un campo vaciado a propósito. BUG-VC1 corrigió un síntoma en las filas.</p><div class="table-wrap"><table><thead><tr><th>Qué se hace</th><th>0.1.9</th><th>Con la corrección</th></tr></thead><tbody><tr><td>Vaciar un campo con valor inicial</td><td>reaparece y se envía</td><td>queda vacío y se envía vacío</td></tr><tr><td>Quitar la primera de tres filas, el formulario guarda sus valores</td><td>queda la quitada y se va la última</td><td>se va la quitada</td></tr><tr><td>Agregar una fila después de quitar otra, el formulario guarda sus valores</td><td>trae los valores de la quitada</td><td>en blanco, o con su valor inicial</td></tr><tr><td>Escribir después de vaciar, el host guarda el vacío como <code>null</code> o sin clave y responde tarde</td><td>se pierde lo escrito</td><td>se conserva</td></tr><tr><td>Vaciar un campo de una fila y agregar otra, el host guarda <code>null</code></td><td>el valor borrado se informa y reaparece</td><td>sigue vacío</td></tr><tr><td>Ocultar con una regla un campo de una fila y agregar otra</td><td>se informa y reaparece al mostrarlo</td><td>sigue vacío</td></tr><tr><td>Agregar una fila y escribir en ella, el host responde tarde</td><td>se pierde lo escrito</td><td>se conserva</td></tr></tbody></table></div><p>Átomos de módulo: 14, sin cambio. Cada lista agrega dos átomos propios (las filas que tiene el host y el nombre que les da) y cada campo uno derivado, que se van con el componente. Los 22 presupuestos de dibujado quedan como estaban. Entrada del cliente en esm con gzip: 35,6 → 36,9 kB de 50. Total de todos los archivos: 445,6 → 452,3 kB, por encima del tope de 450, que sube a 480 en un commit aparte.</p><p><b>Segunda parte: el valor que entrega el host.</b> El mismo respaldo escondía otro defecto: el formulario se dibujaba en blanco y tomaba el <code>value</code> un instante después. Al hacer que esté desde el primer dibujado aparecieron otros sitios que leían el valor de apertura demasiado tarde o por demasiado tiempo (BUG-DV7 a BUG-DV14). Átomos de módulo: 14, sin cambio; cada lista agrega uno propio y cada campo dos, que se van con el componente. Presupuestos de dibujado: 22 de 22, sin cambiar ninguno.</p><p><b>Tercera parte: el formulario abre como se guardó.</b> Las dos preguntas que quedaban se decidieron el 2026-12-24 (C-DV1 y C-DV2): un texto que se guardó vacío abre vacío, y al abrir una regla <code>value</code> no escribe sobre lo que alguien respondió. Se midió con formularios armados al azar, con reglas que se llaman entre sí, en cinco formas de host:</p><div class="table-wrap"><table><thead><tr><th>Formularios al azar</th><th>Antes de esta parte</th><th>Con la corrección</th></tr></thead><tbody><tr><td>340 con datos guardados: pierden algo de lo guardado al abrir</td><td>242</td><td>0</td></tr><tr><td>Los mismos 340: quedan distintos según el host</td><td>27</td><td>1</td></tr><tr><td>319 sin nada guardado: quedan distintos según el host</td><td>27</td><td>3</td></tr><tr><td>300 cuyo host entrega los datos después de abrir: pierden algo de lo guardado</td><td>172</td><td>19</td></tr></tbody></table></div><p>Lo que queda en la última fila: en 18 de los 19, el host oye los cambios, todavía no contesta y entrega algo igual a lo que el formulario ya le había dicho (un texto vacío, una lista vacía o las mismas filas), que no se distingue de una respuesta que llega tarde. En el otro la lista exige una fila, el host no entrega ninguna y se queda la que dio una regla. Átomos de módulo: 14, sin cambio (<code>appliedAutoFillAtom</code> pasa a ser <code>writtenAtom</code>, que nadie escucha).</p><p><b>22 hallazgos y 2 decisiones:</b> dieciséis corregidos (BUG-DV1 a BUG-DV12, BUG-DV15 a BUG-DV17 y HUE-05) y las dos decisiones aplicadas; seis abiertos que ya estaban en 0.1.9: uno de las herramientas para agentes, encontrado al correr las pruebas con el equipo cargado (AG-02), otro de una lista cuando el host cambia la definición (BUG-DV13), otro de las fechas de <code>context</code> en una página que dibuja un servidor (BUG-DV14), un círculo de reglas que no se detiene (BUG-DV18) y dos de lo que una regla escribe en algo que no está en pantalla (BUG-DV19 y BUG-DV20).</p>',
     },
+    {
+      id: 'analisis-antes-del-codigo-2026-12-26',
+      title:
+        'Análisis de lo que se hace en un formulario mientras la página termina de cargar',
+      date: '2026-12-26',
+      summary:
+        '<p>Qué pasa con lo que alguien escribe, elige o envía en un formulario que todavía se está abriendo. Salió de una prueba inestable de una aplicación que usa la librería: contestaba con el teclado un formulario recién abierto y a veces los campos llegaban vacíos.</p><p><b>Son dos momentos distintos.</b> Uno dura lo que tarda en llegar el código: un formulario que dibuja un servidor ya se ve y ya se puede llenar, pero nadie lo escucha (BUG-HY1 y BUG-HY2). Le pasa a cualquier persona con una conexión lenta. El otro dura milésimas: los campos ya están en pantalla y todavía no oyen lo que el formulario guarda (BUG-HY3). Solo lo alcanzan teclas más rápidas que las de una persona, como las de una prueba automática.</p><div class="table-wrap"><table><thead><tr><th>Qué se hace</th><th>Antes</th><th>Con la corrección</th></tr></thead><tbody><tr><td>Escribir o elegir antes de que llegue el código, y que el campo muestre un error</td><td>se borra</td><td>se queda</td></tr><tr><td>Lo mismo en un campo del que depende una regla</td><td>la regla no corre</td><td>corre</td></tr><tr><td>Enviar antes de que llegue el código, y que el envío falle</td><td>la lista, la opción y la casilla del navegador vuelven vacías</td><td>no se borra nada</td></tr><tr><td>Varias teclas seguidas justo cuando el formulario aparece</td><td>queda la última</td><td>quedan todas</td></tr></tbody></table></div><p>Átomos de módulo: 14, sin cambio, y ninguno por campo ni por formulario. Abrir un formulario de 12 campos pasa de 14,1 a 14,6 ms y uno de 200 de 40,8 a 41,8 ms (Chromium, producción, mediana de 25); escribir no cuesta más. Los 22 presupuestos de dibujado quedan como estaban. Total de todos los archivos: 457,4 → 459,2 kB de 480. Entrada del cliente en esm con gzip: 37,8 → 38,2 kB de 50.</p><p>Las auditorías del 19 y del 22 de noviembre dejaron anotado que la entrada de servidor y la hidratación quedaban fuera. El análisis del 23 de diciembre miró lo que muestra el HTML del servidor, no lo que alguien hace en él.</p><p><b>6 hallazgos:</b> cuatro corregidos (BUG-HY1 a BUG-HY3 y HUE-06), una prueba inestable que ya lo era (FLK-HY1) y uno para volver a mirar cuando React publique su propia respuesta (INV-HY1).</p>',
+    },
   ],
   findings: [
+    {
+      code: 'BUG-HY1',
+      title:
+        'Lo que alguien escribe o elige antes de que llegue el código de la página se queda en pantalla, pero el formulario no se entera y lo borra en cuanto el campo muestra un error',
+      sev: 'mejora',
+      sevNote:
+        'le pasa a cualquier persona con una conexión lenta, en un formulario que dibuja un servidor',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/typed-before-ready',
+      audit: 'analisis-antes-del-codigo-2026-12-26',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p>No había código para eso: cada campo parte del valor que el host o su definición le dan (<code>packages/luna-react/src/client/hook/use-resolved-value.ts</code>), y lo que ya tenía el control en pantalla no se leía.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un formulario que dibuja un servidor se ve antes de funcionar. Al llegar el código, React deja en pantalla lo que la persona escribió, pero no avisa a nadie: el formulario guarda el campo vacío, no informa el cambio al host y no corre sus reglas. La siguiente vez que el campo se dibuja, al mostrar un error por ejemplo, el texto desaparece. A una casilla y a una lista del navegador les pasa lo mismo.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/early-changes.spec.ts</code>: <code>stays when a field is left with an error</code>, <code>is what a rule reads</code>, <code>goes to the row it was typed in</code>, <code>is transformed as it is when typed later</code>, <code>can be emptying a field</code>, <code>counts in the browser’s own controls</code> y <code>is nothing when nobody touched the form</code>. Abren <code>/hydrated</code> con el código de la página retenido, hacen lo que haría una persona y lo sueltan.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Sin la corrección fallan 9 de los 10 casos del archivo en Chromium, Firefox y WebKit; el décimo vigila que no se informe nada cuando nadie tocó el formulario. Con ella pasan los 10, también en desarrollo, donde React corre los efectos dos veces.</p><p>En los formularios de una aplicación, con un nombre y un correo a medias escritos antes del código: al salir del campo se borraba el correo, y con Enter se borraban los dos. Con la corrección quedan como se escribieron (Chromium y Firefox).</p><p>Un formulario que nadie toca informa al abrir lo mismo dibujado por el servidor que por el navegador: 44 campos de todos los tipos que registra el banco, sin valor, con valor inicial, con datos guardados, con vacíos guardados y dentro de dos filas de una lista, en los tres navegadores.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>7 roturas a propósito y las 7 las nota alguna prueba: no leer los controles, comparar con lo que guarda el formulario en vez de con el formulario sin tocar, no reiniciar la copia o reiniciarla con <code>copy.reset()</code> (que en un formulario con un campo llamado <code>reset</code> es ese campo), leer la casilla o las opciones múltiples como un texto, e informar dos veces en desarrollo.</p>',
+        },
+        {
+          label: 'Costo',
+          html: '<p>Comparar lo que hay en pantalla con el formulario sin tocar: 0,3 ms con 12 campos y 1,0 ms con 200; con el procesador 6 veces más lento, 1,5 y 6,0 ms (Chromium, producción, mediana de 15). Una sola vez y solo en un formulario que dibujó un servidor.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>packages/luna-react/src/client/hook/use-early-changes.ts</code>. Cuando el formulario toma lo que dibujó un servidor, compara lo que cada control enviaría con lo que enviaría sin que nadie lo tocara, y lo que cambió entra como un cambio de la persona: se guarda, se informa con <code>source: &#39;user&#39;</code> y corre sus reglas. El formulario sin tocar es una copia que reinicia el propio navegador, porque no siempre muestra lo que dice el HTML: una caja de una línea quita los saltos y una lista sin nada elegido muestra su primera opción. También entra lo que el navegador repone solo, como hace Firefox al recargar.</p><p><b>Límite:</b> una caja de varias líneas que ya venía con texto. Ahí es React quien vuelve a poner el texto del servidor, antes de que corra nada de la librería. Está en <code>docs/setup.md</code>.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-HY2',
+      title:
+        'Un formulario enviado antes de que llegue el código, y que falla, vuelve con las listas, las opciones y las casillas del navegador vacías',
+      sev: 'mejora',
+      sevNote: 'si se corrige el error y se vuelve a enviar, salen vacías',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/typed-before-ready',
+      audit: 'analisis-antes-del-codigo-2026-12-26',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-form-action.ts</code>: la función que el formulario le da a React como <code>action</code>. En uso normal no se llama, porque <code>packages/luna-react/src/component/form.tsx</code> atiende el envío.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>React guarda un envío hecho antes de tiempo, lo hace en cuanto puede y después reinicia el formulario, salga bien o mal. Con un error, <code>docs/forms/submit.md</code> promete que no se borra nada, y sí se borraba: la lista, la opción y la casilla del navegador volvían a como abrieron, mientras el formulario creía conservarlas. Corregido el error, el segundo envío salía sin ellas: <code>region: &#39;&#39;</code>, <code>terms: false</code>, <code>colors: []</code>.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/early-changes.spec.ts :: stays when the form was sent with an error</code>: lista, opción y casilla del navegador, un texto, un correo y una casilla de Radix que marca una regla.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>Las dos partes del freno, cada una por separado: las dos se notan. Sin una, el navegador reinicia sus controles; sin la otra, los reinicia Radix.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Un envío que hace React frena el reinicio que viene con él. El que hace la librería cuando el envío sale bien no pasa por ahí y sigue igual.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-HY3',
+      title:
+        'Las teclas que llegan justo cuando el formulario aparece se pierden, menos la última',
+      sev: 'mejora',
+      sevNote:
+        'no alcanza a una persona; vuelve inestables las pruebas de quien usa la librería',
+      cat: 'react',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/typed-before-ready',
+      audit: 'analisis-antes-del-codigo-2026-12-26',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p>Cada campo oye al almacén desde un efecto de Jotai, y React corre los efectos después de mostrar lo que dibujó.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Entre que el campo está en pantalla y corre ese efecto, una tecla escribe en el almacén y nadie vuelve a dibujar el campo. React lo devuelve a lo que tenía, la tecla siguiente parte de ahí, y de varias seguidas queda la última. Pasa al tomar lo que dibujó un servidor y también en un formulario que se abre dentro de una transición. El enrutador de Next abre así sus pantallas, pero vuelve a dibujar por su cuenta en ese instante y lo tapa.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/early-changes.spec.ts</code>: <code>is not lost in the moment the form comes alive</code> y <code>is not lost in a form that opens in a transition</code>. Escriben dos letras en el instante exacto, después del dibujado y antes de los efectos, así que no dependen de la velocidad del equipo.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Los pasos de la prueba inestable de la aplicación, repetidos: 15 de 181 fallan con 0.1.9 y 0 de 393 con la corrección (Chromium, producción, los dos a la vez). Al fallar, cada campo se quedaba con la última letra.</p><p>En un formulario que se abre en una transición, tecleando en cuanto toma el foco: Chromium con el procesador 6 veces más lento perdía letras en 18 de 20 aperturas y WebKit, sin frenarlo, en 12 de 20; Firefox en ninguna. Con la corrección, en 0 de 25 en los tres. Escribiendo con <code>pressSequentially</code>, como una prueba normal, no se perdió ninguna en 20.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>Sin el dibujado de más fallan los dos casos; con él solo sobre lo que dibujó un servidor, falla el de la transición.</p>',
+        },
+        {
+          label: 'Costo',
+          html: '<p>Un dibujado más del formulario al abrir: 0,5 ms con 12 campos y 1,0 ms con 200. Ninguno al escribir.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>packages/luna-react/src/client/hook/use-early-changes.ts</code> dibuja el formulario otra vez desde un efecto de diseño (<code>useLayoutEffect</code>). Con eso React corre todos los efectos pendientes ahí mismo, y los campos oyen desde que se ven.</p>',
+        },
+      ],
+    },
+    {
+      code: 'HUE-06',
+      title:
+        'Ninguna prueba hacía nada en un formulario antes de que funcionara: las páginas del banco no lo permitían',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/typed-before-ready',
+      audit: 'analisis-antes-del-codigo-2026-12-26',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>/</code> y <code>/reactive</code> leen su definición en el navegador, así que el servidor las manda sin campos. <code>/server</code> es el formulario estático, que no tiene código que esperar.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>De los 114 archivos de <code>tests/e2e</code>, solo dos miraban ese momento, y ninguno lo que alguien hace en un campo: <code>definition-ready.spec.ts</code> hace clic en Submit en el instante exacto y <code>server-entry.spec.ts</code> lee el HTML. En <code>/reactive</code>, además, el host vuelve a dibujar con cada cambio, y eso tapaba BUG-HY3. Tampoco había un formulario que se abriera en una transición.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>/hydrated</code> es la página que faltaba: el formulario de <code>/reactive</code> dibujado por el servidor. <code>tests/e2e/support/hydrated.ts</code> la abre con el código retenido y <code>tests/e2e/support/first-commit.ts</code> actúa en el primer dibujado, lo que antes solo hacía la prueba de Submit. <code>/reactive</code> aprendió <code>host.transition</code>. Los controles del navegador (<code>select/native</code>, <code>radio/native</code>, <code>checkbox/native</code> y <code>chips/native</code>) son inputs propios del banco: son los que se pueden usar sin código.</p>',
+        },
+      ],
+    },
+    {
+      code: 'FLK-HY1',
+      title:
+        'Con el equipo cargado, la prueba que lee el resultado de un envío justo después del aviso de éxito lo encuentra todavía en curso',
+      sev: 'optim',
+      cat: 'pruebas',
+      st: 'medido',
+      audit: 'analisis-antes-del-codigo-2026-12-26',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>tests/e2e/agent-tools.spec.ts :: should answer pending while a submission a person started is running</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La prueba espera el aviso «Form submitted successfully», que lo pone la página, y lee el resultado una sola vez. El formulario da el envío por terminado un instante después, cuando ya empezó de nuevo, así que la lectura dice <code>pending</code>. A un agente no le cambia nada: <code>pending</code> le pide que vuelva a leer.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Falló una vez en la suite completa, en Firefox. Repetida sobre producción con la carga en unos 40, falla 3 de 30 sin la corrección de esta corrida y 2 de 30 con ella, así que ya estaba. Esperando el resultado con <code>expect.poll</code>, 0 de 40; leyéndolo una vez, a la vez que esas, 2 de 40.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que la prueba espere el resultado con <code>expect.poll</code>.</p>',
+        },
+      ],
+    },
+    {
+      code: 'INV-HY1',
+      title:
+        'Cuando React avise por su cuenta de lo escrito antes de tiempo, el formulario lo informaría dos veces',
+      sev: 'optim',
+      cat: 'react',
+      st: 'investigar',
+      audit: 'analisis-antes-del-codigo-2026-12-26',
+      sections: [
+        {
+          label: 'Qué pasa',
+          html: '<p>React prueba en su canal experimental avisar con <code>onChange</code> de lo que alguien cambió antes de que llegara el código. Next lo enciende con <code>experimental.hydrationChangeEvent</code>. Hoy no reemplaza la corrección de BUG-HY1, y con las dos un texto se informa dos veces.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Next 16.5.0, producción, los tres navegadores. Solo la opción de React: deja sin marcar una casilla que la persona marcó e informa cambios que nadie hizo (el salto de línea que quita una caja de una línea y la primera opción de una lista del navegador). Con la corrección encima, sobre la versión de 11 casos que tenía entonces <code>early-changes.spec.ts</code>, fallan 3 en Chromium y 4 en Firefox y WebKit, por avisos repetidos.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>No hacer nada mientras sea experimental. Cuando React la publique, repetir <code>early-changes.spec.ts</code> con ella encendida: lo que React ya informe sobra en <code>use-early-changes.ts</code>.</p>',
+        },
+      ],
+    },
     {
       code: 'BUG-DV1',
       title:
@@ -1476,6 +1675,11 @@ window.AUDIT = {
         {
           label: 'Plan de corrección',
           html: '<p><b>Fase 2.</b> FLK-01. <b>Crear primero:</b> la prueba de la carrera, que retrasa la lectura de la definición y hace clic en Submit, y debe fallar sin la espera. <b>Antes:</b> 1 de 184 en local y 4 reintentos en 3 corridas de CI. <b>Después:</b> 0 fallos con <code>--repeat-each=20 --retries=0</code> en los tres navegadores. <b>Ahorro esperado:</b> hasta 48 s por corrida de CI, y ningún job rojo por esta causa.</p>',
+        },
+        {
+          label: 'Prueba',
+          audit: 'analisis-antes-del-codigo-2026-12-26',
+          html: '<p>Ese instante lo cierra ahora también la librería (BUG-HY3): al dibujar el formulario otra vez, React corre los efectos de toda la página, y entre ellos el que lee la definición. Con la definición leída en un efecto, <code>definition-ready.spec.ts</code> falla 2 de 2 en los tres navegadores con la librería anterior y pasa con esta. El ayudante que ahora comparte con <code>early-changes.spec.ts</code> nota lo mismo que el código que reemplazó.</p>',
         },
       ],
     },
