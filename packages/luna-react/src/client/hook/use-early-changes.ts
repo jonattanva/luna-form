@@ -1,13 +1,19 @@
 import { deepEqual } from 'fast-equals'
 import { FieldHandlesContext } from './use-apply'
 import { isCheckbox, isChips, type Field, type Value } from '@luna-form/core'
-import { use, useEffect, type RefObject } from 'react'
+import {
+  use,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  type RefObject,
+} from 'react'
 import { useStore } from 'jotai'
 import { useWhileHydrating } from './use-while-hydrating'
 import { valueAtom } from '../lib/value-store'
 
 /**
- * Keeps what somebody does in a form's controls before the form is alive.
+ * Keeps what somebody does in a form's controls as the form opens.
  *
  * Called by the form, whose effects run after its fields'.
  */
@@ -15,6 +21,13 @@ export function useEarlyChanges(
   formRef: RefObject<HTMLFormElement | null>,
   getField: (name: string) => Field | undefined
 ) {
+  // Drawn again from a layout effect, React runs every effect at once, and the
+  // fields hear their store from the moment they are on screen. Left to run
+  // later, a key pressed in between reached the store with nobody listening,
+  // and React put the control back as it was.
+  const [, drawAgain] = useReducer((draws: number) => draws + 1, 0)
+  useLayoutEffect(() => drawAgain(), [])
+
   const getHandles = use(FieldHandlesContext)
   const store = useStore()
 

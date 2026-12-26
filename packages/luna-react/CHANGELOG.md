@@ -39,6 +39,10 @@
   back empty when it failed. The form now takes what each control was left with
   as that person's change, and a failed submit clears nothing there either. See
   [docs/setup.md](docs/setup.md#rendering).
+- **A key pressed as the form appears is not lost.** For a moment a field was on
+  screen without hearing its own value, and of several keys pressed in it only
+  the last one stayed. It took keys faster than a person's, as those of an
+  automated test are.
 - **What a rule writes does not go back while the host catches up.** With a host
   that answers late, a field a `value` rule wrote showed again each value the
   host handed back in turn, and letters typed over it meanwhile were lost. What

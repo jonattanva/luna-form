@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { captureValueChanges } from './support/value-changes'
+import { expectActedOnCommit, onFirstCommit } from './support/first-commit'
 import { holdCode, openHydrated } from './support/hydrated'
+import { inject } from './support/inject'
 
-// A form a server draws is on screen before the page's code arrives, so somebody
-// can be in it before it is ready for them. Whatever they did has to be theirs
-// once the form is alive: held by it, told to the host as a person's change, and
-// still there however many times a field is drawn again.
+// Somebody can be in a form before it is ready for them. One a server draws is
+// on screen before the page's code arrives, and in any form there is a moment
+// between a field's control and the field hearing it. Whatever they did has to
+// be theirs once the form is alive: held by it, told to the host as a person's
+// change, and still there however many times a field is drawn again.
 
 const INVALID = 'Enter an email'
 
@@ -30,6 +33,27 @@ const OPTIONS = [
   { label: 'One', value: 'one' },
   { label: 'Two', value: 'two' },
 ]
+
+// Its host hears of no change. One that keeps what it is told draws the form
+// again on the first letter, and that alone hides a letter lost before it.
+const ANSWER = {
+  host: { listens: false },
+  sections: [
+    { fields: [{ label: 'Answer', name: 'answer', type: 'input/text' }] },
+  ],
+}
+
+// Two keys with nothing in between, as a control hears them.
+function typeNa(input: HTMLElement) {
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value'
+  )?.set
+  for (const letter of 'na') {
+    setValue?.call(input, (input as HTMLInputElement).value + letter)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+}
 
 test.describe('What is done as a form opens', { tag: ['@e2e'] }, () => {
   test('stays when a field is left with an error', async ({ page }) => {
@@ -305,5 +329,35 @@ test.describe('What is done as a form opens', { tag: ['@e2e'] }, () => {
     await expect
       .poll(() => changes)
       .toMatchObject([{ name: 'name', source: 'user', value: 'Ana' }])
+  })
+
+  test('is not lost in the moment the form comes alive', async ({ page }) => {
+    await onFirstCommit(page, '[name="answer"]', typeNa)
+    await openHydrated(page, { ...ANSWER, value: { answer: 'A' } })
+
+    await expectActedOnCommit(page)
+    await expect(page.getByLabel('Answer')).toHaveValue('Ana')
+  })
+
+  test('is not lost in a form that opens in a transition', async ({ page }) => {
+    // The form there is from the start is blank: this finds the one that opens.
+    await onFirstCommit(page, '[name="answer"][value="A"]', typeNa)
+    await inject(
+      page,
+      JSON.stringify({
+        ...ANSWER,
+        host: {
+          ...ANSWER.host,
+          items: { saved: { answer: 'A' } },
+          remount: true,
+          transition: true,
+        },
+      })
+    )
+    await page.goto('/reactive')
+    await page.getByRole('button', { name: 'Open saved' }).click()
+
+    await expectActedOnCommit(page)
+    await expect(page.getByLabel('Answer')).toHaveValue('Ana')
   })
 })
