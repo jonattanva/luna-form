@@ -36,9 +36,8 @@ type Look = Readonly<{
 // written before its fields mount.
 function standsOverDefault(held: unknown, look: Look, seen: Nullable<Look>) {
   if (isEmptied(held)) {
-    const isTakenBack =
-      look.handed === undefined &&
-      (seen?.handed === null || isEmptied(seen?.handed))
+    const hadBlank = seen?.handed === null || isEmptied(seen?.handed)
+    const isTakenBack = hadBlank && look.handed === undefined
     return !isTakenBack
   }
   return !seen && !look.found
@@ -60,7 +59,7 @@ export function useValue(field: Field) {
   // and in development React sends every field that way as it mounts, and back,
   // the same one. It comes back to what it held. Before the look at the host
   // below, which fills a field that holds nothing.
-  const keepValue = useKeepsValue(field)
+  const losesValue = !useKeepsValue(field)
   const leftRef = useRef<Nullable<{ name: string; value: unknown }>>(null)
   useEffect(() => {
     const left = leftRef.current
@@ -69,9 +68,11 @@ export function useValue(field: Field) {
     }
 
     return () => {
-      leftRef.current = keepValue ? null : { name, value: store.get(entryAtom) }
+      leftRef.current = losesValue
+        ? { name, value: store.get(entryAtom) }
+        : null
     }
-  }, [entryAtom, keepValue, name, setValue, store])
+  }, [entryAtom, losesValue, name, setValue, store])
 
   // What the field went by the last time it looked. It also looks when there is
   // nothing new to see: put away and shown again, or its definition built again
@@ -136,30 +137,31 @@ export function useValue(field: Field) {
     const held = store.get(entryAtom)
     const defaultValue = holdValue(field, field.defaultValue)
 
-    // A host that does not have this field's row says nothing about the field.
-    const { found, handed } =
-      seen && !entry.listed ? seen : { found: entry.found, handed: entry.value }
-    const isUnmoved = seen?.found === found && Object.is(seen.handed, handed)
+    // A host that does not have this field's row says nothing about the field:
+    // what it said last stands.
+    const said = { found: entry.found, handed: entry.value }
+    const { found, handed } = entry.listed ? said : (seen ?? said)
+    const isSame = seen?.found === found && Object.is(seen.handed, handed)
     const look = { defaultValue, found, handed }
     seenRef.current = look
 
     // With nothing new from the host, what the field holds stays, whoever put
     // it there. Only a field still on its default goes on, to follow the one a
     // new definition brings.
-    const isUntouched =
-      held === undefined ||
-      (!isValidValue(handed) && deepEqual(held, seen?.defaultValue))
-    if (isUnmoved && !isUntouched) {
+    const isOnDefault =
+      deepEqual(held, seen?.defaultValue) && !isValidValue(handed)
+    const isUntouched = isOnDefault || held === undefined
+    if (isSame && !isUntouched) {
       return
     }
 
     // A field shown again starts from what the host holds, whatever it said
     // before. One in a row just added is still waiting for the host's answer.
-    if (!seen && entry.listed) {
+    if (entry.listed && !seen) {
       forgetReports(store, name)
     }
 
-    if (!isUnmoved && entry.listed && isLateEcho(handed)) {
+    if (entry.listed && !isSame && isLateEcho(handed)) {
       return
     }
 

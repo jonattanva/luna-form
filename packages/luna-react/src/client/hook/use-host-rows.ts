@@ -139,12 +139,12 @@ export function useHostRows(
     )
 
     const at = reports.indexOf(answered[0])
-    const isLast = at === reports.length - 1
-    unechoedRef.current =
-      at === -1 || isLast ? [] : unechoedRef.current.slice(at)
+    const isAnswer = at !== -1
+    const isCatchingUp = isAnswer && at < reports.length - 1
+    unechoedRef.current = isCatchingUp ? unechoedRef.current.slice(at) : []
     store.set(
       heldItemsAtom,
-      at === -1 ? ownItemsRef.current : agreedItems(answered)
+      isAnswer ? agreedItems(answered) : ownItemsRef.current
     )
   })
 

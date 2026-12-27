@@ -120,6 +120,11 @@ export function noteReport(
   unechoedOf(store).set(name, unechoed)
 }
 
+function isSettled({ isWaiting, value }: FieldReport, handed: unknown) {
+  const hasStoppedWaiting = isWaiting?.() === false
+  return hasStoppedWaiting && isEchoOf(value, handed)
+}
+
 /**
  * Lets go of what a list said of a field once the host has answered it.
  *
@@ -132,10 +137,7 @@ export function settleReports(store: Store, name: string, handed: unknown) {
   if (unechoed) {
     unechoedOf(store).set(
       name,
-      unechoed.filter(
-        ({ isWaiting, value }) =>
-          !isWaiting || isWaiting() || !isEchoOf(value, handed)
-      )
+      unechoed.filter((report) => !isSettled(report, handed))
     )
   }
 }

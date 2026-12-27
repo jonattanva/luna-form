@@ -329,18 +329,23 @@ export function resolveSource(
   return buildOptions(field, value)
 }
 
-// What a control shows for what its field holds. The default stands in for a
-// field that holds nothing yet, never for one somebody emptied: `''` is what
-// they left there. A Yes/No is the exception, since it sends its default for an
-// empty answer, and shows the one it sends.
+// An empty text is an answer: it is what somebody left there. Not in a Yes/No,
+// which sends its default for one and shows the one it sends.
+function isAnswered(field: Field, value?: Value) {
+  if (value === '') {
+    return !isSelectActive(field)
+  }
+  return value !== undefined
+}
+
 export function getInputValue<K>(field: Field, value?: Nullable<K>) {
   const newValue =
     isObject(value) && field.name in value ? value[field.name] : value
 
   const currentValue = getCurrentValue(newValue, field.advanced?.entity)
-  const unanswered =
-    currentValue === undefined || (currentValue === '' && isSelectActive(field))
-  const effectiveValue = unanswered ? field.defaultValue : currentValue
+  const effectiveValue = isAnswered(field, currentValue)
+    ? currentValue
+    : field.defaultValue
 
   if (isTime(field) && isValidValue(effectiveValue)) {
     return getTimeValue(field, effectiveValue)

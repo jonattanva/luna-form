@@ -33,7 +33,7 @@ export function useHostEntryAtom(name: string) {
     () =>
       atom((get) => {
         const path = hostPath(get, name)
-        return path === undefined ? NO_ROW : get(hostEntryAtom(store, path))
+        return path !== undefined ? get(hostEntryAtom(store, path)) : NO_ROW
       }),
     [hostPath, name, store]
   )
@@ -55,7 +55,7 @@ export function readFieldEntry(
 ): RowEntry {
   const path = hostPath(store.get, name)
   return readRowEntry(
-    path === undefined ? NO_ROW : { value: readHostValue(store, path) }
+    path !== undefined ? { value: readHostValue(store, path) } : NO_ROW
   )
 }
 

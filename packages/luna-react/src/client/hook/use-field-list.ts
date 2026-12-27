@@ -102,7 +102,9 @@ function placeRow(name: string, list: string, items: readonly number[]) {
   }
 
   const position = items.indexOf(id)
-  return position === -1 ? undefined : [list, position, ...rest].join('.')
+  if (position !== -1) {
+    return [list, position, ...rest].join('.')
+  }
 }
 
 export function useFieldList(
@@ -234,7 +236,9 @@ export function useFieldList(
   const hostPath = useCallback<HostPath>(
     (get, name) => {
       const placed = placeRow(name, field.name, get(heldItemsAtom))
-      return placed === undefined ? undefined : parentHostPath(get, placed)
+      if (placed !== undefined) {
+        return parentHostPath(get, placed)
+      }
     },
     [field.name, heldItemsAtom, parentHostPath]
   )
@@ -585,6 +589,7 @@ export function useFieldList(
     }
 
     const nextValues = { ...currentValues }
+    const isFromHost = !report
 
     // Assigning means the rows that were here are gone, and so are their
     // values. Left behind, a value keyed by a stable id that comes round again
@@ -606,7 +611,7 @@ export function useFieldList(
         // Rows the host puts back, as an undo does, are no new say on a field
         // somebody emptied. Rows a rule or an agent assigns are new rows.
         const key = itemKey(field.name, stableId, leaf.name)
-        const held = report ? undefined : currentValues[key]
+        const held = isFromHost ? currentValues[key] : undefined
         const value = assignedValue(leaf, row[leaf.name], held)
         if (value === undefined) {
           continue
@@ -716,7 +721,7 @@ export function useFieldList(
         return
       }
 
-      if (!isBehind() && count !== itemsRef.current.length) {
+      if (count !== itemsRef.current.length && !isBehind()) {
         applyRows({ rows: readHostRows() })
       }
     }

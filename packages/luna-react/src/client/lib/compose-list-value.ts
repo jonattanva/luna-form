@@ -1,4 +1,4 @@
-import { isObject, isRows, isValidValue, type Nullable } from '@luna-form/core'
+import { isEmpty, isObject, isRows, type Nullable } from '@luna-form/core'
 import { resolveValue } from './resolve-value'
 import type { MountedList } from './list-store'
 
@@ -85,7 +85,7 @@ function readLeaf(key: string, sources: ValueSources): unknown {
   }
 
   const opened = initial ? resolveValue(key, initial) : undefined
-  return isValidValue(opened) ? undefined : opened
+  return isEmpty(opened) ? opened : undefined
 }
 
 /**
