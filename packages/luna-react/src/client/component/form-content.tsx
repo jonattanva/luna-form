@@ -171,9 +171,8 @@ export function FormContent<
     ]
   )
 
-  // What the host holds enters the store here, once, so a field can read its own
-  // entry instead of being handed the whole record. What it held as the form
-  // opened is there already. See `Form` and `useValue`.
+  // The value the host holds enters the store here, once, so a field can read
+  // its own entry instead of being handed the whole record. See `useValue`.
   //
   // The host's value and nothing else. A failed submit used to hand its
   // FormData back through here as if the host had passed it -- flat, keyed by
@@ -236,6 +235,7 @@ export function FormContent<
               localization={localization}
               onValueChange={onValueChange}
               style={props.config.style}
+              value={props.value}
             >
               {renderInput}
             </Slot>

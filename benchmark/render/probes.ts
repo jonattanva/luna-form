@@ -90,8 +90,9 @@ const PROBES: Probe[] = [
     replacement: `() => { ${bump('schema')}; return getSchema(field, translations, sourceTargets, lang) },`,
   },
   // `useValue` read the host's record as a prop until it subscribed to its own
-  // entry. The second anchor stops at the call, so it matches every shape the
-  // entry has been passed in since; one of the two applies on any commit.
+  // entry, and then only to what the host says of its own accord. The second
+  // anchor stops at the call, so it matches every shape the entry has been
+  // passed in; one of the three applies on any commit.
   {
     name: 'effect (record prop)',
     file: `${LIB}/client/hook/use-value.ts`,
@@ -103,7 +104,14 @@ const PROBES: Probe[] = [
     name: 'effect (entry)',
     file: `${LIB}/client/hook/use-value.ts`,
     anchor: '  useEffect(() => {\n    onEntryChange(',
+    legacy: true,
     replacement: `  useEffect(() => {\n    ${bump('effect')}\n    onEntryChange(`,
+  },
+  {
+    name: 'effect (word)',
+    file: `${LIB}/client/hook/use-value.ts`,
+    anchor: '  useEffect(() => {\n    onWord(',
+    replacement: `  useEffect(() => {\n    ${bump('effect')}\n    onWord(`,
   },
   // A field looked another one up by walking every registered field, in
   // `useInputCore`, until the registry became a `Map` that answers by name. The
@@ -170,8 +178,9 @@ const PROBES: Probe[] = [
     replacement: `  ${bump('guard')}\n  const hiddenAtom = useMemo(`,
   },
   // A field's entry in the host's record worked out again after the host
-  // wrote: once every field derived it from the whole record, now only the
-  // ones under a part of the record that changed are set.
+  // wrote: once every field derived it from the whole record, then only the
+  // ones under a part of the record that changed were set, and now not the ones
+  // the host is answering for either.
   {
     name: 'hostEntry (derived)',
     file: `${LIB}/client/lib/host-value-store.ts`,
@@ -184,7 +193,15 @@ const PROBES: Probe[] = [
     file: `${LIB}/client/lib/host-value-store.ts`,
     anchor:
       '  set((held) => (Object.is(held.value, value) ? held : { value }))',
+    legacy: true,
     replacement: `  set((held) => {\n    if (Object.is(held.value, value)) {\n      return held\n    }\n    ${bump('hostEntry')}\n    return { value }\n  })`,
+  },
+  {
+    name: 'hostEntry (word)',
+    file: `${LIB}/client/lib/host-value-store.ts`,
+    anchor:
+      '  set((held) => (Object.is(held.value, word.value) ? held : word))',
+    replacement: `  set((held) => {\n    if (Object.is(held.value, word.value)) {\n      return held\n    }\n    ${bump('hostEntry')}\n    return word\n  })`,
   },
   // A field's entry in the record of values worked out again after a write of
   // it: once every reader derived it from the whole record, now only the ones
@@ -252,21 +269,12 @@ const PROBES: Probe[] = [
     anchor: '  return (record: Record<string, unknown>) => {',
     replacement: `  return (record: Record<string, unknown>) => {\n    ${bump('liveScan')}`,
   },
-  // A list handing its value over as if it were unmounting: once whatever it
-  // held, now only the rows it keeps, and counted either way.
+  // A list handing its value over as if it were unmounting.
   {
-    name: 'handoff (whole)',
+    name: 'handoff',
     file: `${LIB}/client/hook/use-field-list.ts`,
     anchor: '    () => () => {\n      const values = store.get(valueAtom)',
-    legacy: true,
     replacement: `    () => () => {\n      ${bump('handoff')}\n      const values = store.get(valueAtom)`,
-  },
-  {
-    name: 'handoff (kept)',
-    file: `${LIB}/client/hook/use-field-list.ts`,
-    anchor:
-      '    () => () => {\n      if (field.name in store.get(heldListRowsAtom)) {',
-    replacement: `    () => () => {\n      ${bump('handoff')}\n      if (field.name in store.get(heldListRowsAtom)) {`,
   },
   // The anchor stops before the closing parenthesis, so it matches the call
   // both before and after `prepare` took the form's `context` as well.

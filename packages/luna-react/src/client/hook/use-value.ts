@@ -8,41 +8,31 @@ import {
 } from '@luna-form/core'
 import { useSharedEntryAtom } from './use-entry-atom'
 import { valueEntryAtom } from '../lib/value-store'
-import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import {
-  useHostEntry,
-  useHostEntryReader,
-  type RowEntry,
-} from './use-host-entry'
+import { useAtom, useStore } from 'jotai'
+import { useCallback, useEffect, useRef, useEffectEvent } from 'react'
+import { useHostEntryReader, useHostWord } from './use-host-entry'
 import { useKeepsValue } from '../context/keep-value-context'
-import { useShownValueAtom } from './use-resolved-value'
-import { forgetReports, noteReport, takeEcho } from '../lib/late-echo'
+import type { HeldHostValue, HostEntry } from '../lib/host-value-store'
 
-// What a field goes by when it looks at its host: its default, and what the
-// host hands it.
+// What a field went by the last time it looked at its host.
 type Look = Readonly<{
   defaultValue: unknown
-  found: boolean
-  handed: unknown
+  path: string
+  word: HeldHostValue
 }>
 
-// Whether what a field holds stands over its default while the host hands it no
-// value.
+// Whether what a field holds stands over its default when the host has no value
+// for it.
 //
-// An emptied field does. The host answers in its own way -- an empty text,
-// `null`, or no value at all -- and none of them asks for the default, until a
-// host that held the blank takes it back: a reset. So does a value the field
-// came on screen with and the host does not name: a row a `value` rule adds is
-// written before its fields mount.
-function standsOverDefault(held: unknown, look: Look, seen: Nullable<Look>) {
-  if (isEmptied(held)) {
-    const isTakenBack =
-      look.handed === undefined &&
-      (seen?.handed === null || isEmptied(seen?.handed))
-    return !isTakenBack
-  }
-  return !seen && !look.found
+// An emptied field does, until the host takes the value away of its own accord:
+// a reset. So does a value the field came on screen with and the host does not
+// name: a row a `value` rule adds is written before its fields mount.
+function standsOverDefault(
+  held: unknown,
+  seen: Nullable<Look>,
+  { found, value }: HostEntry
+) {
+  return isEmptied(held) ? !seen || value !== undefined : !seen && !found
 }
 
 export function useValue(field: Field) {
@@ -50,31 +40,18 @@ export function useValue(field: Field) {
 
   const skipNextOnChangeRef = useRef(false)
 
-  // Whether the control has yet to take in the value last put in the field: one
-  // it did not show already.
-  const isTakingRef = useRef(false)
-
   // What the host last put in this field that the field did not already hold,
   // waiting for `takeHostChange`. Boxed, so a change to nothing is still one.
   const hostChangeRef = useRef<Nullable<{ value: unknown }>>(null)
   const entryAtom = useSharedEntryAtom(valueEntryAtom, name)
-  const setValue = useSetAtom(entryAtom)
+  const [value, setValue] = useAtom(entryAtom)
   const store = useStore()
-
-  const [hasLookedAtom] = useState(() => atom(false))
-  const shownAtom = useShownValueAtom(field, hasLookedAtom)
-  const value = useAtomValue(shownAtom)
-
-  // A control takes a value in from its own effects, which run before this one.
-  useEffect(() => {
-    isTakingRef.current = false
-  }, [value])
 
   // The way out clears a field that does not keep its value (see `useInput`),
   // and in development React sends every field that way as it mounts, and back,
   // the same one. It comes back to what it held. Before the look at the host
   // below, which fills a field that holds nothing.
-  const keepValue = useKeepsValue(field)
+  const losesValue = !useKeepsValue(field)
   const leftRef = useRef<Nullable<{ name: string; value: unknown }>>(null)
   useEffect(() => {
     const left = leftRef.current
@@ -83,9 +60,11 @@ export function useValue(field: Field) {
     }
 
     return () => {
-      leftRef.current = keepValue ? null : { name, value: store.get(entryAtom) }
+      leftRef.current = losesValue
+        ? { name, value: store.get(entryAtom) }
+        : null
     }
-  }, [entryAtom, keepValue, name, setValue, store])
+  }, [entryAtom, losesValue, name, setValue, store])
 
   // What the field went by the last time it looked. It also looks when there is
   // nothing new to see: put away and shown again, or its definition built again
@@ -97,10 +76,9 @@ export function useValue(field: Field) {
   // The whole record used to arrive as a prop, which made this hook's effect a
   // function of every field's value: one keystroke anywhere re-ran it for every
   // field on the form. Subscribing to the one entry is what makes it a function
-  // of this field's own value instead. The reactive reader is the right one
-  // here: this hook re-applies whenever the entry moves, so it does not care
-  // that a store arrives a commit after a prop would have. See `useHostEntry`.
-  const { found, listed, value: hostValue } = useHostEntry(name)
+  // of what the host says of this field instead. See `useHostWord`.
+  const { path, word } = useHostWord(name)
+  const readEntry = useHostEntryReader(name)
 
   const applyValue = useEffectEvent((rawValue: unknown, silent = false) => {
     // The host's value and a `defaultValue` come in by the same door as
@@ -111,8 +89,8 @@ export function useValue(field: Field) {
     // is added or removed, would save it rewritten with nobody touching it.
     const held = holdValue(field, rawValue)
 
-    // A late echo never gets here (see `isLateEcho`), so a value that differs
-    // from the store is the host's own.
+    // What the host hands back of what it was told never gets here, so a value
+    // that differs from the store is the host's own.
     //
     // Compared with what the store holds now, not with what this field last
     // rendered: a field emptied by another field's `state` rule is cleared in
@@ -123,69 +101,45 @@ export function useValue(field: Field) {
     if (!deepEqual(store.get(entryAtom), held)) {
       if (!silent) {
         skipNextOnChangeRef.current = true
-        isTakingRef.current = !deepEqual(value, held)
       }
 
-      // Not the echo of a change the field made: the latest one reaches the
-      // store first, so by the time the host hands it back the two agree, and
-      // an older one is passed over before this. This is the host changing its
-      // mind -- an undo, a record swapped underneath, a reset -- and what the
-      // field's `state` rules decided rested on the value it held before.
+      // This is the host changing its mind -- an undo, a record swapped
+      // underneath, a reset -- and what the field's `state` rules decided rested
+      // on the value it held before.
       hostChangeRef.current = { value: held }
     }
 
     setValue(held)
   })
 
-  // Whether the host's value is the echo of a report this field has already
-  // moved past. Comparing with the value the field holds cannot tell that echo
-  // from an undo, and an undo is the host putting back a value the field had,
-  // which has to win: the order of the reports tells them apart. See
-  // `readEcho`.
-  const isLateEcho = useEffectEvent((handed: unknown) =>
-    takeEcho(store, name, holdValue(field, handed))
-  )
-
-  const onEntryChange = useEffectEvent((entry: RowEntry) => {
+  const onWord = useEffectEvent(() => {
     const seen = seenRef.current
-    const held = store.get(entryAtom)
     const defaultValue = holdValue(field, field.defaultValue)
+    seenRef.current = { defaultValue, path, word }
 
-    // A host that does not have this field's row says nothing about the field.
-    const { found, handed } =
-      seen && !entry.listed ? seen : { found: entry.found, handed: entry.value }
-    const isUnmoved = seen?.found === found && Object.is(seen.handed, handed)
-    const look = { defaultValue, found, handed }
-    seenRef.current = look
+    // A row that moved holds what its list put in it, and reads another entry.
+    const isMoved = seen !== null && seen.path !== path
+    const isNews = word !== seen?.word && !isMoved
 
     // With nothing new from the host, what the field holds stays, whoever put
     // it there. Only a field still on its default goes on, to follow the one a
     // new definition brings.
-    const isUntouched =
-      held === undefined ||
-      (!isValidValue(handed) && deepEqual(held, seen?.defaultValue))
-    if (isUnmoved && !isUntouched) {
+    const held = store.get(entryAtom)
+    const handed = readEntry()
+    const isOnDefault =
+      deepEqual(held, seen?.defaultValue) && !isValidValue(handed.value)
+    if (!isNews && !isOnDefault) {
       return
     }
 
-    // A field shown again starts from what the host holds, whatever it said
-    // before. One in a row just added is still waiting for the host's answer.
-    if (!seen && entry.listed) {
-      forgetReports(store, name)
-    }
-
-    if (!isUnmoved && entry.listed && isLateEcho(handed)) {
+    if (isValidValue(handed.value)) {
+      applyValue(handed.value)
       return
     }
 
-    if (isValidValue(handed)) {
-      applyValue(handed)
-      return
-    }
-
-    if (isValidValue(look.defaultValue)) {
-      if (isUntouched || !standsOverDefault(held, look, seen)) {
-        applyValue(look.defaultValue, true)
+    if (isValidValue(defaultValue)) {
+      if (isOnDefault || !standsOverDefault(held, seen, handed)) {
+        applyValue(defaultValue, true)
       }
       return
     }
@@ -201,15 +155,14 @@ export function useValue(field: Field) {
     // worth re-feeding by the measure above. `withDeclaredFields` is how a
     // caller says it on purpose. A field somebody emptied is empty already,
     // however the host stores that.
-    if (found && !isEmptied(held)) {
-      applyValue(handed)
+    if (handed.found && !isEmptied(held)) {
+      applyValue(handed.value)
     }
   })
 
   useEffect(() => {
-    onEntryChange({ found, listed, value: hostValue })
-    store.set(hasLookedAtom, true)
-  }, [found, hasLookedAtom, hostValue, listed, field.defaultValue, store])
+    onWord()
+  }, [field.defaultValue, path, word])
 
   const shouldSkipOnChange = useCallback(() => {
     if (skipNextOnChangeRef.current) {
@@ -219,17 +172,6 @@ export function useValue(field: Field) {
     return false
   }, [])
 
-  const isTakingValue = useCallback(() => isTakingRef.current, [])
-
-  // A value this field reported to the host, which the host may hand back
-  // later than the next one. See `isLateEcho`.
-  const readEntry = useHostEntryReader(name)
-  const noteReported = useCallback(
-    (value: unknown) =>
-      noteReport(store, name, { value }, holdValue(field, readEntry().value)),
-    [field, name, readEntry, store]
-  )
-
   // Read once, from the effect after this hook's own: the field re-runs its
   // `state` rules on what the host put back. See `useReplayedChangeEvents`.
   const takeHostChange = useCallback(() => {
@@ -238,16 +180,12 @@ export function useValue(field: Field) {
     return change
   }, [])
 
-  // The host's entry is handed on with the rest, so whoever needs to know when
-  // it moves does not subscribe to it a second time.
+  // The host's word is handed on with the rest, so whoever needs to know when it
+  // speaks does not subscribe to it a second time.
   return {
-    hostFound: found,
-    hostValue,
-    isTakingValue,
-    noteReported,
+    hostWord: word,
     setValue,
     shouldSkipOnChange,
-    shownAtom,
     takeHostChange,
     value,
   } as const

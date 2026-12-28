@@ -45,8 +45,7 @@ export function useReplayedChangeEvents(
     data: Parameters<InputStrategies['buildInitialSelected']>[1]
     entity: InputCore['entity']
     getField: InputCoreProps['getField']
-    hostFound: Value['hostFound']
-    hostValue: Value['hostValue']
+    hostWord: Value['hostWord']
     isInitialReady: InputStrategies['isInitialReady']
     takeHostChange: Value['takeHostChange']
   }>
@@ -58,8 +57,7 @@ export function useReplayedChangeEvents(
     data,
     entity,
     getField,
-    hostFound,
-    hostValue,
+    hostWord,
     isInitialReady,
     takeHostChange,
   } = options
@@ -167,8 +165,7 @@ export function useReplayedChangeEvents(
     entity,
     field,
     getField,
-    hostFound,
-    hostValue,
+    hostWord,
     isInitialReady,
     readHostEntry,
     store,
@@ -199,8 +196,7 @@ export function useReplayedChangeEvents(
     translateListPath,
     // `useValue` takes a new default the way it takes the host's value.
     field.defaultValue,
-    hostFound,
-    hostValue,
+    hostWord,
     takeHostChange,
   ])
 

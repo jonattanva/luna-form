@@ -362,6 +362,56 @@ test.describe('Initial value events', { tag: ['@e2e'] }, () => {
 
     await expect(page.locator('input[name="holiday_note"]')).toBeVisible()
   })
+
+  // What the rule writes comes from the option the held value stands for, and
+  // there is none to read until the options arrive.
+  test('waits for the options of a source to run what a held choice brings', async ({
+    page,
+  }) => {
+    let serve = () => {}
+    const isServed = new Promise<void>((resolve) => {
+      serve = resolve
+    })
+    await page.route('**/api/held-cities*', async (route) => {
+      await isServed
+      await route.fulfill({
+        json: [{ country: 'Colombia', label: 'Bogota', value: 'bogota' }],
+      })
+    })
+    await inject(
+      page,
+      JSON.stringify({
+        sections: [
+          {
+            fields: [
+              {
+                event: {
+                  change: [
+                    { action: 'value', value: { country: '{country}' } },
+                  ],
+                },
+                label: 'City',
+                name: 'city',
+                source: { url: '/api/held-cities' },
+                type: 'select',
+              },
+              { label: 'Country', name: 'country', type: 'input/text' },
+            ],
+          },
+        ],
+        value: { city: 'bogota' },
+      })
+    )
+
+    const request = page.waitForRequest('**/api/held-cities*')
+    await page.goto('')
+    await request
+    const country = page.locator('input[name="country"]')
+    await expect(country).toBeVisible()
+    serve()
+
+    await expect(country).toHaveValue('Colombia')
+  })
 })
 
 // The value a host passes can change after mount -- an undo, a record swapped

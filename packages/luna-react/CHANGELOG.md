@@ -4,50 +4,19 @@
 
 ### Fixed
 
-- **A form shows what the host passes from its first render.** Every field was
-  drawn blank, or with its `defaultValue`, and took the host's `value` a moment
-  later: a flash on screen, a gap in which what a person typed was overwritten,
-  and blank fields in the HTML a server sends. A radio or a checkbox clicked
-  itself as it took the value, which could keep a menu that was closing open. A
-  description has its `{value}` from the start too, unless it writes a date,
-  which waits for the browser and its time zone. See
-  [docs/setup.md](docs/setup.md#rendering).
-- **What a `value` rule writes as the form opens stays.** The host was told of
-  it, and the field went back to the value the form had opened with, on screen and
-  in what the form sent, unless the host handed the report straight back. A form
-  handed what somebody saved shows now what the rule writes: give the rule
-  `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
-  the rule writes is no longer reported. See
-  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
-- **The header of a row shows what the row holds now.** It went on showing the
-  text the form opened with after a rule had hidden the field or the host had
-  taken the value away, and in a list with a `max`, a row added could show the
-  text of one the list had no room for. What the host keeps in a row beside its
-  fields is followed too, where it stayed as the form opened. See
-  [docs/fields/list.md](docs/fields/list.md#collapsed-previews-preview-object).
-- **A list a rule hides goes from the host whole.** Only the values in its rows
-  were reported gone, so the host was left with as many blank rows, which came
-  back with the list and went out each time a row was added around it. One in a
-  row came back with the rows the form had opened with. The list itself is now
-  reported as `undefined`, after its values. See
-  [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
-- **Opening a form reports nothing of what its rules hide.** In the row of a
-  list, a field hidden on opening was reported gone, as if somebody had cleared
-  it. See
-  [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
-- **A control under a type of your own is cleared the first time.** The first
-  empty change after the form opened, or after the host wrote a value, was taken
-  for the control's own answer to that value, and the value stayed. See
-  [docs/fields/custom-inputs.md](docs/fields/custom-inputs.md#clearing-a-value-on-a-select-family-type).
 - **A field with a `defaultValue` stays empty when a person empties it.** The
   default came back as soon as the text was deleted: the form showed it again,
   never found a `required` field blank, and sent a value the person had taken
   out. A default is now where a field starts and nothing more. An emptied field
   stays empty whether the host hands that back as `''`, as `null` or as no value,
-  and so does one a `value` rule writes an empty text into. The default comes
-  back when the host takes the field's value away, as on a reset, and when the
-  form starts over. A Yes/No left empty still takes its default. See
+  whichever of them it held before, and so does one a `value` rule writes an
+  empty text into. The default comes back when the host takes the field's value
+  away, as on a reset, and when the form starts over. A Yes/No left empty still
+  takes its default. See
   [docs/fields/input.md](docs/fields/input.md#when-the-default-comes-back).
+- **A picker that says with `null` that nothing is picked stays empty too.** One
+  on its `defaultValue` went back to it once cleared, showed it again and sent
+  it, and a `required` one was never found blank.
 - **A field keeps what it holds when the host has nothing new to say.** One with
   `keepValue`, shown again after a hide, went back to its `defaultValue`, or to a
   `value` the host never changed, over what had been typed. `chips` with a
@@ -66,6 +35,16 @@
   the last one went, on screen and in what the form sent. With a host that drops
   blank keys, the fields the next row had blank kept the removed row's values.
   See [docs/fields/list.md](docs/fields/list.md#when-a-row-is-added-or-removed).
+- **A row the host puts back leaves the others as they were.** One an undo put
+  back above the rest gave each row the place of the next, so a field somebody
+  had emptied went back to its `defaultValue` and the error of a row was shown on
+  another. Rows a list had before are those rows again when the host hands them
+  back. See [docs/fields/list.md](docs/fields/list.md#when-the-host-puts-rows-back).
+- **Rows a host puts back by writing only the list are shown as written.** A
+  host that keeps each report under its own name,
+  `{ ...values, [change.name]: change.value }`, still has there what the fields
+  held before, and the last row came back blank. See
+  [docs/fields/list.md](docs/fields/list.md#when-the-host-puts-rows-back).
 - **A row added after removing another starts blank.** In a form handed its
   `value` once, it came back with the values of the row that had been removed,
   and so did a row a `value` rule assigned after assigning fewer. See
@@ -77,22 +56,47 @@
   rows is now remembered for every field in them, and the rows the host hands
   back are told apart by what they hold, not only by how many there are. See
   [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
+- **What a rule writes does not go back while the host catches up.** With a host
+  that answers late, a field a `value` rule wrote showed again each value the
+  host handed back in turn, and letters typed over it meanwhile were lost. What
+  a rule writes in a field is now remembered as what the field reports itself
+  is. See [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
+- **A field a rule hid comes back without what it held, whatever the host is
+  doing.** Shown again before the host had answered, or in a form whose host
+  hands nothing back, it had the value the rule had taken, and sent it. A list
+  inside a row had the values the row came with, though the host no longer held
+  them. See
+  [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
 - **A list no longer reports what is gone from its rows.** Adding or removing a
   row reports them all, and a field a rule had hidden, or one emptied in a host
   that stores blanks as `null`, went out with the value the form opened with. The
   host stored it again, and it came back on screen. See
   [docs/fields/list.md](docs/fields/list.md#when-a-row-is-added-or-removed).
+- **A list put away reports what the host gave its rows since.** With
+  `keepValue`, what the host wrote in a hidden field of a row, such as the `id`
+  it gives one it has saved, was reported as the form had opened with it: with
+  none.
 - **The fields of a row a `value` rule adds run their change events on what the
   row gave them.** In a form that holds its own values they ran them on their
   `defaultValue`, and with no default they ran none, so what the given value
   reveals stayed hidden. See
   [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+- **A field in a list may be named after something every object has.** A row that
+  came without a field called `constructor` told the host the function of that
+  name instead of nothing.
 - **In development, a field holds what a rule wrote in it before it came on
   screen.** Under `StrictMode` React takes a field off and on again as it mounts,
   and one without `keepValue` came back with nothing: a field shown by the rule
   that fills it was blank, and so were the rows a rule or an agent assigned to a
   list of a single field, in a form that holds its own values. Production was not
   affected.
+
+### Changed
+
+- **Removing a row reports the names no row is left for before the list.** They
+  went after it, so a host that keeps each report by its path, as lodash's `set`
+  does, built the row again, blank, and the list showed it. See
+  [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
 
 ## 0.1.9
 

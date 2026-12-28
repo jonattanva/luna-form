@@ -202,15 +202,6 @@ interactive.
 A report with `source: 'event'` also carries the `cause` that set it off: see
 [What set off a write](events/change.md#what-set-off-a-write).
 
-What `value` holds is on screen from the first render, and in the HTML when a
-server renders the form: each field, the rows of a list with their headers, and
-a description with `{value}`. A field the host has nothing for shows its
-`defaultValue`.
-
-A control of your own is drawn with its value on the server too, so what it
-writes from it has to read the same there and in the browser, whose language and
-time zone can be others.
-
 #### A host that hands values back late
 
 A host that passes what `onValueChange` reports back through `value` hands each
@@ -219,12 +210,12 @@ whose store answers a task later can hand back `a` after the user has typed
 `ab`, and the form does not take that `a` as the host's word, or the `b` would
 be lost and every later letter typed into the shortened text.
 
-Each field remembers, in order, the values it reported that the host has not
-handed back yet, and reads what the host hands it against them:
+The form remembers, in order, what it reported of each field that the host has
+not handed back yet, and reads what the host hands it against that:
 
-- **The latest one it reported**: the host has caught up. Nothing changes.
-- **An older one it reported, not handed back yet**: a late echo. It is passed
-  over, along with every report before it.
+- **The latest report**: the host has caught up. Nothing changes.
+- **An older one, not handed back yet**: a late echo. It is passed over, along
+  with every report before it.
 - **Anything else**: the host's own value — one written by code, a reset, or an
   undo to a value the field held before the host last caught up. The field
   takes it, as it always has.
@@ -237,20 +228,20 @@ stays empty even when it declares a `defaultValue`. See
 
 So an undo works once the host has handed back the field's latest value. One
 sent before that, to a value still waiting to be handed back, reads as a late
-echo. What is remembered of a field is what it reports itself and what its list
-does, which names every field of every row each time one is added or removed. A
-value another field's [`value` action](events/change.md) writes into it is not.
+echo. What is remembered of a field is every report of it: its own, one a
+[`value` action](events/change.md) of another field makes, and the ones of its
+list, which says what every field of every row holds each time one is added or
+removed.
 
-A [`list`](fields/list.md#when-the-host-puts-rows-back) reads the rows the host
-hands it by the same rule. It remembers the rows it had each time one was added
-or removed, and tells which of those the host is handing back by how many there
-are and by what they hold: one removed and one added leave as many. While two of
-them fit, the rows they disagree about keep what they show. A number of rows it
-never reported is the host's own, and the list shows that many.
+A [`list`](fields/list.md#when-the-host-puts-rows-back) reads how many rows the
+host hands it by the same rule, together with what the fields in them hold: one
+row removed and one added leave as many. A number of rows it never reported is
+the host's own, and the list shows that many.
 
-Removing a row reports the list and then each name under it, all at once. A host
-that hands those back one at a time still has the old values under the names it
-has not reached, and a row shows them until it does.
+Removing a row reports, in this order, each name no row is left for, with no
+value; the list; and each name under it that has another row's value now. A host
+that keeps each report by its path, as lodash's `set` does, ends with the rows
+there are and no blank one.
 
 ### `Form` from `react-luna-form/server`
 

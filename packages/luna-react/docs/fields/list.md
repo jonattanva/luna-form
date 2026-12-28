@@ -45,7 +45,7 @@ If list items render into structural wrappers (e.g., when they contain multiple 
 **`PreviewItem` Definition:**
 Previews can map seamlessly pointing out the desired child `name` simply as strings format, or strictly defined mapping condition rules optionally:
 
-- **`field`** _(string)_: The child layout field name. It can also be a name none of the fields has, for what the host keeps in the row beside them, such as a code or the title of a section edited elsewhere: the header shows what the host holds for it, and follows it when it changes.
+- **`field`** _(string)_: The child layout field name.
 - **`label`** _(string)_: Provides contextual prefix naming before mapping the preview value statically.
 - **`scope`** _(`"parent"`)_: Reads `field` from the row that holds this list rather than from the row being previewed, one level up. A nested list's rows can then name the outer row they belong to, such as the section a question sits in. In a top-level list there is no row above, and the entry is left out of the preview.
 - **`when`** _(string | string[] | Condition)_: Standard complex logical operators dictating runtime evaluation rules. When an **array** is provided, it performs an **OR match** against the field's current value.
@@ -68,7 +68,9 @@ The rows below a removed one move up, and so do the names their fields are repor
 
 ## When the host puts rows back
 
-A host that passes the form's `value` can change how many rows a list holds: an undo that takes back a row added, or puts back one removed. The list takes the host's rows the way a `value` event assigns them, matched by position, and does not report them back through `onValueChange`, since the host already holds them. What each row holds its fields follow on their own, so a list only redraws when the number of rows changes. A field somebody emptied stays empty in a row that was there before, and starts from its `defaultValue` in one that comes back with nothing for it.
+A host that passes the form's `value` can change how many rows a list holds: an undo that takes back a row added, or puts back one removed. The list takes the host's rows and does not report them back through `onValueChange`, since the host already holds them. Rows it had before, as an undo hands back, are those rows again: each keeps its caret, its errors and what somebody emptied in it. Any others take the place of the ones at their position, as in a `value` event. What each row holds its fields follow on their own, so a list only redraws when the number of rows changes. A field somebody emptied stays empty in a row that was there before, and starts from its `defaultValue` in one that comes back with nothing for it.
+
+A host that keeps each report under its own name, as `{ ...values, [name]: value }` does, has a row's field in two places: in the list, and under `items.0.key`. Writing the list alone is enough to change how many rows there are, and each field shows what its row holds. With as many rows as before, a field that has been reported follows its own name, so write that too.
 
 The number of rows is read against the echo rule fields use, in [A host that hands values back late](../setup.md#a-host-that-hands-values-back-late): a count the list reported and the host has not handed back yet is the host catching up, and does not take away a row just added.
 

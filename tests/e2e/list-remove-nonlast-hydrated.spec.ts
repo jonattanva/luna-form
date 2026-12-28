@@ -114,6 +114,12 @@ function captureValueChanges(page: Page): ValueChange[] {
   return events
 }
 
+// The names a consumer has the fields of a row of `HYDRATED_LIST` under.
+function leavesOf(position: number) {
+  const leaves = ['label', 'name', 'required', 'type', 'example']
+  return leaves.map((leaf) => `field.${position}.${leaf}`)
+}
+
 function lastEventFor(
   events: ValueChange[],
   name: string
@@ -206,6 +212,42 @@ test.describe(
         .toEqual(['First Name', 'Phone'])
     })
 
+    // A host that keeps each report by its path, told of them after the list,
+    // would build the last row again to say that it holds nothing.
+    test('reports the names no row is left for, the list, and the rows that moved', async ({
+      page,
+    }) => {
+      await inject(page, HYDRATED_LIST)
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+
+      await page
+        .getByRole('button', { name: 'Remove Email (Field item 2)' })
+        .click()
+
+      await expect
+        .poll(() => events.map(({ name }) => name))
+        .toEqual([...leavesOf(2), 'field', ...leavesOf(1)])
+    })
+
+    // Removed again so that there is something to report after it.
+    test('reports nothing but the list when a row is added', async ({
+      page,
+    }) => {
+      await inject(page, HYDRATED_LIST)
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+
+      await page.getByRole('button', { name: 'Add field' }).click()
+      await page
+        .getByRole('button', { name: 'Remove Field 4 (Field item 4)' })
+        .click()
+
+      await expect
+        .poll(() => events.map(({ name }) => name))
+        .toEqual(['field', ...leavesOf(3), 'field'])
+    })
+
     // The host hands `value` once and never again, so its record goes on
     // holding the removed row under the name the next one takes.
     test('sends the rows left when the form holds its own values', async ({
@@ -234,12 +276,7 @@ test.describe(
       test(`leaves blank what the next row had blank, ${title}`, async ({
         page,
       }) => {
-        // Neither the row removed nor the one after it fills the blank.
-        const pets = petsOf([
-          { kind: 'dog' },
-          { note: 'Sleeps' },
-          { kind: 'cat', note: 'Purrs' },
-        ])
+        const pets = petsOf([{ kind: 'dog' }, { note: 'Sleeps' }])
         await inject(page, JSON.stringify({ ...pets, host }))
         await page.goto(route)
         const kind = page.locator('input[name="pets.0.kind"]')

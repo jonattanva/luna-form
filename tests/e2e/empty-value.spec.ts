@@ -61,6 +61,26 @@ test.describe('Emptying a field from the value prop', { tag: ['@e2e'] }, () => {
     await expect(name).toHaveValue('')
   })
 
+  // The page of a form nobody has sent yet may hold nothing of it, and still
+  // have a button of its own to clear it.
+  test('should empty a field once the value names it with nothing in it', async ({
+    page,
+  }) => {
+    const form = JSON.parse(formWith(`{}`))
+    await inject(page, JSON.stringify({ ...form, host: { holdEcho: true } }))
+    await page.goto('/reactive')
+
+    const name = page.getByTestId('name')
+    await name.fill('John Doe')
+    await expect(name).toHaveValue('John Doe')
+
+    await page.evaluate(() => {
+      ;(window as Host).__lunaWrite?.({ name: undefined })
+    })
+
+    await expect(name).toHaveValue('')
+  })
+
   test('should leave a field the value never mentions alone', async ({
     page,
   }) => {
@@ -254,27 +274,6 @@ test.describe(
 
       await page.getByRole('button', { name: 'Add field' }).click()
       await expect.poll(() => reports.at(-1)?.[0]).toEqual(row)
-    })
-
-    // The host answers the removal with its rows one place up, and the row that
-    // moved is still the one whose blanks it wrote that way.
-    test('should report a blank the way the host holds it in a row that moved up', async ({
-      page,
-    }) => {
-      const reports = captureRows(page)
-      const row = { key: '', label: 'Second', note: null }
-      const field = [{ key: 'first', label: 'First' }, row, { label: 'Third' }]
-      await inject(page, rowsWith(JSON.stringify({ field })))
-      await page.goto('/reactive')
-      const labels = page.locator('input[name^="field."][name$=".label"]')
-      await expect(labels.nth(2)).toHaveValue('Third')
-
-      await page.getByRole('button', { name: 'Remove Field item 1' }).click()
-      await expect(labels).toHaveCount(2)
-      await page.getByRole('button', { name: 'Add field' }).click()
-      await expect
-        .poll(() => reports.at(-1))
-        .toEqual([row, { label: 'Third' }, {}])
     })
 
     // A row added reports every row of the list, and what a row opened with is

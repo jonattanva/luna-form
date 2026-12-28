@@ -1,6 +1,6 @@
 import { buildLengthLimits } from './build'
 import { COLUMN } from './constant'
-import { extract } from './extract'
+import { extract, hasOwn } from './extract'
 import { isColumn, isList } from './is-input'
 import { isRows } from './is-type'
 import type { AnyField, Field, Fields, List, Nullable } from '../type'
@@ -147,7 +147,7 @@ export function normalizeListRows(
     const item: Record<string, unknown> = {}
 
     for (const leaf of leaves) {
-      const current = row?.[leaf.name]
+      const current = row && hasOwn(row, leaf.name) ? row[leaf.name] : undefined
 
       item[leaf.name] = isList(leaf)
         ? normalizeListRows(leaf, isRows(current) ? current : [])

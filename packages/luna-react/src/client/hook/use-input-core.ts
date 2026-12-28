@@ -1,6 +1,6 @@
 import { fieldStateAtom } from '../lib/state-store'
-import { HostPathContext, ListPathContext } from '../context/list-path-context'
-import { settleReports } from '../lib/late-echo'
+import { ListPathContext } from '../context/list-path-context'
+import { forgetLists, readHostValue, tellHost } from '../lib/host-value-store'
 import { isUnder, omitKey, omitUnder } from '../lib/store-helper'
 import { inputErrorAtom } from '../lib/error-store'
 import {
@@ -19,7 +19,6 @@ import {
 import { deepEqual } from 'fast-equals'
 import { use, useCallback, useTransition } from 'react'
 import { useEntryAtom } from './use-entry-atom'
-import { readFieldEntry } from './use-host-entry'
 import { useInput } from './use-input'
 import { useLatest } from './use-latest'
 import { useSetAtom, useStore } from 'jotai'
@@ -117,8 +116,6 @@ function isFieldFocused(
 export function useInputCore(
   props: InputCoreProps,
   deps: Readonly<{
-    // Told of every value the field reports to the host. See `useValue`.
-    noteReported: (value: unknown) => void
     setSource: (target: string, source?: DataSource) => void
     setValue: (value: unknown) => void
     value: unknown
@@ -141,10 +138,9 @@ export function useInputCore(
   // rows of a list around this field move, and only then: exactly when the
   // name the control carries has to change with them.
   const translateListPath = use(ListPathContext)
-  const hostPath = use(HostPathContext)
   const getHandles = use(FieldHandlesContext)
 
-  const { noteReported, setValue, value, setSource } = deps
+  const { setValue, value, setSource } = deps
 
   const valueRef = useLatest(value)
   const translations = props.localization?.translations
@@ -244,9 +240,11 @@ export function useInputCore(
 
     const field = props.getField(target)
     if (field) {
+      const name = translateListPath(target)
+      tellHost(store, [{ field, name, value }])
       props.onValueChange({
         cause,
-        name: translateListPath(target),
+        name,
         source: 'event',
         type: field.type,
         value,
@@ -263,8 +261,6 @@ export function useInputCore(
   // already run in it is written and goes no further, or two fields writing
   // each other would never stop.
   function applyAutoFill(target: string, value: unknown, chain: RuleChain) {
-    settleReports(store, target, readHeld(target))
-
     setValues((previous) => ({
       ...previous,
       [target]: value,
@@ -304,10 +300,6 @@ export function useInputCore(
   // has to name what was actually there: a target holding nothing is nothing
   // to announce.
   //
-  // The rows of a list go with their values, and the host is told that too: told
-  // only of the values, it is left with rows that hold nothing, which come back
-  // when the list does.
-  //
   // Returns the keys it emptied: what those fields asserted about others through
   // their own `state` rules stops holding with them. See `withdrawStates`.
   //
@@ -319,8 +311,7 @@ export function useInputCore(
   // its values back, and an undo stack records that write as a step of its own.
   // A user's change keeps announcing everything it empties: the host may not
   // have caught up with what the form reported a moment ago, and a value it
-  // missed would come back from it. Nobody changed anything when it is the form
-  // opening that set it off, so that one announces nothing.
+  // missed would come back from it.
   function clearTargets(targets: string[], pass: StatePass): string[] {
     const previous = store.get(valueAtom) as Record<string, unknown>
 
@@ -330,14 +321,11 @@ export function useInputCore(
     // And the rows of every list it held, which are only worth keeping for as
     // long as their values are: left standing, a list shown again would come
     // back with rows for values that are gone. See `heldListRowsAtom`.
-    const lists = listsUnder(targets)
     setHeldListRows((previous) => omitUnder(previous, targets))
 
-    setValues((previous) => omitUnder(previous, targets))
-
-    if (!props.onValueChange || pass.cause.source === 'mount') {
-      return cleared
-    }
+    setValues((previous) => {
+      return cleared.reduce((next, key) => omitKey(next, key), previous)
+    })
 
     for (const key of cleared) {
       if (pass.fromHost && !isValidValue(readHeld(key))) {
@@ -347,45 +335,19 @@ export function useInputCore(
       reportTarget(key, undefined, pass.cause)
     }
 
-    for (const list of lists) {
-      const held = readHeld(list)
-      if (pass.fromHost && !(isRows(held) && held.length > 0)) {
-        continue
-      }
-
-      props.onValueChange({
-        cause: pass.cause,
-        name: translateListPath(list),
-        source: 'event',
-        type: 'list',
-        value: undefined,
-      })
-    }
+    // A list starts over when it is shown again. See `forgetLists`.
+    const lists = Object.keys(store.get(mountedListsAtom))
+    forgetLists(
+      store,
+      lists.filter((list) => isUnder(list, targets)).map(translateListPath)
+    )
 
     return cleared
   }
 
-  // The lists under these targets that have rows, a list in a row before the
-  // one the row is in: told the other way round, a host that writes a name into
-  // the rows it leads to would build them again.
-  function listsUnder(targets: string[]): string[] {
-    const rows: Record<string, readonly number[]> = {
-      ...store.get(heldListRowsAtom),
-    }
-    for (const [name, { items }] of Object.entries(
-      store.get(mountedListsAtom)
-    )) {
-      rows[name] = items
-    }
-    return Object.keys(rows)
-      .filter((name) => isUnder(name, targets) && rows[name].length > 0)
-      .sort((one, other) => other.length - one.length)
-  }
-
-  // What the host's record holds for a key, under the name the record has it
-  // by. See `HostPathContext`.
+  // What the host holds for a key, under the name its record has it by.
   function readHeld(key: string): unknown {
-    return readFieldEntry(store, hostPath, key).value
+    return readHostValue(store, translateListPath(key)).value
   }
 
   // Whether the host's record holds a key, empty included. A key named as
@@ -551,11 +513,16 @@ export function useInputCore(
         ? applyTransformToChange(shown, value, props.field.advanced?.transform)
         : value
 
-      setValue(newValue)
+      // A picker says with `null` that nothing is picked, and the field holds
+      // the blank any other holds once it is emptied. Holding nothing, it would
+      // be one nobody has touched, and go back to its default.
+      const held = newValue ?? ''
+      setValue(held)
       if (props.onValueChange) {
-        noteReported(newValue)
+        const name = translateListPath(props.field.name)
+        tellHost(store, [{ field: props.field, name, value: held }])
         props.onValueChange({
-          name: translateListPath(props.field.name),
+          name,
           source,
           type: props.field.type,
           value: newValue,

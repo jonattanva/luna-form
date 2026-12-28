@@ -52,7 +52,6 @@ export type InputStrategies = Readonly<{
       shouldSkipOnChange: () => boolean
       hasClickable: boolean
       inputValue: Value
-      isTakingValue: () => boolean
       valueRef: React.RefObject<unknown>
     }>
   ) => boolean

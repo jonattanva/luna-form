@@ -10,6 +10,7 @@ export function ListGuard({
   field,
   onValueChange,
   localization,
+  value,
 }: ListProps) {
   const content = (
     <List field={field} translations={localization?.translations}>
@@ -17,6 +18,7 @@ export function ListGuard({
         field={field}
         onValueChange={onValueChange}
         localization={localization}
+        value={value}
       >
         {children}
       </FieldList>
