@@ -73,10 +73,9 @@ export type ValueSources = {
  * 2. The atom, keyed by stable id. Where edited and seeded leaves live, and
  *    where a nested list that is currently collapsed -- unmounted, so unable
  *    to answer for itself -- is still readable as its seeded value.
- * 3. The host. A leaf the atom has nothing for has never been on screen --
- *    hidden, or in a collapsed row, and brought by a later definition -- or
- *    was taken out since, which the host was told. Either way the host holds
- *    what it is worth.
+ * 3. The host. A leaf the atom has nothing for has never been on screen, or a
+ *    rule took it out since: the host was told, or it was the form opening and
+ *    the host still has it. Either way the host holds what it is worth.
  *
  * Returning `undefined` is an answer and not a failure: a leaf nobody has
  * filled in is worth `undefined`, and `composeListValue` writes it down.

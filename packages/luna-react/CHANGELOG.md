@@ -37,6 +37,9 @@
   list, a field hidden on opening was reported gone, as if somebody had cleared
   it. See
   [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
+- **A field one rule hides and another shows as the form opens keeps its value.**
+  Depending on which of the two came first in the form, it was left blank and the
+  host was told the value was gone.
 - **A control under a type of your own is cleared the first time.** The first
   empty change after the form opened, or after the host wrote a value, was taken
   for the control's own answer to that value, and the value stayed. See

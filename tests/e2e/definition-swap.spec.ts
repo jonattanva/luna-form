@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { inject } from './support/inject'
 import { swap } from './support/render-counters'
+import { captureValueChanges } from './support/value-changes'
 
 // A definition replaced without a remount -- the editor swapping its JSON, a
 // host changing `sections` -- has to be the one the form validates, submits and
@@ -214,6 +215,44 @@ test.describe('Definition swap', { tag: ['@e2e'] }, () => {
     await expect(page.locator('input[name="target"]')).toHaveValue('ABC')
   })
 
+  // Opening a form says nothing of what its rules hide. A new definition is the
+  // host's doing, and what it hides is gone from there too.
+  test('should say what the default it brings hides, in a field a rule hid as the form opened', async ({
+    page,
+  }) => {
+    const changes = captureValueChanges(page)
+    const rule = (when: string, target: string, hidden: boolean) => ({
+      change: [{ action: 'state', target, state: { hidden }, when }],
+    })
+    const text = (name: string, extra: object) => ({
+      name,
+      label: name,
+      type: 'input/text',
+      ...extra,
+    })
+    const sized = (defaultValue: string) => ({
+      ...form([
+        text('note', {}),
+        text('size', { defaultValue, event: rule('L', 'note', true) }),
+        text('hides', { event: rule('x', 'size', true) }),
+        text('shows', { event: rule('x', 'size', false) }),
+      ]),
+      value: { hides: 'x', note: 'Ironed', shows: 'x' },
+    })
+    await inject(page, JSON.stringify(sized('M')))
+    await page.goto('/reactive')
+    await expect(page.locator('input[name="size"]')).toHaveValue('M')
+    await expect(page.locator('input[name="note"]')).toHaveValue('Ironed')
+
+    await swap(page, sized('L'))
+
+    await expect(page.locator('input[name="size"]')).toHaveValue('L')
+    await expect(page.locator('input[name="note"]')).toHaveCount(0)
+    await expect
+      .poll(() => changes.map(({ name, value }) => [name, value]))
+      .toEqual([['note', undefined]])
+  })
+
   // A definition that puts another list where one was must not hand the new
   // one the rows of the old. `SlotBase` keyed its slots by position, so React
   // reused the instance and everything `useFieldList` keeps in state came with
@@ -332,5 +371,37 @@ test.describe('Definition swap', { tag: ['@e2e'] }, () => {
     await expect(notes.nth(0)).toHaveValue('')
     await expect(kinds.nth(1)).toHaveValue('cow')
     await expect(notes.nth(1)).toHaveValue('Moos')
+  })
+
+  // The rows that are left keep the ids they had, which are not their places any
+  // more: read by them, the titles the host has now would be of other rows.
+  test('should not head a row of a list the definition had left out with the title of another', async ({
+    page,
+  }) => {
+    const titled = (titles: string[], extra: object = {}) => ({
+      ...withParts([], {
+        advanced: { action: 'Add part', preview: { label: 'title' } },
+        ...extra,
+      }),
+      host: { nested: true },
+      value: { groups: [{ parts: titles.map((title) => ({ title })) }] },
+    })
+    const heads = page
+      .locator('[data-slot="list-item-card"]')
+      .locator('[data-slot="list-item-card"] button[aria-expanded]')
+    await inject(page, JSON.stringify(titled(['Dog', 'Cat', 'Cow'])))
+    await page.goto('/reactive')
+    await expect(heads).toHaveText(['Dog', 'Cat', 'Cow'])
+    await page.getByRole('button', { name: 'Remove Dog' }).click()
+    await expect(heads).toHaveCount(2)
+
+    await swap(page, titled(['Cat', 'Cow'], { hidden: true }))
+    await expect(heads).toHaveCount(0)
+    await swap(page, titled(['Cat', 'Cow']))
+    await expect(heads).toHaveText(['Cat', 'Cow'])
+
+    // Reported again, the rows go without their titles.
+    await page.getByRole('button', { name: 'Add part' }).click()
+    await expect(heads).toHaveText(['Parts 1', 'Parts 2', 'Parts 3'])
   })
 })

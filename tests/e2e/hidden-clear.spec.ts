@@ -78,8 +78,12 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
     ...rest,
   })
 
-  const hidesOn = (when: string, target: string) => ({
+  const hidesOn = (when: string, target: string | string[]) => ({
     change: [{ action: 'state', target, state: { hidden: true }, when }],
+  })
+
+  const showsOn = (when: string, target: string | string[]) => ({
+    change: [{ action: 'state', target, state: { hidden: false }, when }],
   })
 
   const getSelect = (page: Page) => {
@@ -499,6 +503,221 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
       .poll(() => changes.map(({ name, value }) => [name, value]))
       .toEqual([['last', 'x']])
   })
+
+  // The two orders in which the rules of a form can run: those of the fields
+  // that decide on others, before or after those of the fields they decide on.
+  for (const isFirst of [true, false]) {
+    const order = isFirst ? 'before' : 'after'
+    const arrange = (rules: object[], fields: object[]) =>
+      isFirst ? [...rules, ...fields] : [...fields, ...rules]
+
+    // The one it hides would show another. Which of the two runs first is the
+    // place each has in the form, and says nothing of what it should show.
+    test(`shows nothing for a field hidden as the form opens, ${order} its own rules`, async ({
+      page,
+    }) => {
+      const changes = captureValueChanges(page)
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            {
+              fields: arrange(
+                [text('mode', { event: hidesOn('off', ['size', 'color']) })],
+                [
+                  text('size', { event: showsOn('XL', 'price') }),
+                  text('price', { hidden: true }),
+                  text('color', {
+                    defaultValue: 'red',
+                    event: showsOn('red', 'tone'),
+                  }),
+                  text('tone', { hidden: true }),
+                ]
+              ),
+            },
+          ],
+          value: { mode: 'off', price: '10', size: 'XL', tone: 'dark' },
+        })
+      )
+      await page.goto('/reactive')
+      const mode = page.locator('input[name="mode"]')
+      await expect(mode).toHaveValue('off')
+      for (const name of ['size', 'price', 'color', 'tone']) {
+        await expect(page.locator(`input[name="${name}"]`)).toHaveCount(0)
+      }
+
+      // The host was told of none of it, so it all comes back from there.
+      await mode.fill('on')
+      await expect(page.locator('input[name="size"]')).toHaveValue('XL')
+      await expect(page.locator('input[name="price"]')).toHaveValue('10')
+      await expect(page.locator('input[name="color"]')).toHaveValue('red')
+      await expect(page.locator('input[name="tone"]')).toHaveValue('dark')
+      await expect
+        .poll(() => changes.map(({ name, value }) => [name, value]))
+        .toEqual([['mode', 'on']])
+    })
+
+    // It goes on hiding what it hid, and that is still the form opening: the
+    // host hears of a value a rule wrote and of nothing any of them took.
+    test(`says nothing of what is hidden by a field a rule hides and another shows, ${order} its own rules`, async ({
+      page,
+    }) => {
+      const changes = captureValueChanges(page)
+      const fields = ['size', 'color', 'brand']
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            {
+              fields: [
+                ...arrange(
+                  [
+                    text('writes', {
+                      event: {
+                        change: [{ action: 'value', value: { brand: 'Acme' } }],
+                      },
+                    }),
+                    text('hides', { event: hidesOn('x', fields) }),
+                    text('shows', { event: showsOn('x', fields) }),
+                  ],
+                  [
+                    text('price'),
+                    text('size', { event: hidesOn('XL', 'price') }),
+                    text('tone'),
+                    text('color', {
+                      defaultValue: 'red',
+                      event: hidesOn('red', 'tone'),
+                    }),
+                    text('origin'),
+                    text('brand', { event: hidesOn('Acme', 'origin') }),
+                  ]
+                ),
+                text('last'),
+              ],
+            },
+          ],
+          value: {
+            brand: 'Other',
+            hides: 'x',
+            origin: 'Peru',
+            price: '10',
+            shows: 'x',
+            size: 'XL',
+            tone: 'dark',
+            writes: 'x',
+          },
+        })
+      )
+      await page.goto('/reactive')
+      await expect(page.locator('input[name="size"]')).toHaveValue('XL')
+      await expect(page.locator('input[name="color"]')).toHaveValue('red')
+      await expect(page.locator('input[name="brand"]')).toHaveValue('Acme')
+      for (const name of ['price', 'tone', 'origin']) {
+        await expect(page.locator(`input[name="${name}"]`)).toHaveCount(0)
+      }
+
+      await page.locator('input[name="last"]').fill('x')
+      await expect
+        .poll(() => changes.map(({ name, value }) => [name, value]))
+        .toEqual([
+          ['brand', 'Acme'],
+          ['last', 'x'],
+        ])
+    })
+
+    // The rows never left the screen either: the ones closed, and what a field
+    // nobody has seen holds in them.
+    test(`keeps the rows of a list a rule hides and another shows, ${order} it`, async ({
+      page,
+    }) => {
+      const changes = captureValueChanges(page)
+      const pets = [
+        { code: 'A1', kind: 'dog' },
+        { code: 'B2', kind: 'cat' },
+      ]
+      await inject(
+        page,
+        JSON.stringify({
+          host: { nested: true },
+          sections: [
+            {
+              fields: arrange(
+                [
+                  text('hides', { event: hidesOn('x', 'pets') }),
+                  text('shows', { event: showsOn('x', 'pets') }),
+                ],
+                [
+                  {
+                    label: 'Pets',
+                    name: 'pets',
+                    type: 'list',
+                    advanced: { collapsed: true, preview: { label: 'code' } },
+                    fields: [text('kind'), text('code', { hidden: true })],
+                  },
+                ]
+              ),
+            },
+          ],
+          value: { hides: 'x', pets, shows: 'x' },
+        })
+      )
+      await page.goto('/reactive')
+      await expect(page.locator('input[name="pets.1.kind"]')).toHaveValue('cat')
+
+      await page.getByRole('button', { name: 'Add item' }).click()
+
+      await expect
+        .poll(() => changes.map(({ name, value }) => [name, value]))
+        .toEqual([['pets', [...pets, {}]]])
+      await expect(page.locator('input[name="pets.0.kind"]')).toHaveValue('dog')
+      await expect(
+        page.getByRole('button', { name: 'Expand A1 (Pets 1)' })
+      ).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: 'Expand B2 (Pets 2)' })
+      ).toBeVisible()
+    })
+  }
+
+  // Audit BUG-DV22: the rule that hides it clears it and tells the host, before
+  // the other one has run. Drop .fail once fixed.
+  test.fail(
+    'keeps what one rule hides and another shows when the host writes both',
+    async ({ page }) => {
+      const changes = captureValueChanges(page)
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            {
+              fields: [
+                text('hides', { event: hidesOn('x', 'size') }),
+                text('shows', { event: showsOn('x', 'size') }),
+                text('size'),
+                text('last'),
+              ],
+            },
+          ],
+          value: { size: 'XL' },
+        })
+      )
+      await page.goto('/reactive')
+      await expect(page.locator('input[name="size"]')).toHaveValue('XL')
+      await page.waitForFunction(() => '__lunaWrite' in window)
+      await page.evaluate(() =>
+        (
+          window as Window & {
+            __lunaWrite?: (values: Record<string, unknown>) => void
+          }
+        ).__lunaWrite?.({ hides: 'x', shows: 'x' })
+      )
+      await expect(page.locator('input[name="shows"]')).toHaveValue('x')
+
+      await page.locator('input[name="last"]').fill('x')
+      await expect.poll(() => changes.at(-1)?.name).toBe('last')
+      expect(changes.map(({ name }) => name)).toEqual(['last'])
+    }
+  )
 
   // Nothing hid it, so nothing cleared it: it has yet to be on screen. The form
   // has to hold its value all the same, or the first row added would tell the

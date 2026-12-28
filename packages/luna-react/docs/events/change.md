@@ -263,7 +263,9 @@ go with their values: after them the list itself is reported as `undefined`, a
 list in a row before the one the row is in.
 
 A field a rule hides as the form opens is cleared without a word. Nobody has
-changed anything yet, and the host goes on holding what it handed.
+changed anything yet, and the host goes on holding what it handed. One that
+another rule shows never leaves the screen, whichever of the two runs first, and
+keeps what it opened with.
 
 It does not matter how the form phrases the hiding. A rule whose state is
 `hidden: true`, and a rule that reveals with `hidden: false` and stops matching

@@ -1,6 +1,6 @@
 import { fieldStateAtom } from '../lib/state-store'
 import { ListPathContext } from '../context/list-path-context'
-import { readHostValue, tellHost } from '../lib/host-value-store'
+import { readHostValue, repeatHost, tellHost } from '../lib/host-value-store'
 import { rowsOf } from '../lib/compose-list-value'
 import { isUnder, omitKey, omitUnder } from '../lib/store-helper'
 import { inputErrorAtom } from '../lib/error-store'
@@ -315,7 +315,9 @@ export function useInputCore(
   // A user's change keeps announcing everything it empties: the host may not
   // have caught up with what the form reported a moment ago, and a value it
   // missed would come back from it. Nobody changed anything when it is the form
-  // opening that set it off, so that one announces nothing.
+  // opening that set it off, so that one announces nothing: the host goes on
+  // holding what went, and a field that another rule keeps on screen takes it
+  // back from there.
   function clearTargets(targets: string[], pass: StatePass): string[] {
     const previous = store.get(valueAtom) as Record<string, unknown>
 
@@ -332,21 +334,27 @@ export function useInputCore(
     setHeldListRows((previous) => omitUnder(previous, targets))
     setValues((previous) => omitUnder(previous, targets))
 
+    // Named by the lists themselves: the rows can be of one this field is not
+    // in, whose ids `translateListPath` does not know.
+    const named = ({ field, key }: { field?: Field | List; key: string }) => {
+      const name = translateRows(key, lists, 'position')
+      return field && name ? [{ field, name }] : []
+    }
+    const fields = cleared
+      .map((key) => ({ field: props.getField(key), key }))
+      .flatMap(named)
+
     if (pass.cause.source === 'mount') {
+      repeatHost(store, fields)
       return cleared
     }
 
-    const isNews = (field: Field | List, name: string) =>
-      !pass.fromHost || holds(field, name)
-    const gone = [
-      ...cleared.map((key) => ({ field: props.getField(key), key })),
-      ...listsUnder(lists, targets),
-    ]
-    for (const { field, key } of gone) {
-      // Named by the lists themselves: the rows can be of one this field is not
-      // in, whose ids `translateListPath` does not know.
-      const name = translateRows(key, lists, 'position')
-      if (field && name && isNews(field, name)) {
+    for (const { field, name } of [
+      ...fields,
+      ...listsUnder(lists, targets).flatMap(named),
+    ]) {
+      const isNews = !pass.fromHost || holds(field, name)
+      if (isNews) {
         reportTarget(field, name, undefined, pass.cause)
       }
     }

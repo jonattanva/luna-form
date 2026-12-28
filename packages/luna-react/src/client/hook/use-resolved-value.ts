@@ -4,7 +4,6 @@ import {
   type ReadHanded,
 } from '../context/list-path-context'
 import { createContext, use, useMemo } from 'react'
-import { isValidValue } from '@luna-form/core'
 import { valueEntryAtom } from '../lib/value-store'
 
 /** An atom nobody writes: whoever reads it is never woken up by it. */
@@ -15,22 +14,16 @@ export const ShownValueContext = createContext<Atom<unknown>>(NO_VALUE)
 
 /**
  * What the header of a row shows of a name: what the form holds under it and,
- * while it holds nothing, what the host handed. Nothing for a blank of the
- * host's.
+ * while it holds nothing, what the host handed.
  */
 export function readShown(
   get: Getter,
   store: ReturnType<typeof useStore>,
   readHanded: ReadHanded,
   name: string
-): NonNullable<unknown> | undefined {
+): unknown {
   const held = get(valueEntryAtom(store, name))
-  if (held !== undefined) {
-    return held
-  }
-
-  const handed = readHanded(get, name)
-  return isValidValue(handed) ? (handed ?? undefined) : undefined
+  return held !== undefined ? held : readHanded(get, name)
 }
 
 /** The same, for a component that shows one name. */

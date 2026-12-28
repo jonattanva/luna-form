@@ -59,6 +59,7 @@ import { resolveValue } from '../lib/resolve-value'
 import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
 import { useLatest } from './use-latest'
+import { fieldStateEntryAtom } from '../lib/state-store'
 import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
 import { isUnder, omitUnder } from '../lib/store-helper'
 import type {
@@ -207,14 +208,12 @@ export function useFieldList(
   // What the host handed for a name in these rows, for their headers to show
   // while the form holds nothing under it.
   //
-  // A field's is only in the host's record until `seedRows` puts it in the form.
-  // Not after that: a rule that hides the field takes its value out of the form,
-  // and the record can go on holding it.
+  // Nothing for a field a rule hides: its value is gone from the form, and the
+  // host can go on holding it.
   //
   // What a row carries besides its fields never reaches the form. It is what the
   // host says now or, once the host lost it, what it said as the list opened:
   // the rows a list reports hold their fields and nothing else.
-  const [isSeededAtom] = useState(() => atom(resumed !== undefined))
   const readAbove = use(ReadHandedContext)
   const readHanded = useCallback<ReadHanded>(
     (get, name) => {
@@ -222,33 +221,28 @@ export function useFieldList(
         return readAbove(get, name)
       }
 
-      const path = name.slice(field.name.length + 1)
-      const [id, ...rest] = path.split('.')
-      const isField = isUnder(
-        path,
-        leafNames.map((leaf) => `${id}.${leaf}`)
-      )
-      if (isField && get(isSeededAtom)) {
+      const isHidden = get(fieldStateEntryAtom(store, name))?.hidden === true
+      if (isHidden) {
         return undefined
       }
 
+      const path = name.slice(field.name.length + 1)
+      const [id, ...rest] = path.split('.')
       const at = get(hostItemsAtom).indexOf(Number(id))
       const handed =
         at !== -1
           ? getHostValue(get, store, [hostName, at, ...rest].join('.'))
           : undefined
-      return handed?.found ? handed.value : resolveValue(path, opened)
+
+      const isField = isUnder(
+        path,
+        leafNames.map((leaf) => `${id}.${leaf}`)
+      )
+      return isField || handed?.found
+        ? handed?.value
+        : resolveValue(path, opened)
     },
-    [
-      field.name,
-      hostItemsAtom,
-      hostName,
-      isSeededAtom,
-      leafNames,
-      opened,
-      readAbove,
-      store,
-    ]
+    [field.name, hostItemsAtom, hostName, leafNames, opened, readAbove, store]
   )
 
   const computeListValue = useCallback(
@@ -271,18 +265,20 @@ export function useFieldList(
   )
 
   // Puts what the opening rows hold in the form, by stable id, for the fields
-  // that will not do it themselves: one hidden from the start, or in a collapsed
-  // row, has nothing running that looks at the host.
+  // that will not do it themselves: one hidden from the start has nothing
+  // running that looks at the host.
   //
   // Extracted as an Effect Event so the mount-only effect below can keep an
   // empty dependency array honestly (no lint suppression needed), and done once,
   // for the rows the list opens with: again after a removal, or after somebody
   // clears a field, it would bring back what the host still holds.
+  const isSeededRef = useRef(false)
   const seedRows = useEffectEvent(() => {
-    if (store.get(isSeededAtom)) {
+    if (isSeededRef.current) {
       return
     }
 
+    isSeededRef.current = true
     const next = { ...store.get(valueAtom) }
     let changed = false
 
@@ -304,7 +300,6 @@ export function useFieldList(
     if (changed) {
       setValues(next)
     }
-    store.set(isSeededAtom, true)
   })
 
   useEffect(() => {

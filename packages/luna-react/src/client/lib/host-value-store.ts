@@ -1,6 +1,7 @@
 import { atom, type createStore, type Getter, type PrimitiveAtom } from 'jotai'
 import { isList, isObject, resolveEntry, stepEntry } from '@luna-form/core'
 import type { Nullable } from '@luna-form/core'
+import type { SetStateAction } from 'react'
 import {
   addReport,
   findAnswered,
@@ -54,8 +55,10 @@ export function readHostEntry(entry: unknown): HostEntry {
  * jotai would take one as the atom's read and call it, or as an update to
  * apply. A new box only when the value changed, so `Object.is` still settles
  * it.
+ *
+ * `isRepeated` says the host had said it before. See `repeatHost`.
  */
-export type HeldHostValue = Readonly<{ value: unknown }>
+export type HeldHostValue = Readonly<{ isRepeated?: boolean; value: unknown }>
 
 /**
  * What an entry holds once the form has told the host something of its name:
@@ -134,17 +137,38 @@ export function tellHost(
   reports: ReadonlyArray<Report & Readonly<{ name: string }>>
 ) {
   const entries = entriesOf(store)
-  const { root, told } = entries
+  const { told } = entries
   const order = ++entries.reportCount
 
   for (const { name, ...report } of reports) {
     const handed = readHostEntry(readRecord(store, name))
     told.set(name, addReport(told.get(name), report, { handed, order }))
+    setWord(store, name, NO_WORD)
+  }
+}
 
-    const entry = findNode(root, name)?.atom
-    if (entry) {
-      store.set(entry, NO_WORD)
-    }
+/**
+ * Has the host say again what it holds for these names, to the fields still on
+ * screen: what the form let go of without telling it is still the host's.
+ */
+export function repeatHost(
+  store: Store,
+  names: ReadonlyArray<Readonly<{ name: string }>>
+) {
+  for (const { name } of names) {
+    setWord(store, name, (word) => ({ ...word, isRepeated: true }))
+  }
+}
+
+// Puts a word in the entry of a name, when something on screen reads it.
+function setWord(
+  store: Store,
+  name: string,
+  word: SetStateAction<HeldHostValue>
+) {
+  const entry = findNode(entriesOf(store).root, name)?.atom
+  if (entry) {
+    store.set(entry, word)
   }
 }
 
