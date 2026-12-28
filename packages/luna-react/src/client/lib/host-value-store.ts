@@ -1,7 +1,6 @@
 import { atom, type createStore, type Getter, type PrimitiveAtom } from 'jotai'
 import { isList, isObject, resolveEntry, stepEntry } from '@luna-form/core'
 import type { Nullable } from '@luna-form/core'
-import type { SetStateAction } from 'react'
 import {
   addReport,
   findAnswered,
@@ -53,19 +52,19 @@ export function readHostEntry(entry: unknown): HostEntry {
  *
  * Boxed, so a value the host hands over that is a function is held as a value:
  * jotai would take one as the atom's read and call it, or as an update to
- * apply. A new box only when the value changed, so `Object.is` still settles
- * it.
+ * apply. A new box only when it says something else, so `Object.is` still
+ * settles it.
+ *
+ * `isTold` says the value is what the form told the host, which has said nothing
+ * of its own since: what it hands back is the answer. See `tellHost`.
  *
  * `isRepeated` says the host had said it before. See `repeatHost`.
  */
-export type HeldHostValue = Readonly<{ isRepeated?: boolean; value: unknown }>
-
-/**
- * What an entry holds once the form has told the host something of its name:
- * the host has said nothing of its own since. What it hands back is the answer,
- * and the field already holds it.
- */
-export const NO_WORD: HeldHostValue = { value: Symbol('host-no-word') }
+export type HeldHostValue = Readonly<{
+  isRepeated?: boolean
+  isTold?: boolean
+  value: unknown
+}>
 
 type Store = ReturnType<typeof createStore>
 
@@ -107,20 +106,16 @@ function readRecord(store: Store, name: string): unknown {
  * of it.
  */
 export function readHostValue(store: Store, name: string): HostEntry {
-  const told = entriesOf(store).told.get(name)
-  return told
-    ? told.known[told.known.length - 1]
-    : readHostEntry(readRecord(store, name))
+  return readHostEntry(readWord(entriesOf(store), store, name).value)
 }
 
-/** The same, read inside an atom, which follows what the host says of it. */
+/** The same, read inside an atom, which follows it. */
 export function getHostValue(
   get: Getter,
   store: Store,
   name: string
 ): HostEntry {
-  get(hostEntryAtom(store, name))
-  return readHostValue(store, name)
+  return readHostEntry(get(hostEntryAtom(store, name)).value)
 }
 
 /**
@@ -129,8 +124,9 @@ export function getHostValue(
  * rows. What the host hands for those names from then on is its answer, until it
  * hands something it was not told.
  *
- * The one place that tells an answer from the host's own word. The fields and
- * the lists only ever hear the second. See `hear`.
+ * The one place that tells an answer from the host's own word. The entry of each
+ * name says what the host was told, and goes on saying it through the answers,
+ * until the host has a word of its own. See `hear`.
  */
 export function tellHost(
   store: Store,
@@ -143,7 +139,7 @@ export function tellHost(
   for (const { name, ...report } of reports) {
     const handed = readHostEntry(readRecord(store, name))
     told.set(name, addReport(told.get(name), report, { handed, order }))
-    setWord(store, name, NO_WORD)
+    updateEntry(store, name, say(readWord(entries, store, name)))
   }
 }
 
@@ -156,19 +152,19 @@ export function repeatHost(
   names: ReadonlyArray<Readonly<{ name: string }>>
 ) {
   for (const { name } of names) {
-    setWord(store, name, (word) => ({ ...word, isRepeated: true }))
+    updateEntry(store, name, (word) => ({ ...word, isRepeated: true }))
   }
 }
 
-// Puts a word in the entry of a name, when something on screen reads it.
-function setWord(
+// Changes what the entry of a name holds, when something on screen reads it.
+function updateEntry(
   store: Store,
   name: string,
-  word: SetStateAction<HeldHostValue>
+  update: (held: HeldHostValue) => HeldHostValue
 ) {
   const entry = findNode(entriesOf(store).root, name)?.atom
   if (entry) {
-    store.set(entry, word)
+    store.set(entry, update)
   }
 }
 
@@ -212,7 +208,7 @@ export function hostEntryAtom(
       entries.flat.set(name, node)
     }
     // The host may have written while nothing read this entry.
-    hold(set, readWord(entries, store, name))
+    set(say(readWord(entries, store, name)))
 
     return () => {
       if (node.atom !== entry) {
@@ -257,9 +253,7 @@ function entriesOf(store: Store): Entries {
     // host has the last word on what they hold.
     for (const { atom: entry, name } of moved.reverse()) {
       if (entry && !answers.has(name)) {
-        hold((update) => store.set(entry, update), {
-          value: readRecord(store, name),
-        })
+        store.set(entry, say({ value: readRecord(store, name) }))
       }
     }
   })
@@ -267,18 +261,22 @@ function entriesOf(store: Store): Entries {
   return entries
 }
 
-// What a name has to say to whoever starts reading it.
+// What a name has to say: what the host was last told of it or, with nothing
+// left to answer, what its record holds.
 function readWord(entries: Entries, store: Store, name: string): HeldHostValue {
-  return entries.told.has(name) ? NO_WORD : { value: readRecord(store, name) }
+  const known = entries.told.get(name)?.known
+  return known
+    ? { isTold: true, value: known[known.length - 1].value }
+    : { value: readRecord(store, name) }
 }
 
-// Puts a word in an entry, in a new box only when it is not what the entry
-// already holds.
-function hold(
-  set: (update: (held: HeldHostValue) => HeldHostValue) => void,
-  word: HeldHostValue
-) {
-  set((held) => (Object.is(held.value, word.value) ? held : word))
+// Has an entry say a word, in a new box only when it says something else.
+function say(word: HeldHostValue) {
+  return (held: HeldHostValue): HeldHostValue => {
+    const isSaid =
+      held.isTold === word.isTold && Object.is(held.value, word.value)
+    return isSaid ? held : word
+  }
 }
 
 // Reads what the host now hands for each name it was told of, and returns the

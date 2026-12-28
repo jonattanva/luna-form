@@ -1,10 +1,10 @@
-import { createStore } from 'jotai'
+import { atom, createStore } from 'jotai'
 import { describe, expect, test } from 'vitest'
 import type { Field, List } from '@/packages/luna-core/src/type'
 import {
+  getHostValue,
   hostEntryAtom,
   hostValueAtom,
-  NO_WORD,
   readHostEntry,
   readHostValue,
   tellHost,
@@ -56,15 +56,13 @@ describe('host value store', () => {
 
     tellHost(store, [{ field: KIND, name: 'kind', value: 'c' }])
     tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+    said.length = 0
     store.set(hostValueAtom, { kind: 'c' })
     store.set(hostValueAtom, { kind: 'cat' })
-    expect(said).toEqual([['kind', NO_WORD]])
+    expect(said).toEqual([])
 
     store.set(hostValueAtom, { kind: 'dog' })
-    expect(said).toEqual([
-      ['kind', NO_WORD],
-      ['kind', { value: 'dog' }],
-    ])
+    expect(said).toEqual([['kind', { value: 'dog' }]])
   })
 
   test('reads what the host was last told until it says something else', () => {
@@ -82,12 +80,27 @@ describe('host value store', () => {
   })
 
   // What a reader that comes on screen meanwhile is given.
-  test('has nothing to say to a new reader of what the host was told', () => {
+  test('says to a new reader what the host was told, and that it was', () => {
     const store = createStore()
     store.set(hostValueAtom, { kind: 'dog' })
     tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
 
-    expect(store.get(hostEntryAtom(store, 'kind'))).toBe(NO_WORD)
+    expect(store.get(hostEntryAtom(store, 'kind'))).toEqual({
+      isTold: true,
+      value: 'cat',
+    })
+  })
+
+  // A field and what its host is told of it are written one after the other, and
+  // what shows the field can be worked out in between.
+  test('says what the host was last told to who had read what it was told before', () => {
+    const store = createStore()
+    const shown = atom((get) => getHostValue(get, store, 'kind').value)
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+    expect(store.get(shown)).toBe('cat')
+
+    tellHost(store, [{ field: KIND, name: 'kind', value: undefined }])
+    expect(store.get(shown)).toBeUndefined()
   })
 
   // An emptied field stays empty however the host stores that, until the host
@@ -97,11 +110,12 @@ describe('host value store', () => {
     store.set(hostValueAtom, { kind: 'dog' })
     const said = listen(store, ['kind'])
     tellHost(store, [{ field: KIND, name: 'kind', value: '' }])
+    said.length = 0
     store.set(hostValueAtom, { kind: null })
-    expect(said).toEqual([['kind', NO_WORD]])
+    expect(said).toEqual([])
 
     store.set(hostValueAtom, {})
-    expect(said).toHaveLength(2)
+    expect(said).toHaveLength(1)
     expect(readHostValue(store, 'kind').found).toBe(false)
   })
 

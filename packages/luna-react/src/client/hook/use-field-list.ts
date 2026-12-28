@@ -48,7 +48,6 @@ import { useKeepsValue } from '../context/keep-value-context'
 import {
   getHostValue,
   hostEntryAtom,
-  NO_WORD,
   readHostEntry,
   readHostValue,
   tellHost,
@@ -199,8 +198,8 @@ export function useFieldList(
   const hostItemsAtom = useMemo(
     () =>
       atom((get) => {
-        const isAnswered = get(hostEntryAtom(store, hostName)) !== NO_WORD
-        return isAnswered ? get(itemsAtom) : NO_ITEMS
+        const { isTold } = get(hostEntryAtom(store, hostName))
+        return isTold ? NO_ITEMS : get(itemsAtom)
       }),
     [hostName, itemsAtom, store]
   )
@@ -705,7 +704,7 @@ export function useFieldList(
     const heard = heardRef.current
     heardRef.current = word
     const isSame = heard === null || Object.is(heard.value, word.value)
-    const isNews = !isSame && word !== NO_WORD
+    const isNews = !isSame && !word.isTold
 
     const { found, value } = readHostEntry(word.value)
     const rows = rowsOf(value)
