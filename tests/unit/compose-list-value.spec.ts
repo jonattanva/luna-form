@@ -108,6 +108,18 @@ describe('what a list reports of its rows', () => {
     expect(positionalEntries('items', 2, [A, B], [A])).toEqual([])
   })
 
+  // Audit SEC-ED1: a field called like a member every object inherits is
+  // reported with that member, a function, where the row is gone. Drop .fails
+  // once fixed.
+  test.fails.each(['constructor', 'hasOwnProperty', 'toString', 'valueOf'])(
+    'should report nothing for %s in a row that is gone',
+    (name) => {
+      expect(positionalEntries('items', 0, [{ [name]: 'a' }], [])).toEqual([
+        { name: `items.0.${name}`, value: undefined },
+      ])
+    }
+  )
+
   test('should name each field by the id of its row, blank ones too', () => {
     const list = { items: [3, 1], leafNames: ['kind', 'note'] }
 
