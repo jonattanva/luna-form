@@ -318,6 +318,8 @@ test.describe('List visibility', { tag: ['@e2e'] }, () => {
       })
     )
     await page.goto('/reactive')
+    await expect(tag(page, 'label')).toHaveValue('x')
+
     await write(page, { items: [{ tags: [{ id: 't1', label: 'x' }] }] })
     await page.getByRole('checkbox', { name: 'Without it' }).click()
     await expect(tag(page, 'label')).toBeHidden()
