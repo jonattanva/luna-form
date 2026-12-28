@@ -52,6 +52,9 @@
   `defaultValue`, and with no default they ran none, so what the given value
   reveals stayed hidden. See
   [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+- **A field in a list may be named after something every object has.** A row that
+  came without a field called `constructor` told the host the function of that
+  name instead of nothing.
 - **In development, a field holds what a rule wrote in it before it came on
   screen.** Under `StrictMode` React takes a field off and on again as it mounts,
   and one without `keepValue` came back with nothing: a field shown by the rule

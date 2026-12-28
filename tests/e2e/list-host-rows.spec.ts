@@ -26,6 +26,7 @@ const SIZE = {
   type: 'input/text',
 }
 const ID = { hidden: true, label: 'Id', name: 'id', type: 'input/text' }
+const NAMED = { label: 'Named', name: 'constructor', type: 'input/text' }
 
 function form(
   fields: readonly object[],
@@ -211,27 +212,24 @@ test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
     })
   })
 
-  // Audit SEC-ED1: a field called like a member every object inherits is
-  // reported, for the row that is gone, with that member as its value. The host
-  // builds the row again and one of the others is lost. Drop .fail once fixed.
-  test.fail(
-    'survive a removal whatever their fields are called',
-    async ({ page }) => {
-      const named = { label: 'Named', name: 'constructor', type: 'input/text' }
-      const rows = ['A', 'B', 'C'].map((label) => ({
-        constructor: label.toLowerCase(),
-        label,
-      }))
-      await open(page, form([LABEL, named], rows))
-      await expect(field(page, 'items.2.label')).toHaveValue('C')
+  // Every object inherits a `constructor`: only what a row holds itself is a
+  // value of the row.
+  test('survive a removal whatever their fields are called', async ({
+    page,
+  }) => {
+    const rows = ['A', 'B', 'C'].map((label) => ({
+      constructor: label.toLowerCase(),
+      label,
+    }))
+    await open(page, form([LABEL, NAMED], rows))
+    await expect(field(page, 'items.2.label')).toHaveValue('C')
 
-      await removeRow(page, 1)
-      await expect(field(page, 'items.2.label')).toHaveCount(0)
-      await write(page)
+    await removeRow(page, 1)
+    await expect(field(page, 'items.2.label')).toHaveCount(0)
+    await write(page)
 
-      await expect(field(page, 'items.0.label')).toHaveValue('B', {
-        timeout: 2000,
-      })
-    }
-  )
+    await expect(field(page, 'items.0.label')).toHaveValue('B')
+    await expect(field(page, 'items.1.label')).toHaveValue('C')
+    await expect(field(page, 'items.2.label')).toHaveCount(0)
+  })
 })

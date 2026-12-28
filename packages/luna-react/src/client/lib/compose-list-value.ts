@@ -1,5 +1,6 @@
 import { isEmpty, isObject, isRows, type Nullable } from '@luna-form/core'
 import { resolveValue } from './resolve-value'
+import { ownEntry } from './store-helper'
 import type { MountedList } from './list-store'
 
 /** A list's rows as a consumer is given them, in order. */
@@ -205,7 +206,8 @@ export function positionalEntries(
     const names = new Set([...Object.keys(before), ...Object.keys(after)])
 
     for (const name of names) {
-      entries.push({ name: `${base}.${position}.${name}`, value: after[name] })
+      const value = ownEntry(after, name)
+      entries.push({ name: `${base}.${position}.${name}`, value })
     }
   }
 

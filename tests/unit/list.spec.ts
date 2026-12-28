@@ -295,6 +295,15 @@ describe('normalizeListRows', () => {
     ])
   })
 
+  test('spells in nothing for a leaf named like what every object inherits', () => {
+    const named: List = {
+      ...FLAT,
+      fields: [{ name: 'constructor', type: 'input/text' }],
+    }
+
+    expect(normalizeListRows(named, [{}])).toEqual([{ constructor: undefined }])
+  })
+
   test('drops what the row carries under no leaf of its own', () => {
     expect(normalizeListRows(FLAT, [{ key: 'alpha', stray: 'x' }])).toEqual([
       { key: 'alpha', amount: undefined },
