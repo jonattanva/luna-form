@@ -1,6 +1,6 @@
 import { fieldStateAtom } from '../lib/state-store'
-import { hostValueAtom } from '../lib/host-value-store'
 import { ListPathContext } from '../context/list-path-context'
+import { forgetLists, readHostValue, tellHost } from '../lib/host-value-store'
 import { isUnder, omitKey, omitUnder } from '../lib/store-helper'
 import { inputErrorAtom } from '../lib/error-store'
 import {
@@ -40,7 +40,6 @@ import {
   isRows,
   isValidValue,
   keepsValue,
-  resolveEntry,
   resolveTarget,
   translate,
   type AriaAttributes,
@@ -117,8 +116,6 @@ function isFieldFocused(
 export function useInputCore(
   props: InputCoreProps,
   deps: Readonly<{
-    // Told of every value the field reports to the host. See `useValue`.
-    noteReported: (value: unknown) => void
     setSource: (target: string, source?: DataSource) => void
     setValue: (value: unknown) => void
     value: unknown
@@ -143,7 +140,7 @@ export function useInputCore(
   const translateListPath = use(ListPathContext)
   const getHandles = use(FieldHandlesContext)
 
-  const { noteReported, setValue, value, setSource } = deps
+  const { setValue, value, setSource } = deps
 
   const valueRef = useLatest(value)
   const translations = props.localization?.translations
@@ -243,9 +240,11 @@ export function useInputCore(
 
     const field = props.getField(target)
     if (field) {
+      const name = translateListPath(target)
+      tellHost(store, [{ field, name, value }])
       props.onValueChange({
         cause,
-        name: translateListPath(target),
+        name,
         source: 'event',
         type: field.type,
         value,
@@ -324,48 +323,38 @@ export function useInputCore(
     // back with rows for values that are gone. See `heldListRowsAtom`.
     setHeldListRows((previous) => omitUnder(previous, targets))
 
-    if (cleared.length === 0) {
-      return cleared
-    }
-
     setValues((previous) => {
       return cleared.reduce((next, key) => omitKey(next, key), previous)
     })
 
-    if (!props.onValueChange) {
-      return cleared
-    }
-
-    const held = pass.fromHost ? store.get(hostValueAtom) : null
-
     for (const key of cleared) {
-      if (held && !holds(held, key)) {
+      if (pass.fromHost && !isValidValue(readHeld(key))) {
         continue
       }
 
       reportTarget(key, undefined, pass.cause)
     }
 
+    // A list starts over when it is shown again. See `forgetLists`.
+    const lists = Object.keys(store.get(mountedListsAtom))
+    forgetLists(
+      store,
+      lists.filter((list) => isUnder(list, targets)).map(translateListPath)
+    )
+
     return cleared
   }
 
-  // Whether the host's record carries a value for a key, under the positional
-  // name the record uses. See `reportTarget`.
-  function holds(record: Record<string, unknown>, key: string): boolean {
-    const entry = resolveEntry(translateListPath(key), record)
-    return entry.found && isValidValue(entry.value)
+  // What the host holds for a key, under the name its record has it by.
+  function readHeld(key: string): unknown {
+    return readHostValue(store, translateListPath(key)).value
   }
 
   // Whether the host's record holds a key, empty included. A key named as
   // `undefined` says nothing about it: that is how `withDeclaredFields` names a
   // field the host never stored, and a record read back from JSON leaves it out.
   function carries(key: string): boolean {
-    const record = store.get(hostValueAtom)
-    if (!record) {
-      return false
-    }
-    const entry = resolveEntry(translateListPath(key), record)
-    return entry.found && entry.value !== undefined
+    return readHeld(key) !== undefined
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field
@@ -524,11 +513,16 @@ export function useInputCore(
         ? applyTransformToChange(shown, value, props.field.advanced?.transform)
         : value
 
-      setValue(newValue)
+      // A picker says with `null` that nothing is picked, and the field holds
+      // the blank any other holds once it is emptied. Holding nothing, it would
+      // be one nobody has touched, and go back to its default.
+      const held = newValue ?? ''
+      setValue(held)
       if (props.onValueChange) {
-        noteReported(newValue)
+        const name = translateListPath(props.field.name)
+        tellHost(store, [{ field: props.field, name, value: held }])
         props.onValueChange({
-          name: translateListPath(props.field.name),
+          name,
           source,
           type: props.field.type,
           value: newValue,

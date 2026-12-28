@@ -2,6 +2,7 @@ import { InputGroup } from '../../component/input-group'
 import { renderIfExists } from '../../lib/render-If-exists'
 import {
   isObject,
+  isValidValue,
   prepareDefaultValue,
   prepareInputProps,
   resolveSource,
@@ -36,7 +37,8 @@ export function Input(
     {
       data: source,
       translations: props.localization?.translations,
-      value: props.value,
+      // Handed empty, the field starts from its default, as in the browser.
+      value: isValidValue(own) ? props.value : undefined,
     }
   )
 

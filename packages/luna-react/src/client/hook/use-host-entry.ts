@@ -1,7 +1,7 @@
 import {
   hostEntryAtom,
-  readHostEntry,
   readHostValue,
+  type HeldHostValue,
   type HostEntry,
 } from '../lib/host-value-store'
 import { ListPathContext } from '../context/list-path-context'
@@ -9,7 +9,9 @@ import { use, useCallback, useMemo } from 'react'
 import { useAtomValue, useStore } from 'jotai'
 
 /**
- * The name the host's record actually uses.
+ * What the host last said of a field of its own accord, and the name its record
+ * has the field under. Renders the field when it says something else, and only
+ * then: what it hands back of what it was told is no news. See `tellHost`.
  *
  * A leaf inside a list is named after its row's stable id, while the record is
  * positional, and the two part company the moment a non-tail row is removed.
@@ -17,29 +19,20 @@ import { useAtomValue, useStore } from 'jotai'
  * scope -- which is why two earlier attempts, resolving the entry inside a
  * `memo` comparator, both ended with a field showing another row's value.
  */
-function useTranslatedName(name: string): string {
-  const translateListPath = use(ListPathContext)
-  return translateListPath(name)
-}
-
-// The entry's atom in this form's store. See `hostEntryAtom`.
-function useHostEntryAtom(name: string) {
-  const translated = useTranslatedName(name)
+export function useHostWord(
+  name: string
+): Readonly<{ path: string; word: HeldHostValue }> {
+  const path = use(ListPathContext)(name)
   const store = useStore()
-  return useMemo(() => hostEntryAtom(store, translated), [store, translated])
+  const word = useAtomValue(
+    useMemo(() => hostEntryAtom(store, path), [path, store])
+  )
+  return { path, word }
 }
 
 /**
- * What the host says about one field. Re-renders this field when its own entry
- * changes, and only then.
- */
-export function useHostEntry(name: string): HostEntry {
-  return readHostEntry(useAtomValue(useHostEntryAtom(name)).value)
-}
-
-/**
- * The same answer, read at the moment it is asked rather than at the moment the
- * component rendered.
+ * What the host holds for a field, read at the moment it is asked rather than
+ * at the moment the component rendered.
  *
  * For a reader that decides once and marks itself done. The store is written
  * from the form's effect, and a parent's effects run after its children's, so a
@@ -48,12 +41,9 @@ export function useHostEntry(name: string): HostEntry {
  * run by then, the form's write included.
  */
 export function useHostEntryReader(name: string): () => HostEntry {
-  const translated = useTranslatedName(name)
+  const path = use(ListPathContext)(name)
   const store = useStore()
 
   // Stable, so an effect can depend on it without re-running every render.
-  return useCallback(
-    () => readHostEntry(readHostValue(store, translated)),
-    [store, translated]
-  )
+  return useCallback(() => readHostValue(store, path), [path, store])
 }

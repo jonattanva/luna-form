@@ -1,54 +1,189 @@
-/**
- * How many reports are remembered while the host has not handed any back. A
- * host that takes reports and never echoes them would otherwise grow the list
- * for as long as the user goes on.
- */
-const MAX_UNECHOED = 64
+import { deepEqual } from 'fast-equals'
+import {
+  getListLeaves,
+  holdValue,
+  isEmptied,
+  isEmpty,
+  isList,
+  type Field,
+  type List,
+} from '@luna-form/core'
+import { rowsOf, type ListRows } from './compose-list-value'
+import type { HostEntry } from './host-value-store'
 
-/** What the host handed back, read against what is still waiting for it. */
-export type EchoReading<T> = Readonly<{
-  late: boolean
-  unechoed: T[]
+/**
+ * How many things the host was told of a field are remembered while it answers
+ * none. A host that takes reports and never hands them back would otherwise
+ * grow the list for as long as the user goes on.
+ */
+const MAX_TOLD = 64
+
+/**
+ * Something the host can hand of a field with nothing new in it: what it was
+ * told, or what it held before it was told anything. `order` is its place among
+ * everything the host was told, 0 for what it held before.
+ */
+type Known = HostEntry &
+  Readonly<{
+    // Only the very same is it: anything else, a copy of it included, is the
+    // host's own word.
+    isExact: boolean
+    order: number
+  }>
+
+/**
+ * Where the host is with a field, first, and what it was told of it since and is
+ * yet to answer, in order.
+ */
+export type Told = Readonly<{
+  field: Field | List
+  known: readonly Known[]
+}>
+
+/** Something the host is told: what a field holds from now on. */
+export type Report = Readonly<{
+  field: Field | List
+  // Another row took the name, so what the host still holds there is not about
+  // this one.
+  isMoved?: boolean
+  value: unknown
 }>
 
 /**
- * Remembers a report the host may hand back later than the next one, dropping
- * the oldest once there are more than `MAX_UNECHOED`. A value dropped that way
- * and handed back afterwards reads as the host's own.
+ * Whether what the host hands is what it was told. A blank comes back the way
+ * the host stores one: an empty text, `null`, or no value at all. Of a list, how
+ * many rows it has: what they hold is told of their own fields.
  */
-export function rememberReport<T>(unechoed: T[], reported: T): void {
-  unechoed.push(reported)
-  if (unechoed.length > MAX_UNECHOED) {
-    unechoed.shift()
+export function isEchoOf(field: Field | List, told: unknown, handed: unknown) {
+  if (isList(field)) {
+    return rowsOf(told).length === rowsOf(handed).length
+  }
+  const [value, other] = [told, handed].map((held) => holdValue(field, held))
+  const isBlank = isEmpty(value) || isEmptied(value)
+  return isBlank ? isEmpty(other) || isEmptied(other) : deepEqual(value, other)
+}
+
+/**
+ * Whether the rows a host hands are the ones a list had. See `isEchoOf`. A field
+ * left on its default is one the host was never told of.
+ */
+export function isSameRows(
+  list: List,
+  rows: ListRows,
+  handed: ListRows
+): boolean {
+  const leaves = getListLeaves(list.fields)
+  return (
+    rows.length === handed.length &&
+    rows.every((row, at) =>
+      leaves.every((leaf) => {
+        const [value, other] = [row[leaf.name], handed[at][leaf.name]]
+        if (isList(leaf)) {
+          return isSameRows(leaf, rowsOf(value), rowsOf(other))
+        }
+        const isDefault = deepEqual(value, holdValue(leaf, leaf.defaultValue))
+        return (
+          isEchoOf(leaf, value, other) ||
+          (isDefault && isEchoOf(leaf, undefined, other))
+        )
+      })
+    )
+  )
+}
+
+/**
+ * Adds something the host is told, `handed` being what it holds by then.
+ *
+ * A host that has not answered hands that again, the very same. A list comes in
+ * a new array each time, and a row that moved is under a name that had another
+ * row's value, so of those a copy is no news either.
+ */
+export function addReport(
+  told: Told | undefined,
+  { field, isMoved = false, value }: Report,
+  { handed, order }: Readonly<{ handed: HostEntry; order: number }>
+): Told {
+  const isExact = !isMoved && !isList(field)
+  const known = told?.known ?? []
+  const isHeld = known.length > 0 && isAt(field, known[0], handed)
+  const next = [
+    ...(isHeld ? [] : [{ ...handed, isExact, order: 0 }]),
+    ...known,
+    { found: true, isExact: false, order, value },
+  ]
+  if (next.length > MAX_TOLD) {
+    next.splice(1, 1)
+  }
+  return { field, known: next }
+}
+
+function isAt(field: Field | List, known: Known, handed: HostEntry): boolean {
+  if (known.isExact) {
+    // Naming a field for the first time says something of it, if only that it
+    // holds nothing. Naming it no more does not.
+    const isNamed = handed.found && !known.found
+    return !isNamed && Object.is(known.value, handed.value)
+  }
+  return isEchoOf(field, known.value, handed.value)
+}
+
+// Where the host is among what it can hand of a field: the oldest it can be,
+// and not before `since` when there is one after it. -1 when what it hands is
+// its own word.
+function findPlace(
+  { field, known }: Told,
+  handed: HostEntry,
+  since: number
+): number {
+  const at = known.findIndex((entry, at) => {
+    const until = known[at + 1]?.order ?? Infinity
+    return until > since && isAt(field, entry, handed)
+  })
+  return at !== -1 ? at : known.findIndex((entry) => isAt(field, entry, handed))
+}
+
+/**
+ * How far the host has answered, read from everything it was told of a list and
+ * of the fields in its rows, in order. One of them can be handed the same at
+ * several points, as a list is after a row is removed and another added; the
+ * rest say which it is.
+ */
+export function findAnswered(
+  reports: ReadonlyArray<Readonly<{ handed: HostEntry; told: Told }>>
+): number {
+  let since = 0
+  for (;;) {
+    const latest = reports.reduce((latest, { handed, told }) => {
+      const place = told.known[findPlace(told, handed, since)]
+      return Math.max(latest, place?.order ?? 0)
+    }, since)
+    if (latest === since) {
+      return since
+    }
+    since = latest
   }
 }
 
 /**
- * Whether what the host handed back is the echo of a report already moved
- * past, and what is still waiting once it is read.
+ * Reads what the host hands against what it was told, and gives back what it is
+ * still to answer. `undefined` when it is no answer but the host's own word.
  *
  * A controlled host hands reports back in the order they were made, and how
- * soon depends on the host. So a report among those not handed back yet, older
- * than the latest, is the host catching up: it is passed over, with every
- * report before it. The latest itself means the host has caught up. Anything
- * else is the host's own -- a value never reported, or one reported before the
- * host last caught up, which is what an undo hands back -- and starts the count
- * again.
+ * soon depends on the host. So anything it was told and hands now is the host
+ * catching up, and anything else is its own: a value never reported, or one
+ * reported before the host last caught up, which is what an undo hands back.
  *
- * The oldest match is the one taken: reports `a`, ``, `a` pass over the echoes
- * of the first `a` and of ``, and the echo of the last `a` is the host caught
- * up.
+ * The oldest match is the one taken: told `a`, ``, `a`, the first `a` it hands
+ * is the first. `since` is how far it is known to have answered. See
+ * `findAnswered`.
  */
-export function readEcho<T>(
-  unechoed: readonly T[],
-  handed: T,
-  same: (reported: T, handed: T) => boolean
-): EchoReading<T> {
-  const at = unechoed.findIndex((reported) => same(reported, handed))
-
-  if (at === -1 || at === unechoed.length - 1) {
-    return { late: false, unechoed: [] }
-  }
-
-  return { late: true, unechoed: unechoed.slice(at + 1) }
+export function hear(
+  told: Told,
+  handed: HostEntry,
+  since = 0
+): Told | undefined {
+  const place = findPlace(told, handed, since)
+  return place !== -1
+    ? { field: told.field, known: told.known.slice(place) }
+    : undefined
 }

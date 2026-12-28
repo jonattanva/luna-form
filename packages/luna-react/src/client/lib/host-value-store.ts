@@ -1,6 +1,14 @@
 import { atom, type createStore, type PrimitiveAtom } from 'jotai'
-import { isObject, resolveEntry, stepEntry } from '@luna-form/core'
+import { isList, isObject, resolveEntry, stepEntry } from '@luna-form/core'
 import type { Nullable } from '@luna-form/core'
+import {
+  addReport,
+  findAnswered,
+  hear,
+  type Report,
+  type Told,
+} from './late-echo'
+import { isUnder } from './store-helper'
 
 /**
  * The value the host holds, as one entry rather than as a record every field
@@ -28,11 +36,11 @@ export const hostValueAtom = hostValue
 const MISSING = Symbol('host-value-missing')
 
 /** What the host says about one field, with the sentinel already read. */
-export type HostEntry = {
+export type HostEntry = Readonly<{
   /** The host names this field. A field it does not name reads `undefined`. */
   found: boolean
   value: unknown
-}
+}>
 
 export function readHostEntry(entry: unknown): HostEntry {
   return entry === MISSING
@@ -50,6 +58,13 @@ export function readHostEntry(entry: unknown): HostEntry {
  */
 export type HeldHostValue = Readonly<{ value: unknown }>
 
+/**
+ * What an entry holds once the form has told the host something of its name:
+ * the host has said nothing of its own since. What it hands back is the answer,
+ * and the field already holds it.
+ */
+export const NO_WORD: HeldHostValue = { value: Symbol('host-no-word') }
+
 type Store = ReturnType<typeof createStore>
 
 type Node = {
@@ -66,12 +81,16 @@ type Entries = {
   // The record as the entries were last brought up to date with it.
   held: unknown
   root: Node
+  // What the host was told and is yet to answer, by the name its record uses.
+  told: Map<string, Told>
+  // How many reports the host was sent.
+  reportCount: number
 }
 
 const entriesByStore = new WeakMap<Store, Entries>()
 
-/** What the host's record holds for `name` right now, read in the store. */
-export function readHostValue(store: Store, name: string): unknown {
+// What the host's record holds for `name` right now.
+function readRecord(store: Store, name: string): unknown {
   const current = store.get(hostValue)
   if (!current) {
     return MISSING
@@ -79,6 +98,59 @@ export function readHostValue(store: Store, name: string): unknown {
 
   const entry = resolveEntry(name, current)
   return entry.found ? entry.value : MISSING
+}
+
+/**
+ * What the host holds for `name`, or will once it has answered what it was told
+ * of it.
+ */
+export function readHostValue(store: Store, name: string): HostEntry {
+  const told = entriesOf(store).told.get(name)
+  return told
+    ? told.known[told.known.length - 1]
+    : readHostEntry(readRecord(store, name))
+}
+
+/**
+ * Notes what one report tells the host, each field by the name its record has it
+ * under: a row's by its position. A list's report tells it of every field in its
+ * rows. What the host hands for those names from then on is its answer, until it
+ * hands something it was not told.
+ *
+ * The one place that tells an answer from the host's own word. The fields and
+ * the lists only ever hear the second. See `hear`.
+ */
+export function tellHost(
+  store: Store,
+  reports: ReadonlyArray<Report & Readonly<{ name: string }>>
+) {
+  const entries = entriesOf(store)
+  const { root, told } = entries
+  const order = ++entries.reportCount
+
+  for (const { name, ...report } of reports) {
+    const handed = readHostEntry(readRecord(store, name))
+    told.set(name, addReport(told.get(name), report, { handed, order }))
+
+    const entry = findNode(root, name)?.atom
+    if (entry) {
+      store.set(entry, NO_WORD)
+    }
+  }
+}
+
+/**
+ * Forgets what the host was told of these lists and of what is in their rows.
+ * One a rule takes off the screen starts over when it is shown again, from the
+ * rows the host holds then.
+ */
+export function forgetLists(store: Store, lists: readonly string[]) {
+  const { told } = entriesOf(store)
+  for (const name of [...told.keys()]) {
+    if (isUnder(name, lists)) {
+      told.delete(name)
+    }
+  }
 }
 
 /**
@@ -110,7 +182,7 @@ export function hostEntryAtom(
     return known
   }
 
-  const entry = atom<HeldHostValue>({ value: readHostValue(store, name) })
+  const entry = atom<HeldHostValue>(readWord(entries, store, name))
   entry.onMount = (set) => {
     // Looked up again rather than kept: a name a row gives up and another row
     // takes in the same commit is let go and taken again, and letting go may
@@ -121,7 +193,7 @@ export function hostEntryAtom(
       entries.flat.set(name, node)
     }
     // The host may have written while nothing read this entry.
-    hold(set, readHostValue(store, name))
+    hold(set, readWord(entries, store, name))
 
     return () => {
       if (node.atom !== entry) {
@@ -148,6 +220,8 @@ function entriesOf(store: Store): Entries {
     flat: new Map(),
     held: store.get(hostValue),
     root: { children: new Map(), name: '' },
+    told: new Map(),
+    reportCount: 0,
   }
   store.sub(hostValue, () => {
     const next = store.get(hostValue)
@@ -156,13 +230,17 @@ function entriesOf(store: Store): Entries {
       ...collectFlat(entries.flat, entries.held, next),
     ]
     entries.held = next
-    for (const node of moved) {
-      const { atom: entry } = node
-      if (entry) {
-        hold(
-          (update) => store.set(entry, update),
-          readHostValue(store, node.name)
-        )
+    const answers = hearAnswers(entries.told, (name) =>
+      readHostEntry(readRecord(store, name))
+    )
+
+    // A list's after the ones in its rows: a list that takes its rows from the
+    // host has the last word on what they hold.
+    for (const { atom: entry, name } of moved.reverse()) {
+      if (entry && !answers.has(name)) {
+        hold((update) => store.set(entry, update), {
+          value: readRecord(store, name),
+        })
       }
     }
   })
@@ -170,13 +248,75 @@ function entriesOf(store: Store): Entries {
   return entries
 }
 
-// Puts `value` in an entry, in a new box only when it is not what the entry
+// What a name has to say to whoever starts reading it.
+function readWord(entries: Entries, store: Store, name: string): HeldHostValue {
+  return entries.told.has(name) ? NO_WORD : { value: readRecord(store, name) }
+}
+
+// Puts a word in an entry, in a new box only when it is not what the entry
 // already holds.
 function hold(
   set: (update: (held: HeldHostValue) => HeldHostValue) => void,
-  value: unknown
+  word: HeldHostValue
 ) {
-  set((held) => (Object.is(held.value, value) ? held : { value }))
+  set((held) => (Object.is(held.value, word.value) ? held : word))
+}
+
+// Reads what the host now hands for each name it was told of, and returns the
+// ones it is answering. A list and what is in its rows are read together.
+function hearAnswers(
+  told: Map<string, Told>,
+  read: (name: string) => HostEntry
+): Set<string> {
+  const answers = new Set<string>()
+  for (const names of groupByList(told)) {
+    const reports = [...names].map(([name, told]) => ({
+      handed: read(name),
+      name,
+      told,
+    }))
+    const since = findAnswered(reports)
+
+    for (const report of reports) {
+      const left = hear(report.told, report.handed, since)
+      if (left) {
+        answers.add(report.name)
+      }
+      if (left && left.known.length > 1) {
+        told.set(report.name, left)
+      } else {
+        told.delete(report.name)
+      }
+    }
+  }
+  return answers
+}
+
+// The names the host was told of, those in the rows of a list together with it.
+function groupByList(
+  told: ReadonlyMap<string, Told>
+): Iterable<Map<string, Told>> {
+  const groups = new Map<string, Map<string, Told>>()
+  for (const [name, report] of told) {
+    const group = outerList(told, name) ?? name
+    const known = groups.get(group) ?? new Map<string, Told>()
+    groups.set(group, known.set(name, report))
+  }
+  return groups.values()
+}
+
+// The outermost list the host was told of that has `name` in its rows.
+function outerList(
+  told: ReadonlyMap<string, Told>,
+  name: string
+): string | undefined {
+  const segments = name.split('.')
+  return segments
+    .map((_, at) => segments.slice(0, at).join('.'))
+    .find((list) => {
+      const report = told.get(list)
+      return report !== undefined && isList(report.field)
+    })
 }
 
 function nodeAt(root: Node, name: string): Node {
@@ -189,6 +329,14 @@ function nodeAt(root: Node, name: string): Node {
       node.children.set(segment, child)
     }
     node = child
+  }
+  return node
+}
+
+function findNode(root: Node, name: string): Node | undefined {
+  let node: Node | undefined = root
+  for (const segment of name.split('.')) {
+    node = node?.children.get(segment)
   }
   return node
 }
@@ -207,9 +355,9 @@ function at(value: unknown, key: string): unknown {
   return entry.found ? entry.value : MISSING
 }
 
-// Every entry under a part of the record that is not what it was. A part that
-// is the same value is skipped whole, which is what keeps a write that touches
-// one key from walking the rest.
+// Every entry under a part of the record that is not what it was, a list's
+// before the ones in its rows. A part that is the same value is skipped whole,
+// which is what keeps a write that touches one key from walking the rest.
 function collect(node: Node, previous: unknown, next: unknown): Node[] {
   if (Object.is(previous, next)) {
     return []

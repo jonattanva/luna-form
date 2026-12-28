@@ -3,6 +3,7 @@ import {
   isObject,
   isValue,
   isEmpty,
+  isEmptied,
   isMultiple,
   isString,
   isDataSource,
@@ -27,6 +28,19 @@ describe('Is Type Utility', () => {
     expect(isValue(undefined)).toBe(false)
     expect(isValue({})).toBe(false)
     expect(isValue([])).toBe(false)
+  })
+
+  test('should tell a field emptied from one that holds nothing', () => {
+    expect(isEmptied('')).toBe(true)
+    expect(isEmptied([])).toBe(true)
+    expect(isEmptied(['', ''])).toBe(true)
+    expect(isEmptied(undefined)).toBe(false)
+    expect(isEmptied(null)).toBe(false)
+    expect(isEmptied(' ')).toBe(false)
+    expect(isEmptied(['mon'])).toBe(false)
+    expect(isEmptied(['2026-01-15', ''])).toBe(false)
+    expect(isEmptied(false)).toBe(false)
+    expect(isEmptied(0)).toBe(false)
   })
 
   test('should identify multi-value selections correctly', () => {

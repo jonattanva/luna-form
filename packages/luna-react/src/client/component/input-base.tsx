@@ -47,15 +47,8 @@ export function InputBase(
     isInitialReady,
   } = props.strategies
 
-  const {
-    hostFound,
-    hostValue,
-    noteReported,
-    setValue,
-    shouldSkipOnChange,
-    takeHostChange,
-    value,
-  } = useValue(props.field)
+  const { hostWord, setValue, shouldSkipOnChange, takeHostChange, value } =
+    useValue(props.field)
   const {
     data,
     fetching = false,
@@ -74,7 +67,7 @@ export function InputBase(
     setTimeoutRef,
     validated,
     valueRef,
-  } = useInputCore(props, { noteReported, setValue, value, setSource })
+  } = useInputCore(props, { setValue, value, setSource })
 
   const { getField } = props
   const store = useStore()
@@ -113,8 +106,7 @@ export function InputBase(
     data,
     entity,
     getField,
-    hostFound,
-    hostValue,
+    hostWord,
     isInitialReady,
     takeHostChange,
   })

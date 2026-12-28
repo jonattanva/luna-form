@@ -44,6 +44,56 @@ const HYDRATED_LIST = `{
   ]
 }`
 
+// A dog's note is not asked for.
+function petsOf(pets: Array<Record<string, unknown>>) {
+  return {
+    value: { pets },
+    sections: [
+      {
+        fields: [
+          {
+            label: 'Pets',
+            name: 'pets',
+            type: 'list',
+            fields: [
+              {
+                label: 'Kind',
+                name: 'kind',
+                type: 'input/text',
+                event: {
+                  change: [
+                    {
+                      action: 'state',
+                      target: 'pets/note',
+                      state: { hidden: true },
+                      when: 'dog',
+                    },
+                  ],
+                },
+              },
+              { label: 'Note', name: 'note', type: 'input/text' },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+}
+
+const BLANK_KEPT_BLANK = [
+  { route: '/', title: 'when the form holds its own values' },
+  {
+    host: { nested: true },
+    route: '/reactive',
+    title: 'when the host stores only what is filled in',
+  },
+  {
+    host: { holdEcho: true },
+    route: '/reactive',
+    title: 'while the host has not answered',
+  },
+]
+
 function captureValueChanges(page: Page): ValueChange[] {
   const events: ValueChange[] = []
   page.on('console', (msg: ConsoleMessage) => {
@@ -62,6 +112,12 @@ function captureValueChanges(page: Page): ValueChange[] {
       .catch(() => {})
   })
   return events
+}
+
+// The names a consumer has the fields of a row of `HYDRATED_LIST` under.
+function leavesOf(position: number) {
+  const leaves = ['label', 'name', 'required', 'type', 'example']
+  return leaves.map((leaf) => `field.${position}.${leaf}`)
 }
 
 function lastEventFor(
@@ -155,5 +211,135 @@ test.describe(
         })
         .toEqual(['First Name', 'Phone'])
     })
+
+    // A host that keeps each report by its path, told of them after the list,
+    // would build the last row again to say that it holds nothing.
+    test('reports the names no row is left for, the list, and the rows that moved', async ({
+      page,
+    }) => {
+      await inject(page, HYDRATED_LIST)
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+
+      await page
+        .getByRole('button', { name: 'Remove Email (Field item 2)' })
+        .click()
+
+      await expect
+        .poll(() => events.map(({ name }) => name))
+        .toEqual([...leavesOf(2), 'field', ...leavesOf(1)])
+    })
+
+    // Removed again so that there is something to report after it.
+    test('reports nothing but the list when a row is added', async ({
+      page,
+    }) => {
+      await inject(page, HYDRATED_LIST)
+      const events = captureValueChanges(page)
+      await page.goto('/reactive')
+
+      await page.getByRole('button', { name: 'Add field' }).click()
+      await page
+        .getByRole('button', { name: 'Remove Field 4 (Field item 4)' })
+        .click()
+
+      await expect
+        .poll(() => events.map(({ name }) => name))
+        .toEqual(['field', ...leavesOf(3), 'field'])
+    })
+
+    // The host hands `value` once and never again, so its record goes on
+    // holding the removed row under the name the next one takes.
+    test('sends the rows left when the form holds its own values', async ({
+      page,
+    }) => {
+      await inject(page, HYDRATED_LIST)
+      await page.goto('/')
+
+      await page
+        .getByRole('button', { name: 'Remove First Name (Field item 1)' })
+        .click()
+
+      const labels = page.locator('input[name$=".label"]')
+      await expect(labels).toHaveCount(2)
+      await expect(labels.nth(0)).toHaveValue('Email')
+      await expect(labels.nth(1)).toHaveValue('Phone')
+
+      await page.getByRole('button', { name: 'Submit' }).click()
+      const sent = page.locator('pre code')
+      await expect(sent).toContainText('"label": "Email"')
+      await expect(sent).toContainText('"label": "Phone"')
+      await expect(sent).not.toContainText('"label": "First Name"')
+    })
+
+    for (const { route, title, host } of BLANK_KEPT_BLANK) {
+      test(`leaves blank what the next row had blank, ${title}`, async ({
+        page,
+      }) => {
+        const pets = petsOf([{ kind: 'dog' }, { note: 'Sleeps' }])
+        await inject(page, JSON.stringify({ ...pets, host }))
+        await page.goto(route)
+        const kind = page.locator('input[name="pets.0.kind"]')
+        const note = page.locator('input[name="pets.0.note"]')
+        await expect(note).toHaveCount(0)
+
+        await page.getByRole('button', { name: 'Remove Pets item 1' }).click()
+        await expect(note).toHaveValue('Sleeps')
+        await expect(kind).toHaveValue('')
+
+        // What is sent, by when a kind taken from the row removed would have
+        // hidden the note.
+        await page.getByRole('button', { name: 'Submit' }).click()
+        const sent = page.locator('pre code')
+        await expect(sent).toContainText('"note": "Sleeps"')
+        await expect(sent).not.toContainText('dog')
+      })
+    }
+
+    test('leaves blank what the next row had blank when a rule shows it', async ({
+      page,
+    }) => {
+      const pets = petsOf([{ kind: 'cat', note: 'Sleeps' }, { kind: 'dog' }])
+      await inject(page, JSON.stringify(pets))
+      await page.goto('/')
+      const kind = page.locator('input[name="pets.0.kind"]')
+      await expect(kind).toHaveValue('cat')
+      await page.getByRole('button', { name: 'Remove Pets item 1' }).click()
+      await expect(kind).toHaveValue('dog')
+
+      await kind.fill('bird')
+      const note = page.locator('input[name="pets.0.note"]')
+      await expect(note).toBeVisible()
+      await expect(note).toHaveValue('')
+    })
+
+    for (const [which, item, left] of [
+      ['first', 1, 'cat'],
+      ['last', 2, 'bird'],
+    ] as const) {
+      test(`starts blank a row added once the ${which} is removed`, async ({
+        page,
+      }) => {
+        const pets = petsOf([
+          { kind: 'bird', note: 'Sings' },
+          { kind: 'cat', note: 'Sleeps' },
+        ])
+        await inject(page, JSON.stringify(pets))
+        await page.goto('/')
+        const kinds = page.locator('input[name$=".kind"]')
+        await expect(kinds).toHaveCount(2)
+        await page
+          .getByRole('button', { name: `Remove Pets item ${item}` })
+          .click()
+        await expect(kinds).toHaveCount(1)
+        await expect(kinds).toHaveValue(left)
+
+        await page.getByRole('button', { name: 'Add item' }).click()
+        await expect(kinds).toHaveCount(2)
+        await page.locator('input[name="pets.1.note"]').fill('Mine')
+        await expect(kinds.nth(0)).toHaveValue(left)
+        await expect(kinds.nth(1)).toHaveValue('')
+      })
+    }
   }
 )

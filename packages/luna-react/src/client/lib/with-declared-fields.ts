@@ -86,9 +86,7 @@ function declare(
  *
  * A list is completed the same way, one row at a time: each row the value holds
  * gets the fields the list declares that it leaves out. A row loses a key the
- * same way the value does, and a row that moves up when one above it is removed
- * reads, until the caller answers, what the row it replaced held; only an
- * answer that names the missing fields takes that back.
+ * same way the value does.
  *
  * Absence is decided with the same lookup the form itself uses, so a name that
  * is a path (`basicAuth.username` against a nested object) is left exactly as it

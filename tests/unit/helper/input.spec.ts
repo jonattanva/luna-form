@@ -205,6 +205,37 @@ describe('Input Helper', () => {
     expect(result).toBeUndefined()
   })
 
+  test('should return the default of a field that holds nothing yet', () => {
+    const field: Field = {
+      name: 'username',
+      type: 'input/text',
+      defaultValue: 'guest',
+    }
+    expect(getInputValue(field)).toBe('guest')
+    expect(getInputValue(field, { email: 'a@b.co' })).toBe('guest')
+    expect(getInputValue(field, { username: null })).toBe('guest')
+  })
+
+  test('should not return the default of a field left empty', () => {
+    const field: Field = {
+      name: 'username',
+      type: 'input/text',
+      defaultValue: 'guest',
+    }
+    expect(getInputValue(field, '')).toBe('')
+    expect(getInputValue(field, { username: '' })).toBe('')
+  })
+
+  test('should return the default of a Yes/No left empty', () => {
+    const field: Field = {
+      name: 'active',
+      type: 'select/active',
+      defaultValue: 'true',
+    }
+    expect(getInputValue(field, '')).toBe('true')
+    expect(getInputValue(field, 'false')).toBe('false')
+  })
+
   test('should return the original value if not required', () => {
     const field: Field = { name: 'test', type: 'select', required: false }
     const result = getPreselectedValue(field, {}, undefined)

@@ -22,6 +22,15 @@ export function isEmpty(value: unknown): boolean {
   return value === null || value === undefined || value === ''
 }
 
+// What a person leaves in a field they empty: no text, no chips, or a range
+// with neither end. A field nobody filled in holds nothing at all.
+export function isEmptied(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.every(isEmpty)
+  }
+  return value === ''
+}
+
 export function isValue(value: unknown): value is Value {
   return isString(value) || typeof value === 'number' || isBoolean(value)
 }

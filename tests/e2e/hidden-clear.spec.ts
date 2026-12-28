@@ -184,6 +184,63 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
   // under both phrasings -- which is exactly what the four above stopped
   // taking for granted.
 
+  // A row added reports every row of its list, and what a rule cleared in one
+  // is no part of that any more.
+  test('leaves what it cleared in a row gone when another row is added', async ({
+    page,
+  }) => {
+    const pets = {
+      host: { nested: true },
+      value: { pets: [{ kind: 'cat', note: 'Sleeps' }] },
+      sections: [
+        {
+          fields: [
+            {
+              label: 'Pets',
+              name: 'pets',
+              type: 'list',
+              fields: [
+                {
+                  label: 'Kind',
+                  name: 'kind',
+                  type: 'input/text',
+                  event: {
+                    change: [
+                      {
+                        action: 'state',
+                        target: 'pets/note',
+                        state: { hidden: true },
+                        when: 'dog',
+                      },
+                    ],
+                  },
+                },
+                { label: 'Note', name: 'note', type: 'input/text' },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    await inject(page, JSON.stringify(pets))
+    await page.goto('/reactive')
+    const kind = page.locator('input[name="pets.0.kind"]')
+    const petNote = page.locator('input[name="pets.0.note"]')
+    await expect(petNote).toHaveValue('Sleeps')
+    await kind.fill('dog')
+    await expect(petNote).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Add item' }).click()
+    const added = page.locator('input[name="pets.1.note"]')
+    await expect(added).toBeVisible()
+    await kind.fill('cat')
+    await expect(petNote).toBeVisible()
+
+    await added.fill('Mine')
+    await expect(added).toHaveValue('Mine')
+    await expect(petNote).toHaveValue('')
+  })
+
   test('keeps an input hidden by an explicit rule that declares keepValue', async ({
     page,
   }) => {

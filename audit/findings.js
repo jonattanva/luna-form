@@ -253,8 +253,293 @@ window.AUDIT = {
         '<p>Revisión de las fallas de Firefox que se repetían en las suites completas, sobre compilaciones de producción servidas con <code>next start</code>. En las dos corridas completas de los tres navegadores (<code>--workers=4 --retries=0</code>, 2526 y 2538 casos) fallaron 3 y 5 casos, todos en Firefox, todos de <code>cols.spec.ts</code>, <code>failed-submit-focus.spec.ts</code> y <code>list-duplicate-keys.spec.ts</code>, y todos porque <code>getByText</code> encontraba además el mismo texto en el JSON que muestra el editor Monaco.</p>' +
         '<p><b>1 hallazgo, de <code>main</code>:</b> seis búsquedas por texto chocan con el editor de código cuando este se dibuja antes que la aserción (FLK-02).</p>',
     },
+    {
+      id: 'analisis-valor-inicial-2026-12-23',
+      title: 'Análisis del valor inicial que vuelve al vaciar un campo',
+      date: '2026-12-23',
+      summary:
+        '<p>Por qué un campo con <code>defaultValue</code> vuelve a su valor inicial en cuanto la persona lo vacía, y dónde más vuelve lo que alguien quitó. Encontrado al usar la librería en una pantalla de perfil: el nombre se podía borrar y reaparecía.</p><p><b>De dónde viene.</b> <code>defaultValue</code> nació en <code>572c117</code> (2026-05-20) con 7 casos en <code>default-value.spec.ts</code>, y ninguno vaciaba el campo. El respaldo de <code>getInputValue</code> está para que el campo no se dibuje en blanco antes de que el almacén tenga su valor (PR #71), y no distinguía ese instante de un campo vaciado a propósito. BUG-VC1 corrigió un síntoma en las filas.</p><div class="table-wrap"><table><thead><tr><th>Qué se hace</th><th>0.1.9</th><th>Con la corrección</th></tr></thead><tbody><tr><td>Vaciar un campo con valor inicial</td><td>reaparece y se envía</td><td>queda vacío y se envía vacío</td></tr><tr><td>Quitar la primera de tres filas, el formulario guarda sus valores</td><td>queda la quitada y se va la última</td><td>se va la quitada</td></tr><tr><td>Agregar una fila después de quitar otra, el formulario guarda sus valores</td><td>trae los valores de la quitada</td><td>en blanco, o con su valor inicial</td></tr><tr><td>Escribir después de vaciar, el host guarda el vacío como <code>null</code> o sin clave y responde tarde</td><td>se pierde lo escrito</td><td>se conserva</td></tr><tr><td>Vaciar un campo de una fila y agregar otra, el host guarda <code>null</code></td><td>el valor borrado se informa y reaparece</td><td>sigue vacío</td></tr><tr><td>Ocultar con una regla un campo de una fila y agregar otra</td><td>se informa y reaparece al mostrarlo</td><td>sigue vacío</td></tr><tr><td>Agregar una fila y escribir en ella, el host responde tarde</td><td>se pierde lo escrito</td><td>se conserva</td></tr></tbody></table></div><p>Átomos de módulo: 14, sin cambio, y ninguno nuevo en los campos ni en las listas: lo que se le dice al host se anota aparte. De los 22 presupuestos de dibujado no sube ninguno y bajan dos. Entrada del cliente en esm con gzip: 35,6 → 36,6 kB de 50. Total de todos los archivos: 445,6 → 450,0 kB, en el límite del tope de 450, que sube a 480 en un commit aparte.</p><p><b>7 hallazgos y 1 decisión:</b> seis corregidos (BUG-DV1 a BUG-DV6); uno de las herramientas para agentes, encontrado al correr las pruebas con el equipo cargado, abierto (AG-02); y una pregunta: qué hacer con un texto vacío que el host guardó (C-DV1).</p>',
+    },
+    {
+      id: 'audit-pr236',
+      title: 'Auditoría del PR #236',
+      date: '2026-12-27',
+      summary:
+        '<p>Solo lo que cambia el PR #236, en <code>fc5f250</code>, comparado con la librería de <code>main</code> (<code>0ebc930</code>) y con la cima de la pila (#239, <code>9f7afef</code>). Cada prueba se corrió en las tres versiones y en Chromium, Firefox y WebKit.</p><p><b>15 hallazgos: 1 crítico, 11 mejoras y 3 optimizaciones.</b></p><ul><li><b>Regresiones que trae la #236:</b> BUG-ED1, BUG-ED2, BUG-ED3 y BUG-ED4. En SEC-ED1 el aviso equivocado ya estaba en <code>main</code> y lo nuevo es que se pierde una fila.</li><li><b>Ya estaban en <code>main</code>:</b> BUG-ED5 a BUG-ED11, U-ED1 y U-ED2.</li><li>Los 14 siguen en la cima.</li></ul><p><b>Corregidos en la misma #236:</b> los cinco que traía, BUG-ED6, BUG-ED7, BUG-ED10, BUG-ED11, U-ED2 y R-ED1. Siete salían de la misma causa y se corrigieron de una vez: decidir en un solo sitio qué contesta el host y qué dice por su cuenta. Siguen abiertos BUG-ED5, BUG-ED8, BUG-ED9 y U-ED1, y se agregaron cinco que ya estaban en <code>main</code>: BUG-ED12 y BUG-ED14, abiertos, y BUG-ED15, BUG-ED16 y BUG-ED17, que se corrigieron con la misma causa.</p><div class="table-wrap"><table><thead><tr><th>Medición</th><th><code>main</code></th><th>#236</th></tr></thead><tbody><tr><td>Dibujados en 46 acciones (abrir, escribir, vaciar, agregar, quitar, ocultar, host tardío)</td><td>línea base</td><td>idénticos en las 46; el trabajo alrededor es igual en 33 y baja en 13</td></tr><tr><td>Presupuestos <code>@render</code></td><td>22 de 22</td><td>22 de 22, sin cambiar ninguno</td></tr><tr><td>Quitar la primera de 300 filas</td><td>202 ms</td><td>108 ms</td></tr><tr><td>El host contesta tarde tras quitar la primera de 300</td><td>93 ms</td><td>41 ms</td></tr><tr><td>Agregar una fila a 300</td><td>27,5 ms</td><td>34,1 ms</td></tr><tr><td>Abrir 600 campos</td><td>87,9 ms</td><td>93,1 ms (R-ED1)</td></tr><tr><td>Camino principal, esm, gzip</td><td>36,8 kB</td><td>38,2 kB, de 50</td></tr></tbody></table></div><p>También se comprobó, sin hallazgos: los nombres <code>__proto__</code>, <code>length</code> y <code>0</code>, las etiquetas e identificadores después de quitar una fila, y las herramientas de agentes en tres hosts. Quedó fuera: un lector de pantalla de verdad, la entrada de servidor y las llamadas inválidas de agentes.</p><p class="muted">Producción (<code>next start</code>), los dibujados con <code>benchmark:probes --strict</code>. Los tiempos son medianas de 5 muestras por lado, por turnos, con otras pruebas corriendo en el equipo.</p>',
+    },
+    {
+      id: 'test-audit-pr236',
+      title: 'Auditoría de pruebas del PR #236',
+      date: '2026-12-27',
+      summary:
+        '<p>Solo las pruebas que agrega o cambia el PR #236 (80 casos nuevos en 9 archivos e2e, y 4 archivos de unidad) y lo que ese PR cambia en la librería, en <code>fc5f250</code>.</p><p><b>7 hallazgos: ninguno crítico, 6 mejoras y 1 optimización.</b> Tres huecos (HUE-EP1, HUE-EP2, HUE-EP3), una prueba que no prueba lo que dice (VAC-EP1), una repetida (DUP-EP1), una espera de un segundo que pagan todas las que envían (LEN-EP1) y un fallo de la librería, que ya estaba en <code>main</code>, por investigar (INV-EP1).</p><div class="table-wrap"><table><thead><tr><th>Roturas a propósito</th><th>Cuántas</th></tr></thead><tbody><tr><td>Corridas</td><td>84 de 133 escritas</td></tr><tr><td>Que nota alguna prueba</td><td>71 (3 solo las de unidad, 2 solo Firefox y WebKit)</td></tr><tr><td>Que no nota ninguna</td><td>13: 6 son los huecos de arriba, 5 no cambian nada que se pueda ver, 1 es INV-EP1 y 1 quedó sin resolver</td></tr></tbody></table></div><div class="table-wrap"><table><thead><tr><th>Medición</th><th>Chromium</th><th>Firefox</th><th>WebKit</th></tr></thead><tbody><tr><td>Tiempo que suman los 80 casos en CI, 1 worker</td><td>106,5 s</td><td>101,5 s</td><td>121,0 s</td></tr><tr><td>Cada caso nuevo o cambiado, 5 veces, <code>--retries=0</code></td><td>415 de 415</td><td>415 de 415</td><td>415 de 415</td></tr></tbody></table></div><p>Las de unidad, en orden aleatorio con 5 semillas: 1486 de 1486 cada vez. Contra la librería de <code>main</code> fallan 63 de los 80 casos nuevos.</p><p><b>Corregidos en la misma #236:</b> los tres huecos, VAC-EP1 e INV-EP1. Las líneas nuevas se rompieron a propósito, de 44 maneras, y las pruebas notan 43. La otra no cambia lo que hace el formulario: anotar solo lo que quedó viejo cuando el host devuelve filas ahorra, en una lista de 300, 1,2 ms por letra. De lo que escribe la rama, las pruebas de Chromium recorren 231 de 234 condiciones, en compilación de producción. Las otras tres son una protección que ya estaba en <code>main</code> y dos que solo se usan en desarrollo, que también se notan al romperlas.</p><p>Quedó fuera: 49 de las 133 roturas en el navegador, y correr cada caso e2e solo en su propio proceso.</p>',
+    },
   ],
   findings: [
+    {
+      code: 'BUG-DV1',
+      title:
+        'Un campo con defaultValue vuelve a su valor inicial cuando la persona lo vacía, y el formulario envía lo que quitó',
+      sev: 'crit',
+      sevNote: 'envía un valor que la persona borró',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/emptied-default',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: "<p><code>packages/luna-core/src/helper/input.ts</code>, <code>getInputValue</code>: mostraba <code>defaultValue</code> siempre que el campo no tuviera un valor válido, y <code>''</code> no lo es. <code>packages/luna-react/src/client/hook/use-value.ts</code>, <code>onEntryChange</code>: con el host sin valor para el campo, volvía a guardar el valor inicial encima de lo que hubiera. <code>packages/luna-react/src/client/hook/use-field-list.ts</code>, <code>applyRows</code>: las filas que el host devuelve en un deshacer rellenaban lo vaciado.</p>",
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Con <code>defaultValue: 'Ana'</code>, borrar el texto lo deja en «Ana» al instante. Un campo <code>required</code> con valor inicial nunca se encuentra vacío, y un <code>chips</code> no se puede dejar sin selección. Pasa en un formulario que guarda sus valores y en uno controlado, escrito a mano o vaciado por una regla <code>value</code>.</p><p>La misma causa reemplaza lo escrito en dos casos más: un campo con <code>keepValue</code> que se oculta y se muestra vuelve a su valor inicial, o a un <code>value</code> que el host nunca cambió; y un <code>chips</code> pierde lo elegido cuando la definición se reconstruye con el mismo valor inicial.</p>",
+        },
+        {
+          label: 'Riesgo',
+          html: '<p>El formulario envía un valor que la persona quitó, y ella no lo puede evitar.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/default-value.spec.ts</code> (vaciar por tipo de campo, <code>required</code>, empezar de nuevo, vaciado por una regla en pantalla y al mostrarse, Sí/No, <code>keepValue</code>, definición reconstruida), <code>tests/e2e/server-entry.spec.ts</code>, <code>tests/e2e/late-echo.spec.ts :: puts a defaultValue back on a reset after the host stored the clear as …</code>, <code>tests/unit/helper/input.spec.ts</code> y <code>tests/unit/is-type.spec.ts</code>.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>13 roturas a propósito, de a una y sobre el código compilado: que el texto vacío vuelva a dar paso al valor inicial, en la pantalla, en el servidor o al mirar al host; que una selección vacía no cuente como vaciada; que restablecer no lo devuelva; que una definición reconstruida lo aplique otra vez; que un Sí/No se quede sin su excepción; que un deshacer rellene lo vaciado. Alguna prueba de navegador falla con cada una.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>El valor inicial es donde el campo empieza y nada más. <code>isEmptied</code> (<code>luna-core</code>) reconoce lo que deja una persona al vaciar: un texto vacío, ninguna selección o un rango sin extremos. Eso ya no se cambia por el valor inicial, salvo en un Sí/No, que no tiene estado vacío y envía el suyo. Vuelve cuando el host retira el valor que tenía (restablecer, deshacer, cambiar de registro), cuando el formulario empieza de nuevo y cuando el campo se muestra otra vez sin <code>keepValue</code>. Una definición con otro valor inicial cambia solo los campos que nadie tocó. Reemplaza <code>heldOnMount</code> y <code>namedRef</code> de BUG-VC1, y sus pruebas siguen pasando.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV2',
+      title:
+        'Al quitar una fila, las que suben toman lo que el host todavía guarda de la quitada: en un formulario que guarda sus valores se va la fila equivocada',
+      sev: 'crit',
+      sevNote: 'se envía la fila que se quitó y se pierde otra',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/emptied-default',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-host-entry.ts</code>: el campo pedía su valor al registro del host con la posición <b>nueva</b> de su fila, y hasta que el host responde el registro conserva las posiciones <b>anteriores</b>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Con <code>value</code> de tres filas en <code>/</code>, quitar la primera deja en pantalla y en el envío la primera y la segunda: la tercera desaparece. Una fila agregada después trae los valores de la quitada, igual que una fila que asigna una regla <code>value</code> después de asignar menos. Con un host que no guarda las claves vacías, los campos en blanco de la fila que sube toman los de la quitada.</p>',
+        },
+        {
+          label: 'Riesgo',
+          html: '<p>Pérdida de datos sin aviso en cualquier formulario con una lista que reciba <code>value</code> y no lo devuelva actualizado, que es un uso documentado.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-remove-nonlast-hydrated.spec.ts</code> (lo que se envía, lo que queda en blanco con tres hosts, la fila agregada después), <code>tests/e2e/list-remove-nonlast-typed.spec.ts</code>, <code>tests/e2e/list-rule-rows-uncontrolled.spec.ts</code> y los casos de filas de <code>tests/e2e/late-echo.spec.ts</code>.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>64 mediciones de agregar, quitar, deshacer y responder tarde, en cuatro hosts, con y sin valor inicial: 45 bien en 0.1.9 y las 64 con la corrección.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>10 roturas: que los campos pregunten por la posición de pantalla, que una fila que el host no tiene lea la que había, que no se anoten las filas de una regla o las que el host devuelve, que la lista no lea la respuesta o la lea cuando el host no tiene su fila. Todas las nota alguna prueba de navegador.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Al quitar una fila, la lista le dice al host lo que tiene cada campo de las que suben, y queda anotado con su nombre nuevo (<code>tellHost</code>, en <code>packages/luna-react/src/client/lib/host-value-store.ts</code>). Lo que el host todavía guarda bajo ese nombre se lee como una respuesta que falta, y a la fila no le llega. La primera versión guardaba en cada lista qué filas tenía el registro del host; se cambió en la misma #236, con BUG-ED1. Ningún átomo nuevo.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV3',
+      title:
+        'Con un host que guarda los vacíos como null o sin la clave, lo que se escribe después de vaciar un campo se pierde',
+      sev: 'mejora',
+      sevNote: 'solo si el host responde tarde; hay que volver a escribir',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/emptied-default',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: "<p><code>packages/luna-react/src/client/hook/use-value.ts</code>: <code>isLateEcho</code> comparaba lo que el host devuelve con lo informado tal cual, y <code>null</code> o una clave ausente no son iguales a <code>''</code>. Además, un vacío del host sobre un campo ya vacío se escribía como un cambio del host.</p>",
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La persona vacía el campo, escribe otro texto y entonces llega la respuesta al vaciado. El campo la toma como una decisión del host y queda en blanco, o en su valor inicial. Con <code>null</code> y sin clave, además, se retira lo que una regla <code>state</code> con <code>empty</code> acababa de mostrar.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/late-echo.spec.ts :: keeps what was typed after a clear the host hands back late as …</code> y <code>leaves a field with a default empty when the host stores the clear as …</code>, con los cuatro modos de guardar un vacío (<code>host.blank</code> en <code>/reactive</code>). Antes de la corrección fallaban tres de los cuatro: solo pasaba el texto vacío. <code>keeps what a state rule shows for an empty field when the host stores the clear as null</code> y <code>leaves chips with a default unpicked when the host stores no key for them</code> cuidan los otros dos bordes.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>3 roturas: que solo el texto vacío sea eco de un vacío, que un vacío del host sobre un campo vacío cuente como un cambio y que la espera se olvide al reconstruir la definición. Las tres las nota alguna prueba de navegador.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>El eco de un vacío es un texto vacío, <code>null</code> o ningún valor (<code>isEchoOf</code>, en <code>late-echo.ts</code>), y un vacío del host sobre un campo vacío no cambia nada. Límite aceptado: un host que nunca devuelve lo que recibe y cambia el registro entero sin cambiar la <code>key</code> del formulario.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV4',
+      title:
+        'Al agregar o quitar una fila, la lista informa valores que ya no están: lo que una regla ocultó, o lo que se vació en un host que guarda null',
+      sev: 'mejora',
+      sevNote: 'el host vuelve a guardar un valor borrado',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/emptied-default',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/compose-list-value.ts</code>, <code>readLeaf</code>: para un campo sin valor en el almacén devolvía el del registro con que se abrió la lista.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Con filas <code>a1 b2</code>, ocultar con una regla el <code>1</code> y agregar una fila informa <code>x1 b2</code>: el host lo guarda otra vez y al mostrar el campo vuelve el <code>1</code>. Lo mismo al vaciar el campo con un host que guarda <code>null</code>, y cuando el propio host lo retira, como en un deshacer.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/hidden-clear.spec.ts :: leaves what it cleared in a row gone when another row is added</code> y <code>tests/e2e/empty-value.spec.ts :: should not bring back what was emptied in a row when another is added</code> y <code>… taken back …</code>. Las tres fallaban antes de la corrección. <code>should report a blank the way the host holds it when a row is added</code> cuida lo que no debe cambiar.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>2 roturas: que el valor de apertura responda siempre, que devuelve lo borrado, o nunca, que cambia un <code>null</code> del host por nada. Las dos las nota alguna prueba de navegador.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Lo que no está en el almacén se lee de lo último que se le dijo al host y, si no hay nada sin contestar, de lo que él tiene (<code>readHostValue</code>, en <code>packages/luna-react/src/client/lib/host-value-store.ts</code>). El valor con que se abrió el formulario ya no responde por ningún campo.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV6',
+      title:
+        'Con un host que responde tarde, se pierde lo que se escribe en una fila recién agregada, y una fila nueva toma lo de la quitada',
+      sev: 'mejora',
+      sevNote: 'solo si el host responde tarde',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/emptied-default',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts</code>: el campo solo recordaba lo que informaba él, y la lista informa por todos los campos de sus filas cada vez que se agrega o se quita una. <code>packages/luna-react/src/client/hook/use-field-list.ts</code>: la lista solo recordaba <b>cuántas</b> filas informó, no cuáles.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Al agregar una fila y escribir en ella antes de que el host conteste, llega la fila en blanco que la lista informó y borra lo escrito. Quitar una fila y agregar otra deja la misma cantidad, así que la nueva toma lo que se había escrito en la quitada. Y una lista dentro de una fila que sube recupera lo que se quitó de ella.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/late-echo.spec.ts</code>: <code>keeps what was typed in a row just added when the host answers, …</code> (cuatro modos de guardar un vacío), <code>starts blank a row added after a removal when the host answers what was typed before</code>, <code>keeps out of a row just added what was typed in the one removed before</code>, <code>keeps what is left of a list in a row that moved up when the host answers the row</code>, <code>keeps a pick made before the host answers a row added</code> y los demás casos de filas, y de listas dentro de filas, de ese archivo. Varios salieron de reducir a sus pasos mínimos las secuencias al azar que delataban una rotura. También <code>tests/unit/late-echo.spec.ts</code>.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Secuencias al azar de escribir, vaciar, agregar, quitar y contestar, comparadas con lo que debe quedar en pantalla. En cada celda: secuencias, cuántas se vieron mal en algún paso y cuántas al terminar.</p><div class="table-wrap"><table><thead><tr><th>Formulario y host</th><th>0.1.9</th><th>Con la corrección</th></tr></thead><tbody><tr><td>Una lista, host anidado</td><td>3385 · 2033 · 618</td><td>5249 · 18 · 1</td></tr><tr><td>Una lista con valor inicial, host anidado</td><td>4707 · 3682 · 1780</td><td>4721 · 8 · 1</td></tr><tr><td>Una lista dentro de una fila, host anidado</td><td>3012 · 1808 · 369</td><td>4279 · 29 · 0</td></tr><tr><td>Una lista con valor inicial, host plano que entrega juntos los informes de una acción</td><td>5123 · 3895 · 1356</td><td>5195 · 0 · 0</td></tr><tr><td>Una lista, host plano que los entrega de a uno</td><td>3328 · 1976 · 103</td><td>5217 · 943 · 1</td></tr><tr><td>Una lista con valor inicial, host plano que los entrega de a uno</td><td>3862 · 2996 · 1004</td><td>4702 · 871 · 75</td></tr></tbody></table></div><p>Las dos últimas son el límite documentado. En las otras, las que quedan son dos informes con el mismo contenido, que no se pueden distinguir.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<p>22 roturas de lo que se anota, cuándo se suelta y cómo se reconocen las filas. Las pruebas de navegador notan 20; las otras 2 (comparar las filas enteras y soltar una respuesta que difiere) solo las unitarias de <code>late-echo</code>. Las que sobrevivieron a la primera vuelta tienen hoy su prueba, y una de ellas mostró que faltaba una comprobación, que volvió.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>Lo que la lista informa de sus filas queda anotado para cada campo, con el nombre que usa el host y en orden (<code>tellHost</code>). Cuando él entrega algo, la lista y los campos de sus filas se leen juntos para saber hasta qué informe va (<code>findAnswered</code>): el mismo valor puede contestar a varios, y los demás campos dicen a cuál. Lo anotado se suelta en cuanto el host lo contesta: desde ahí, entregar otra vez el valor anterior es rechazar el cambio, como un host que limita cuántas opciones se eligen. La primera versión comparaba filas enteras; se cambió en la misma #236, con BUG-ED1, donde está la medida de ahora.</p><p>Límite documentado en <code>docs/setup.md</code>: un host que guarda cada nombre por separado y entrega de a uno los informes de una misma acción tiene por un momento la mitad vieja, y la fila la muestra hasta que llega el resto.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-DV5',
+      title:
+        'En desarrollo, un campo sin keepValue pierde al aparecer lo que una regla o un agente escribió en él',
+      sev: 'optim',
+      sevNote: 'solo con StrictMode, como en next dev; en producción está bien',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en claude/emptied-default',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-input.ts</code>: el desmontaje de un campo sin <code>keepValue</code> borra su valor. En desarrollo, StrictMode corre los efectos de cada componente, su limpieza y los efectos otra vez, así que ese borrado cae en medio del montaje. Lo que daban el host o <code>defaultValue</code> se volvía a poner; lo que escribió una regla no.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Una regla que escribe en un campo oculto y lo muestra lo deja en blanco, en <code>/</code> y en <code>/reactive</code>. Una lista de un solo campo a la que una regla asigna dos filas en un formulario que guarda sus valores muestra dos filas vacías. Medido en 0.1.9 con <code>next dev</code> (Chromium); con <code>next start</code> los dos casos salen bien. Con BUG-DV6 corregido, la pérdida llegaba también a las filas de un host que las devuelve, y eso lo delató: fallaban 5 pruebas de la suite en desarrollo.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/default-value.spec.ts :: should stay empty when a rule empties it, as it shows it</code>, que esquivaba el defecto con <code>keepValue</code> y ya no, y <code>tests/e2e/list-rule-rows-uncontrolled.spec.ts :: keep their values in a list of a single field</code>. Sin la corrección fallan en Chromium, que es donde CI corre <code>next dev</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p>El campo recuerda lo que tenía cuando React bajó sus efectos y, si vuelve el mismo y no guarda nada, lo recupera antes de mirar al host (<code>packages/luna-react/src/client/hook/use-value.ts</code>). Uno nuevo, como el que una regla muestra otra vez, empieza de cero como antes.</p>',
+        },
+      ],
+    },
+    {
+      code: 'AG-02',
+      title:
+        'En un equipo muy lento, un _fill responde antes de que el formulario termine de dibujar lo que escribió, y el _read que sigue lee a medias',
+      sev: 'mejora',
+      sevNote: 'solo si dibujar tarda más de 50 ms',
+      cat: 'agentes',
+      st: 'pendiente',
+      stLabel: 'Abierto',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/agent-host.ts</code>, <code>settle</code>: da el formulario por quieto cuando nada de lo que guarda cambió en un paso de 50 ms (<code>SETTLE_STEP</code>). Entre que se entregan las filas a una lista y React las dibuja no cambia nada, y sus reglas todavía no han corrido.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Un <code>_fill</code> con dos filas, y en la segunda un valor que muestra un campo y oculta otro: la respuesta llega antes de que la regla corra, y el <code>_read</code> siguiente dice que el campo que debía mostrarse sigue oculto y no trae su valor. Encontrado porque <code>tests/e2e/agent-tools.spec.ts :: should read a row's hidden fields as hidden, under their route</code> falló una vez en Firefox con el equipo cargado.</p>",
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>El caso de esa prueba, en Chromium con el procesador de la pestaña frenado: sin freno 0 de 12, con freno 4 0 de 60, con freno 10 falla 12 de 30 en 0.1.9 y 16 de 30 en esta rama. No lo trae este arreglo.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que <code>settle</code> no cuente un paso como quieto mientras una lista tiene filas por dibujar o un campo escrito todavía no corre sus reglas, que es lo que <code>isDrawing</code> ya sabe del primer caso. En un cambio aparte.</p>',
+        },
+      ],
+    },
+    {
+      code: 'C-DV1',
+      title:
+        'Un texto vacío que el host guardó muestra el valor inicial al volver a abrir el formulario',
+      sev: 'mejora',
+      sevNote: 'documentado así; hay que decidir',
+      cat: 'contrato',
+      st: 'pendiente',
+      stLabel: 'Espera decisión',
+      audit: 'analisis-valor-inicial-2026-12-23',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts</code>, <code>onEntryChange</code>, y <code>packages/luna-react/src/server/component/input.tsx</code>. Descrito en <code>docs/fields/input.md</code> y fijado por <code>tests/e2e/empty-value.spec.ts :: should return a field with a default to its default</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>La persona vacía un campo con <code>defaultValue</code>, el host guarda <code>''</code> y, al abrir de nuevo, el campo muestra otra vez el valor inicial. Desde 0.1.8, <code>onlyIfTargetEmpty</code> trata ese mismo <code>''</code> como una respuesta y no lo rellena.</p>",
+        },
+        {
+          label: 'Propuesta',
+          html: "<p>Tratar un <code>''</code> guardado como respuesta, y usar el valor inicial solo cuando la clave falta o vale <code>undefined</code> o <code>null</code>. Cambia un comportamiento documentado, así que espera una decisión.</p>",
+        },
+      ],
+    },
     {
       code: 'R-LV1',
       title:
@@ -1709,6 +1994,1068 @@ window.AUDIT = {
           html: "<p><code>carries</code> cuenta una clave como guardada solo si su valor no es <code>undefined</code>: <code>undefined</code> es lo que escribe <code>withDeclaredFields</code> para una clave que el host nunca guardó, y lo que un registro leído de JSON deja fuera. Una clave guardada como <code>''</code> sigue contando como vaciada. 0 átomos nuevos (14).</p>",
         },
       ],
+    },
+    {
+      code: 'BUG-ED1',
+      title:
+        'Al quitar una fila se pierde otra si el host contesta con tantas filas como había antes',
+      sev: 'crit',
+      sevNote:
+        'Regresión de la #236. Le pasa a un host que guarda cada aviso por su ruta, como hace set de lodash',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/late-echo.ts</code>, <code>findAnswered</code>: entre los avisos con el mismo número de filas elige el que más tiene en común, aunque lo común sea cero. Lo usa <code>readAnswer</code> en <code>packages/luna-react/src/client/hook/use-host-rows.ts</code>, que ya no existe.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Hay tres filas A, B, C y se quita A. La lista avisa las filas nuevas y también <code>items.2.label</code> sin valor, el nombre de la fila que ya no está. Un host que escribe cada aviso por su ruta vuelve a crear ahí una fila vacía y entrega B, C y una vacía.</p><p>La lista ve tres filas, las toma por las tres de antes que el host devuelve tarde, y cada fila lee el valor de la siguiente: la persona ve y envía C y una en blanco. B se pierde.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-host-rows.spec.ts :: stay as they were when the host builds the one removed again</code><br><code>tests/unit/host-value-store.spec.ts :: says nothing while the host answers rows removed and added, one by one</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba pasa con la librería de main y falla en la #236 y en la cima, #239: <b>nuevo en la #236 y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>Quitar la primera de tres: main muestra y envía B, C; la #236 y la cima, C y una en blanco. Quitar la de la mitad: A, C contra A y una en blanco. Quitar dos seguidas: queda C en main y nada en las otras dos. Quitar la última no falla en ninguna.</p><p>Repetido con una librería de verdad, <code>set</code> de <code>es-toolkit/compat</code> 1.54.0, el reemplazo de <code>lodash</code>: el host queda con B, C y una vacía, y se ve y se envía lo mismo que arriba. El banco <code>/reactive</code> no lo enseña porque su función ignora un vacío que apunta a una fila que no existe, igual que la de luna-flow.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que un aviso solo cuente si algo de lo que llega coincide con él. Probado solo con las pruebas de unidad: con <code>most &gt; 0</code> en el filtro, la de este hallazgo pasa y las que ya había siguen pasando; el archivo quedó como estaba.</p><p>Por lectura, sin probarlo: no alcanza si las filas comparten algún valor, porque eso ya cuenta como algo en común. Haría falta comparar también con las filas que la lista tiene ahora.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>.</p><p>La causa era la misma en BUG-ED1, BUG-ED2, BUG-ED3, BUG-ED4, BUG-ED6, BUG-ED10, INV-EP1 y R-ED1: cada campo y cada lista decidía por su cuenta si lo que entrega el host contesta un aviso o es algo suyo, con reglas distintas. Ahora se decide en un solo sitio, <code>tellHost</code> y <code>hearAnswers</code>, en <code>packages/luna-react/src/client/lib/host-value-store.ts</code>. Se anota todo lo que se le dice al host, con el nombre que él usa, y lo que entrega se compara con eso. Una respuesta no le llega a ningún campo ni a ninguna lista; solo les llega lo que el host dice por su cuenta.</p><p>Al quitar una fila, además, los nombres que se quedan sin fila se avisan antes que la lista y no después: así un host que guarda cada aviso por su ruta termina con las filas que hay y ninguna en blanco. Es un cambio para todo el que use la librería, y está en <code>setup.md</code> y en el registro de cambios.</p><div class="table-wrap"><table><thead><tr><th>Recorridos al azar que salen mal, de 108</th><th>Cuántos</th></tr></thead><tbody><tr><td><code>main</code></td><td>102</td></tr><tr><td>#236 como estaba</td><td>83</td></tr><tr><td>#236 ahora</td><td>0</td></tr></tbody></table></div><p>Cada recorrido son 24 acciones de agregar, quitar y escribir, con un host que guarda cada aviso por su ruta y contesta al momento o tarde. Son las mismas en las tres versiones. Con uno que contesta tarde y de uno en uno, de 19.500 recorridos terminan mal 3.769 en <code>main</code>, 8 en #236 como estaba y 4 ahora: los 4, de un host plano con listas dentro de las filas.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED1).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> el número de filas basta para tomar la respuesta por una vieja.</li><li><b>Después:</b> solo cuenta un aviso que se parezca a lo que llegó más que las filas de ahora.</li><li><b>Mejora esperada:</b> quitar una fila nunca se lleva otra.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED2',
+      title:
+        'El formulario entero desaparece si las filas guardan una referencia a su registro',
+      sev: 'mejora',
+      sevNote:
+        'Regresión de la #236. Solo con filas que se refieren a sí mismas en círculo',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-host-rows.ts</code>, que ya no existe, <code>readAnswer</code>: <code>deepEqual(rows, seenRowsRef.current)</code> compara las filas del host completas, no solo los campos que la lista declara.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un host puede tener en cada fila una clave que apunta de vuelta al registro donde está. La segunda vez que entrega filas nuevas, la comparación entra en ese círculo, falla y el formulario deja de dibujarse.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-host-rows.spec.ts :: can refer back to the record they are in</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba pasa con la librería de main y falla en la #236 y en la cima, #239: <b>nuevo en la #236 y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>En la página queda un error y no hay ningún campo del formulario.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Comparar solo los campos que la lista declara, o usar la comparación de la misma librería que admite referencias en círculo.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>, con BUG-ED1. La lista ya no compara filas enteras para saber si el host contesta, solo cuántas son. Donde sí las compara, para reconocer las que vuelven, mira los campos que declara (<code>isSameRows</code>). <b>Antes:</b> a la segunda entrega no quedaba ningún campo en pantalla. <b>Después:</b> se ven los valores nuevos.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED2).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> se comparan las filas enteras.</li><li><b>Después:</b> se comparan los campos declarados.</li><li><b>Mejora esperada:</b> lo que el host guarde de más en una fila no puede tumbar el formulario.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED3',
+      title:
+        'Agregar una fila borra en el host un campo oculto que trajo una definición nueva',
+      sev: 'mejora',
+      sevNote: 'Regresión de la #236',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/compose-list-value.ts</code>, <code>readLeaf</code>: cuando el campo no tiene nada guardado ya no devuelve el valor con el que abrió. <code>seedInitialValues</code>, en <code>packages/luna-react/src/client/hook/use-field-list.ts</code>, guarda esos valores una sola vez, al montar.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>El host cambia la definición y la lista gana un campo con <code>hidden: true</code>, por ejemplo el <code>id</code> de cada fila. Como no está en pantalla, nadie guardó su valor. Al agregar o quitar una fila, la lista avisa todas con ese campo sin valor y el host pierde el <code>id</code> de cada una.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-host-rows.spec.ts :: keep what the host had all along under a hidden field a new definition brings</code> y <code>:: keep what the host gives with it under a hidden field a new definition brings</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba pasa con la librería de main y falla en la #236 y en la cima, #239: <b>nuevo en la #236 y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>También con las filas plegadas. No pasa si el campo estaba oculto desde el principio, ni si uno que ya existía cambia entre oculto y visible.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Guardar los valores de los campos que trae una definición nueva igual que al montar, solo los que no estaban, para que uno vaciado no vuelva.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>, con BUG-ED1. Lo que el formulario no tiene de una fila lo lee del host en ese momento, y no de una copia que se guardaba al montar. <b>Antes:</b> al agregar una fila, el host recibía las demás sin su <code>id</code>. <b>Después:</b> cada una va con el suyo, lo tuviera ya el host o llegue con la definición.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED3).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> los valores se guardan solo al montar.</li><li><b>Después:</b> también los de un campo que aparece después.</li><li><b>Mejora esperada:</b> el host no pierde datos que nadie tocó.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED4',
+      title:
+        'Lo que el host deshace con el campo guardado y oculto no se ve al mostrarlo',
+      sev: 'mejora',
+      sevNote:
+        'Regresión de la #236. Solo con keepValue y un host que contesta tarde',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts</code>, <code>onEntryChange</code> e <code>isLateEcho</code>: mientras el campo está guardado no oye al host, y al volver compara lo que encuentra con avisos que el host ya había contestado.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un campo con <code>keepValue</code> pasa por «one» y «two» y una regla lo oculta. El host contesta todo y después deshace a «one». Al mostrarlo sigue en «two»: ese «one» se toma por una respuesta atrasada.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/emptied-field-returns.spec.ts :: by an undo stays out when the field that keeps its value is shown again</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba pasa con la librería de main y falla en la #236 y en la cima, #239: <b>nuevo en la #236 y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>La prueba que trae la #236 para este caso cubre solo un campo sin <code>keepValue</code>. Si pasa también en filas plegadas o en listas con <code>keepValue</code>: sin comprobar.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que el campo dé por contestados sus avisos cuando el host los contesta aunque esté guardado, o al volver tome como del host cualquier valor distinto del último que avisó.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>, con BUG-ED1. Las respuestas se leen también mientras el campo no está a la vista, así que lo que el host deshace entre tanto es suyo. <b>Antes:</b> seguía en «two». <b>Después:</b> «one». En una lista entera con <code>keepValue</code> pasaba lo mismo, también en <code>main</code>, y también queda bien: <code>tests/e2e/list-host-rows.spec.ts :: are the ones left when a list that keeps them is shown again</code>.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED4).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> los avisos quedan pendientes mientras el campo está oculto.</li><li><b>Después:</b> se dan por contestados cuando el host contesta.</li><li><b>Mejora esperada:</b> deshacer funciona aunque el campo no esté a la vista.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED5',
+      title:
+        'Una fila agregada tras cambiar de registro avisa el id del registro anterior',
+      sev: 'mejora',
+      sevNote: 'Falsifica un dato que nadie ve en pantalla',
+      cat: 'errores',
+      st: 'probado',
+      stLabel: 'Abierto',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-field-list.ts</code>: la lista solo toma las filas del host cuando cambia cuántas son. Con el mismo número cada campo sigue el suyo, pero uno oculto no está en pantalla para seguirlo.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>El formulario abre un registro con una fila y un <code>id</code> oculto, <code>a1</code>. El host entrega otro registro, también de una fila, con <code>z9</code>. Al agregar una fila, la lista avisa la primera con <code>a1</code>. Si el host guarda eso, le cambia el <code>id</code> por el de otro registro.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-host-rows.spec.ts :: are reported with their own hidden values once the host changes the record</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba falla en main, en la #236 y en la cima, #239: <b>ya estaba en main y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>También se pierde el <code>id</code> si el registro llega tarde con una sola fila, o si el host los da después de guardar. Con dos filas que llegan tarde sale bien, porque cambia el número.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Tomar del host los campos que no están en pantalla cada vez que entrega filas, aunque sean las mismas.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED5).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> los campos ocultos se quedan con el valor del primer registro.</li><li><b>Después:</b> siguen al host como los visibles.</li><li><b>Mejora esperada:</b> cada fila se avisa con sus propios datos.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED6',
+      title:
+        'El valor inicial vuelve sobre lo borrado si el host tenía un vacío y responde quitando la clave',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts</code>, <code>standsOverDefault</code>: si el host tenía un vacío y ahora no nombra el campo, lo lee como un reinicio, sin mirar que es la respuesta al último aviso del propio campo.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>El host guarda <code>size: null</code> y el campo muestra su valor inicial, M. La persona lo borra, el host lo guarda quitando la clave, y M vuelve a la pantalla y se envía.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/emptied-field-returns.spec.ts :: stays out when the host drops the blank it opened with</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: "<p>La misma prueba falla en main, en la #236 y en la cima, #239: <b>ya estaba en main y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>Si el host tenía <code>''</code> en vez de <code>null</code>, falla en main y en la #236 y ya no en la cima. Pasa también en filas: con un host atrasado que quita las claves vacías, vaciar un campo y quitar una fila de arriba devuelve el valor inicial cuando se pone al día.</p><p>La documentación dice las dos cosas en <code>fields/input.md</code>: que devolverlo sin valor no pide el valor inicial, y que dejar fuera un vacío que tenía sí lo pide.</p>",
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Preguntar primero si lo que llega contesta el último aviso del campo. Si lo contesta, no es un reinicio. Hoy <code>takeEcho</code> solo dice si es una respuesta atrasada.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>, con BUG-ED1. El vacío con que el host contesta es una respuesta, lo guarde como lo guarde, y al campo no le llega. <b>Antes:</b> M volvía a la pantalla y se enviaba. <b>Después:</b> el campo sigue vacío. El valor inicial vuelve cuando el host quita después el vacío que guardó, que es lo que dice <code>fields/input.md</code>.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED6).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> un vacío que desaparece siempre es un reinicio.</li><li><b>Después:</b> no lo es si contesta lo que el campo acaba de avisar.</li><li><b>Mejora esperada:</b> lo borrado no vuelve, guarde como guarde el host.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED7',
+      title:
+        'Deshacer que se quitó una fila devuelve el valor inicial a un campo vaciado de otra',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-field-list.ts</code>, <code>applyRows</code>: las filas que pone el host se emparejan por posición, y <code>assignedValue</code> mira qué había en esa posición y no en esa fila.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Tres filas; se vacía un campo de la tercera y se quita la primera. Al deshacer, la tercera vuelve a su posición como si fuera nueva y su campo vaciado muestra el valor inicial.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-host-rows.spec.ts :: go on as they were below one the host puts back</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: "<p>La prueba falla en main, en la #236 y en la cima: <b>ya estaba en main y sigue en la cima</b>. En main falla un paso antes, porque el campo vuelve a su valor inicial en cuanto se vacía. Comprobada en Chromium, Firefox y WebKit.</p><p>En la cima solo pasa si el host guarda el vacío como <code>null</code> o sin la clave; con <code>''</code> ya sale bien.</p><p>Contradice <code>fields/list.md</code>: «A field somebody emptied stays empty in a row that was there before».</p>",
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Emparejar las filas que vuelven por lo que tienen antes que por la posición, o recordar los vacíos de cada fila al quitar una.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>3a6fba90</code>. La lista recuerda las filas que tuvo, hasta 64 cambios atrás. Si el host entrega unas que ya tuvo, son esas mismas, con su foco, sus errores y lo que se vació en ellas; si no, van por posición, como antes. <b>Antes:</b> el campo vaciado volvía a M y las filas se dibujaban de nuevo. <b>Después:</b> sigue vacío y cada fila es la misma, también al deshacer dos veces seguidas y con listas dentro de las filas. Corrige también U-ED2.</p><p>Con un host que además deshace, de 108 recorridos al azar salían mal 104 en <code>main</code> y 35 en #236 como estaba. Ahora, ninguno.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED7).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> la fila que vuelve empuja a las demás a otra posición y pierden sus vacíos.</li><li><b>Después:</b> cada fila conserva los suyos.</li><li><b>Mejora esperada:</b> deshacer deja la lista como estaba.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED8',
+      title:
+        'Una regla de fuera de la lista apunta a la fila equivocada después de quitar una',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'probado',
+      stLabel: 'Abierto',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-input-core.ts</code>: el destino de una regla se busca por el nombre con que el formulario guarda la fila (su identificador), y la regla y el host la nombran por su posición. Solo coinciden mientras no se quite ninguna.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Se quita el primer grupo. Una regla de fuera que escribe en <code>groups.0.checks</code> no escribe nada ni avisa. Y si una regla oculta la lista, al host se le avisa que se vaciaron <code>items.1</code> y <code>items.2</code> en vez de <code>items.0</code> y <code>items.1</code>: la primera se queda en el host.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-rows-by-position.spec.ts :: is the one a rule outside writes</code><br><code>tests/e2e/list-rows-by-position.spec.ts :: is told to the host when a rule hides the list</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba falla en main, en la #236 y en la cima, #239: <b>ya estaba en main y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>Al mostrar la lista otra vez, la fila que quedó en el host vuelve a la pantalla en main y en la #236; en la cima lo vi solo con un host que guarda todo plano.</p><p>Contradice <code>events/change.md</code>, que dice que <code>"groups.0.checks"</code> llega al primero.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Traducir el destino de una regla de fuera de posición a identificador, y al revés al avisar, como ya hacen los campos de la lista.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED8).</p><ul><li><b>Crear primero:</b> las dos pruebas ya están escritas y marcadas como falla esperada.</li><li><b>Antes:</b> la posición se usa como identificador.</li><li><b>Después:</b> se traduce en los dos sentidos.</li><li><b>Mejora esperada:</b> una regla sigue llegando a la primera fila, sea cual sea.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED9',
+      title: 'El host no puede vaciar una lista de una sola fila',
+      sev: 'mejora',
+      sevNote: 'Con el mínimo de una fila, que es el de fábrica',
+      cat: 'errores',
+      st: 'probado',
+      stLabel: 'Abierto',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-field-list.ts</code>, <code>followHost</code>: cero filas del host se cuentan como una por el mínimo. Como el número no cambia, la lista no hace nada, y sus campos entienden que el host no habla de esa fila.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La lista muestra una fila con «One». El host la vacía y «One» sigue ahí. Lo mismo al abrir un registro sin filas después de uno que tenía una: se ven los datos del anterior.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-host-rows.spec.ts :: take the last one away when there are none</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba falla en main, en la #236 y en la cima, #239: <b>ya estaba en main y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>Igual con <code>[]</code>, <code>null</code>, <code>undefined</code> y <code>[{}]</code>, y también con <code>withDeclaredFields</code>. Desde dos filas sí se vacía.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Cuando el host entrega menos filas que el mínimo, vaciar las que quedan en pantalla sin que él las tenga.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED9).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> la fila que sobra conserva lo del registro anterior.</li><li><b>Después:</b> queda en blanco, o en su valor inicial.</li><li><b>Mejora esperada:</b> no se ven datos de otro registro.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED10',
+      title:
+        'Un campo oculto y mostrado otra vez antes de que el host conteste recupera lo que tenía',
+      sev: 'mejora',
+      sevNote:
+        'Solo con un host que contesta más tarde de lo que tarda la persona en volver a mostrarlo',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts</code>, <code>onEntryChange</code>: un campo que aparece empieza por lo que tiene el host en ese momento y olvida sus avisos, aunque el de que se vació siga sin contestar.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Una casilla oculta un campo con «XL». La persona la marca y la desmarca antes de que el host conteste: «XL» vuelve. Cuando el host termina de contestar ya no tiene ese dato, pero el formulario lo sigue mostrando y lo envía.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/emptied-field-returns.spec.ts :: by a hide stays out when the host answers after the field is shown again</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba falla en main, en la #236 y en la cima, #239: <b>ya estaba en main y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>Con un host plano el dato viejo se ve solo hasta que contesta. Si el host nunca contesta, vuelve siempre, en las tres versiones.</p><p>Contradice <code>events/change.md</code>: «Showing the field again gives an empty field, never the old data». <code>setup.md</code> dice que el host puede contestar tarde.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Al aparecer, si el último aviso de ese campo fue que se vació y el host no lo ha contestado, empezar vacío.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>, con BUG-ED1. Un campo que aparece empieza por lo último que se le dijo al host, si él todavía no lo ha contestado. <b>Antes:</b> «XL» volvía y se enviaba. <b>Después:</b> el campo aparece vacío, conteste el host cuando conteste. Con uno que nunca contesta también, y eso cambia lo que hacía <code>main</code>: es lo que ya prometía <code>events/change.md</code>, «Showing the field again gives an empty field, never the old data». Prueba de ese caso: <code>tests/e2e/emptied-field-returns.spec.ts :: by a hide stays out when the host hands nothing back</code>. Una lista, en cambio, empieza otra vez por las filas que tiene el host.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED10).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> el campo lee un dato que ya avisó como borrado.</li><li><b>Después:</b> espera la respuesta en blanco.</li><li><b>Mejora esperada:</b> lo que una regla quita no vuelve.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED11',
+      title:
+        'Un selector que avisa «nada» con null vuelve a su valor inicial al vaciarlo',
+      sev: 'mejora',
+      sevNote:
+        'Le pasa al selector de zona horaria de la demo y a cualquier control propio que avise null',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: "<p><code>packages/luna-core/src/util/is-type.ts</code>, <code>isEmptied</code>: vaciado es <code>''</code> o una lista vacía, no <code>null</code>. <code>getCurrentValue</code> lo convierte en «sin valor», y <code>getInputValue</code> y <code>standsOverDefault</code> ponen el valor inicial.</p>",
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La zona horaria abre en Bogotá, la persona la borra y al salir vuelve Bogotá, que es lo que se envía. El mismo selector sin valor inicial se queda vacío.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/emptied-field-returns.spec.ts :: stays out of a picker that reports nothing as null on /</code> y <code>:: stays out of a picker that reports nothing as null on /reactive</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba falla en main, en la #236 y en la cima, #239: <b>ya estaba en main y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>Igual en un formulario que guarda sus propios valores y en uno controlado, y aunque antes se haya elegido otra zona.</p><p>Contradice <code>fields/input.md</code>, que escribe la #236: una vez vaciado, el campo se queda vacío, y la única excepción que nombra es <code>select/active</code>.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Tratar el <code>null</code> que avisa un control como el campo vaciado, distinto del <code>null</code> con el que abre el host. Si no se quiere admitir, decirlo en <code>fields/custom-inputs.md</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>8c0ba337</code>. Cuando el control avisa <code>null</code>, el campo guarda el mismo vacío que deja cualquier otro. Al host se le sigue diciendo lo que dijo el control. <b>Antes:</b> volvía Bogotá y se enviaba, y uno obligatorio nunca se daba por vacío. <b>Después:</b> se envía vacío, y el obligatorio se marca. Queda abierto BUG-ED12: si el valor lo puso el host, la primera vez que se vacía no se oye.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED11).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> <code>null</code> se lee como «nadie ha contestado».</li><li><b>Después:</b> se lee como «la persona lo vació».</li><li><b>Mejora esperada:</b> vaciar funciona igual en todos los controles.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'SEC-ED1',
+      title:
+        'Un campo de fila llamado constructor, toString o similar avisa una función y hace perder una fila',
+      sev: 'mejora',
+      sevNote:
+        'Que se avise la función ya estaba en main; que se pierda una fila es nuevo de la #236',
+      cat: 'seguridad',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/compose-list-value.ts</code>, <code>positionalEntries</code>: lee <code>after[name]</code> de un objeto corriente, que hereda <code>constructor</code>, <code>toString</code>, <code>valueOf</code> y <code>hasOwnProperty</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Se quita una fila de una lista con un campo así llamado. Donde ya no hay fila, la lista avisa la función heredada en vez de «nada». El host la guarda, vuelve a tener una fila más, y pasa lo de BUG-ED1: con A, B, C queda C, C.</p>',
+        },
+        {
+          label: 'Riesgo',
+          html: '<p>Bajo: hace falta que la definición use uno de esos nombres, y quien la escribe suele ser de confianza. No vi que se altere el prototipo de los objetos. El daño es al dato: el host recibe una función donde espera un texto, y se pierde una fila.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/unit/compose-list-value.spec.ts :: should report nothing for %s in a row that is gone</code><br><code>tests/e2e/list-host-rows.spec.ts :: survive a removal whatever their fields are called</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La prueba de la fila perdida pasa en main y falla en la #236 y en la cima. La función avisada la vi también en main. Comprobada en Chromium, Firefox y WebKit.</p><p>Con <code>__proto__</code>, <code>length</code> y <code>0</code> no pasa nada raro, y con un host plano no se pierde ninguna fila.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Leer solo lo propio, con <code>hasOwn</code>, que ya existe en la librería, o armar esos objetos sin prototipo.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>2ca1490d</code>. De una fila se lee solo lo que tiene ella, al avisar una que ya no está y al completar una que llega sin ese campo. <b>Antes:</b> el host recibía una función. <b>Después:</b> nada, como con cualquier otro nombre. La fila perdida se corrige con BUG-ED1.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 1</b> (SEC-ED1).</p><ul><li><b>Crear primero:</b> la de unidad y la de navegador ya están escritas y marcadas como falla esperada.</li><li><b>Antes:</b> se lee lo heredado como si fuera un dato.</li><li><b>Después:</b> solo cuenta lo que la fila tiene.</li><li><b>Mejora esperada:</b> el nombre de un campo no puede cambiar lo que se guarda.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'U-ED1',
+      title:
+        'Al quitar una fila con el teclado el foco se pierde y nada lo anuncia',
+      sev: 'optim',
+      cat: 'a11y',
+      st: 'probado',
+      stLabel: 'Abierto',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/component/field/field-list.tsx</code> y su fila, <code>field-list-preview-item.tsx</code>: el botón que quita la fila se va con ella y nadie mueve el foco.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Quien usa el teclado o un lector de pantalla quita una fila y el foco cae en la página: el siguiente Tab empieza desde arriba. Tampoco se anuncia que la fila se fue, ni que volvió. Lo mismo pasa con el botón de agregar cuando llega al máximo, porque se desactiva con el foco puesto.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-row-removed.spec.ts :: leaves the focus inside the list</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba falla en main, en la #236 y en la cima, #239: <b>ya estaba en main y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>Visto al quitar una fila del medio y la última. La prueba cubre la del medio. No hay ninguna zona de avisos para lectores de pantalla en el formulario. No lo comprobé con un lector de pantalla de verdad.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Llevar el foco al botón de quitar de la fila que ocupa su lugar, o al de agregar si no queda ninguna, y anunciar cuántas filas hay. Dejar el botón de agregar enfocable al llegar al máximo.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 5</b> (U-ED1).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> el foco cae en la página.</li><li><b>Después:</b> se queda en la lista.</li><li><b>Mejora esperada:</b> se pueden quitar varias filas seguidas sin volver a buscarlas.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'U-ED2',
+      title:
+        'Al deshacer que se quitó una fila, su error queda en otra que está bien',
+      sev: 'optim',
+      cat: 'a11y',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p>Los errores se guardan por el identificador de la fila y, al volver, las filas se emparejan por posición: <code>applyRows</code>, en <code>packages/luna-react/src/client/hook/use-field-list.ts</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La segunda fila tiene un correo mal escrito y el envío lo marca. Se quita la primera y se deshace. Ahora la primera, que está bien, aparece como inválida, con su mensaje, y la segunda sin marca. Un lector de pantalla anuncia mal el campo correcto.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-row-removed.spec.ts :: leaves its error on the row below when it is put back</code></p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>La misma prueba falla en main, en la #236 y en la cima, #239: <b>ya estaba en main y sigue en la cima</b>. Comprobada en Chromium, Firefox y WebKit.</p><p>En general, un error se queda en cualquier campo cuando el host le pone un valor válido, en las tres versiones, y la documentación no lo dice.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Cuando el host pone filas, quitar los errores de los campos cuyo valor cambió, o moverlos con su fila si se corrige BUG-ED7.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>3a6fba90</code>, con BUG-ED7: la fila sigue siendo la misma cuando otra vuelve encima, y su error va con ella. <b>Antes:</b> se marcaba la primera, que estaba bien. <b>Después:</b> la segunda, la del correo mal escrito.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 5</b> (U-ED2).</p><ul><li><b>Crear primero:</b> la prueba ya está escrita y marcada como falla esperada.</li><li><b>Antes:</b> el error se queda en la posición.</li><li><b>Después:</b> se va con el valor que lo causó.</li><li><b>Mejora esperada:</b> el campo marcado es siempre el que está mal.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'R-ED1',
+      title:
+        'Cada campo que aparece recorre los avisos pendientes de todo el formulario: abrir 600 campos cuesta 5 ms más',
+      sev: 'optim',
+      sevNote: 'medido: 2 ms con 200 campos, 5 ms con 600',
+      cat: 'rendimiento',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/late-echo.ts</code>, <code>forgetReports</code> y <code>takeEcho</code>. Los llama <code>packages/luna-react/src/client/hook/use-value.ts</code> la primera vez que un campo mira a su host.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La #236 guarda en una sola tabla del formulario lo que cada campo avisó. Un campo que aparece suelta lo suyo, y para eso recorre la tabla entera, que además guarda un hueco vacío por cada campo que ya miró. El costo crece con el cuadrado de los campos.</p><p>Los huecos no se sueltan mientras viva el formulario: 30 definiciones seguidas de 20 campos dejan 620 nombres.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Tiempo ocupado de la página, producción sin sondas, Chromium, mediana de 5 muestras por lado, por turnos y con otras pruebas corriendo en el equipo (carga 11 a 13).</p><div class="table-wrap"><table><thead><tr><th>Acción</th><th><code>main</code></th><th>#236</th><th>#236 con el cambio propuesto</th></tr></thead><tbody><tr><td>Abrir 200 campos</td><td>34,7 ms</td><td>36,8 ms</td><td>31,1 ms</td></tr><tr><td>Abrir 600 campos</td><td>87,9 ms</td><td>93,1 ms</td><td>86,6 ms</td></tr><tr><td>Abrir una lista de 300 filas</td><td>162,6 ms</td><td>174,0 ms</td><td>158,4 ms</td></tr><tr><td>Volver a mostrar una lista de 300 filas</td><td>95,4 ms</td><td>104,1 ms</td><td>95,8 ms</td></tr></tbody></table></div><p>Solo la primera mirada, medida aparte: 0,6 ms con 200 campos, 4,8 ms con 600 y 63 ms con 2000.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que un campo borre solo su nombre (<code>unechoed.delete(name)</code>) y que <code>takeEcho</code> no guarde una lista vacía. Lo primero está probado en una copia aparte, con las cifras de la tabla.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>, con BUG-ED1. Un campo ya no recorre lo que avisaron los demás: lee su propio nombre, y lo que el host contesta sale de la tabla.</p><div class="table-wrap"><table><thead><tr><th>Acción</th><th><code>main</code></th><th>#236 como estaba</th><th>#236 ahora</th></tr></thead><tbody><tr><td>Abrir 200 campos</td><td>36,1 ms</td><td>38,3 ms</td><td>36,3 ms</td></tr><tr><td>Abrir 600 campos</td><td>85,8 ms</td><td>92,0 ms</td><td>85,2 ms</td></tr><tr><td>Abrir una lista de 300 filas</td><td>142,7 ms</td><td>152,7 ms</td><td>144,8 ms</td></tr><tr><td>Volver a mostrar una lista de 300 filas</td><td>85,6 ms</td><td>99,7 ms</td><td>90,4 ms</td></tr><tr><td>Escribir una letra en una fila de 300</td><td>8,3 ms</td><td>8,2 ms</td><td>8,0 ms</td></tr><tr><td>Agregar una fila a 300</td><td>30,0 ms</td><td>35,9 ms</td><td>37,1 ms</td></tr><tr><td>Quitar la primera de 300</td><td>193,6 ms</td><td>103,7 ms</td><td>88,6 ms</td></tr><tr><td>El host contesta tarde esa quitada</td><td>85,3 ms</td><td>38,6 ms</td><td>15,0 ms</td></tr></tbody></table></div><p>Medianas de once veces, con las tres versiones por turnos, en compilaciones de producción. Abrir vuelve a costar lo mismo que en <code>main</code>. Agregar una fila a una lista de 300 cuesta 7 ms más que en <code>main</code>: la lista anota lo que le dice al host de cada campo de sus filas, y de ahí sale que no se pierda lo que se escribe en la fila nueva.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 4</b> (R-ED1).</p><ul><li><b>Crear primero:</b> una prueba de unidad de <code>late-echo</code>: soltar un campo no toca los demás, y una respuesta al día no deja nada guardado.</li><li><b>Antes:</b> cada campo recorre todos los nombres.</li><li><b>Después:</b> cada campo borra el suyo.</li><li><b>Mejora esperada:</b> abrir cuesta lo mismo que en <code>main</code>.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED12',
+      title:
+        'La primera vez que se vacía un selector que avisa «nada» con null no se oye si su valor lo puso el host',
+      sev: 'mejora',
+      sevNote:
+        'Le pasa al selector de zona horaria de la demo y a cualquier control propio que avise null',
+      cat: 'errores',
+      st: 'probado',
+      stLabel: 'Abierto',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/component/input-selectable.tsx</code>, <code>shouldSkipChange</code>: después de que el host escribe en el campo, el primer cambio sin valor se toma por el eco que algunos controles hacen de lo que se les acaba de poner.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>La zona horaria abre con la que guardó el host, Bogotá. La persona la borra y sale. El formulario no avisa nada y envía Bogotá.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p>Sin prueba en el repositorio. Pasos en <code>/reactive</code>: un <code>select/timezone</code> con <code>value: America/Bogota</code>; vaciar el texto, salir con Tab y enviar.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Apareció al corregir BUG-ED11. Falla igual con la librería de <code>main</code>: <b>ya estaba en <code>main</code></b>. luna-flow no registra ningún selector que avise <code>null</code>.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que ese eco se espere solo mientras el control recibe lo que puso el host, y no hasta el siguiente cambio, sea cuando sea.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED12).</p><ul><li><b>Crear primero:</b> la prueba de los pasos de arriba.</li><li><b>Antes:</b> el primer vacío se pierde.</li><li><b>Después:</b> se oye como cualquier cambio.</li><li><b>Mejora esperada:</b> lo que la persona quita no se envía. Con eso, <code>fields/custom-inputs.md</code> puede decir que <code>null</code> vacía un selector.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED14',
+      title:
+        'La lista no muestra una fila que agrega el host si él sigue teniendo el mismo número',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'probado',
+      stLabel: 'Abierto',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/lib/late-echo.ts</code>, <code>isEchoOf</code>: de una lista solo se compara cuántas filas entrega el host, no cuáles.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Hay tres filas A, B, C y se quita A. Si el host contesta con B, C y una suya, D, son tres, como antes de quitarla: la lista lo toma por un host que va tarde y D no aparece.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p>Sin prueba en el repositorio. Pasos en <code>/reactive</code> con <code>host.holdEcho</code>: quitar la primera de A, B, C y escribir <code>[B, C, D]</code> con <code>__lunaWrite</code>.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Sale igual con la librería de <code>main</code>: <b>ya estaba en <code>main</code></b>.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Cuando el número coincide, mirar también lo que tienen los campos de las filas: si alguno no es nada de lo avisado, las filas son del host.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 2</b> (BUG-ED14).</p><ul><li><b>Crear primero:</b> la prueba de los pasos de arriba.</li><li><b>Antes:</b> se cuentan las filas.</li><li><b>Después:</b> se mira también lo que tienen.</li><li><b>Mejora esperada:</b> lo que el host pone siempre se ve.</li></ul>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED15',
+      title:
+        'La última fila vuelve en blanco si el host guarda cada aviso con su nombre y escribe solo la lista',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-field-list.ts</code>, <code>applyRows</code>, con el host que muestra <code>docs/events/change.md</code>: <code>{ ...values, [change.name]: change.value }</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Ese host tiene cada campo en dos sitios: dentro de la lista y en <code>items.2.label</code>. Se quita una fila y él la devuelve escribiendo solo la lista. La última fila sale en blanco, porque el campo lee el nombre suelto, y al siguiente cambio el formulario avisa ese vacío.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-host-rows.spec.ts :: come on screen as written over what was typed under their names</code>. Falla con la librería de <code>main</code> y con #236 como estaba.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Apareció al comparar con <code>main</code> acciones al azar: <b>ya estaba en <code>main</code></b>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>. Cuando las filas las pone el host, lo que traen es lo que él dice de sus campos, y se anota de los que tengan otra cosa en su nombre suelto. Con las mismas filas que antes, un campo ya avisado sigue su propio nombre: está escrito en <code>fields/list.md</code>.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED16',
+      title:
+        'Una lista dentro de una fila vuelve con lo que una regla había quitado',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-field-list.ts</code>, <code>seedInitialValues</code>: al volver a la pantalla se llenaba con el valor con que nació su fila.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Una fila tiene una lista de etiquetas con una, «x». Una casilla oculta la lista y la vuelve a mostrar. Sale otra vez «x», aunque el host ya la dio por vacía, y se envía.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-visibility.spec.ts :: comes back blank inside a row when the host took what it was told</code>. Falla con la librería de <code>main</code> y con #236 como estaba.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Apareció al comparar con <code>main</code> acciones al azar: <b>ya estaba en <code>main</code></b>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>. La lista que vuelve se llena con lo que el host tiene en ese momento. Si él todavía no ha contestado, o si nunca lo hace, sale con las filas que él tiene, como antes.</p>',
+        },
+      ],
+    },
+    {
+      code: 'BUG-ED17',
+      title:
+        'Una fila pierde el id que le dio el host si una regla oculta la lista que la tiene',
+      sev: 'mejora',
+      cat: 'errores',
+      st: 'corregido',
+      stLabel: 'Corregido en #236',
+      audit: 'audit-pr236',
+      sections: [
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-field-list.ts</code>, al salir de la pantalla: la lista deja anotado lo que tienen sus filas, y de un campo que no se ve solo sabía lo que traía al abrir.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Una lista de etiquetas con <code>keepValue</code> está dentro de una fila. Se guarda, y el host le da a la etiqueta su <code>id</code>, que es un campo oculto. Una casilla oculta la lista y se agrega otra fila: el formulario avisa la etiqueta sin <code>id</code>, y el host la vuelve a guardar sin él.</p>',
+        },
+        {
+          label: 'Prueba',
+          html: '<p><code>tests/e2e/list-visibility.spec.ts :: is reported with the id the host gave its row while it is put away</code>. Falla con la librería de <code>main</code> y con #236 como estaba.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Apareció al escribir la prueba de una condición que nadie comprobaba: <b>ya estaba en <code>main</code></b>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>. Lo que el formulario no tiene se lee de lo que tiene el host, también al salir de la pantalla.</p>',
+        },
+      ],
+    },
+    {
+      code: 'HUE-EP1',
+      title:
+        'Con un host que guarda los vacíos como null, ninguna prueba nota que el valor inicial no vuelva al reiniciar, ni que vuelva cuando nadie lo pidió',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      audit: 'test-audit-pr236',
+      sections: [
+        { label: 'Área', html: '<p>Huecos.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts:39</code> y <code>:40</code>, en <code>standsOverDefault</code>. Las pruebas más cercanas: <code>tests/e2e/late-echo.spec.ts :: puts a defaultValue back on a reset after the host stored the clear as an empty text</code> y <code>tests/e2e/late-echo.spec.ts :: leaves a field with a default empty when the host stores the clear as null</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>La primera reinicia un host que guarda el vacío como <code>''</code>. La segunda usa uno que lo guarda como <code>null</code> y no lo reinicia. Nadie junta las dos cosas, y nadie prueba un host que recibe <code>''</code> y después lo cambia por <code>null</code>, como el que pone en pantalla lo que le devolvió su servidor al guardar.</p><p><code>docs/fields/input.md</code> promete las dos: el valor inicial vuelve cuando el host retira «a blank it was holding as <code>''</code> or <code>null</code>», y un vacío devuelto como <code>null</code> no lo pide.</p>",
+        },
+        {
+          label: 'Evidencia',
+          html: "<p>Con la primera mutación, alguien vacía el campo, el host reinicia y el campo se queda en blanco: se esperaba <code>x</code> y sale vacío. Con la segunda, el campo que alguien vació vuelve a mostrar <code>x</code> cuando el host cambia su <code>''</code> por <code>null</code>.</p>",
+        },
+        {
+          label: 'Mutaciones',
+          html: '<div class="table-wrap"><table><thead><tr><th>Mutación</th><th>Antes → después</th><th>Unitarias (1486) y los 9 archivos (153, Chromium)</th><th>Los 9 archivos en Firefox y WebKit (306)</th><th>Prueba propuesta</th></tr></thead><tbody><tr><td>Un null que el host retira no trae el valor inicial<br><code>use-value.ts:39</code></td><td><code>const hadBlank = seen?.handed === null || isEmptied(seen?.handed)</code> → <code>const hadBlank = isEmptied(seen?.handed)</code></td><td>ninguna falla</td><td>ninguna falla</td><td>falla con ella y pasa sin ella</td></tr><tr><td>Cualquier respuesta después de un vacío trae el valor inicial<br><code>use-value.ts:40</code></td><td><code>const isTakenBack = hadBlank &amp;&amp; look.handed === undefined</code> → <code>const isTakenBack = hadBlank</code></td><td>ninguna falla</td><td>ninguna falla</td><td>falla con ella y pasa sin ella</td></tr></tbody></table></div><p class="muted">Cada mutación sola sobre <code>fc5f250</code>, paquetes reconstruidos, servidor reiniciado, <code>--retries=0</code>. Chromium sobre <code>next dev</code>; Firefox y WebKit sobre <code>next start</code>, con las mutaciones vivas aplicadas juntas. Con las mutaciones de los cuatro hallazgos de huecos aplicadas juntas, la suite completa de Chromium también pasa: 948 resultados, 0 fallos.</p>',
+        },
+        {
+          label: 'Costo',
+          html: '<p>Dos casos. Con la copia de producción, medio segundo cada uno en Firefox y WebKit, salvo el segundo en Firefox, que tarda 1,2 s.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Dos casos en <code>tests/e2e/late-echo.spec.ts</code>, junto a los que ya hay.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>2251912b</code>. <code>tests/e2e/late-echo.spec.ts :: puts a defaultValue back on a reset after the host stored the clear as null</code> y <code>:: leaves a field with a default empty when the host stores the clear another way</code>.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 1, huecos.</b> HUE-EP1.</p><p><b>Crear primero:</b> los dos casos. <b>Antes:</b> las dos mutaciones pasan en verde. <b>Después:</b> cada una hace fallar el suyo. <b>Protección esperada:</b> los dos sentidos de la regla del valor inicial en los hosts que guardan <code>null</code>, que son los que pasan por una base de datos.</p>',
+        },
+      ],
+      stLabel: 'Corregido en #236',
+    },
+    {
+      code: 'HUE-EP2',
+      title:
+        'Un campo que guarda su valor mientras está oculto puede volver con un valor que no es el suyo sin que falle ninguna prueba',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      audit: 'test-audit-pr236',
+      sections: [
+        { label: 'Área', html: '<p>Huecos.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts:71</code> y <code>:152</code>. Las pruebas más cercanas: los tres casos <code>tests/e2e/default-value.spec.ts :: should not replace … when a kept field is shown again</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Esos tres casos ocultan un campo con <code>advanced.keepValue</code> y lo vuelven a mostrar sin que nada más cambie, y ninguno deja en él justo el valor inicial. Quedan fuera dos cosas que una persona ve:</p><p><b>En una lista:</b> el campo está oculto y, mientras, una regla le da a la lista otras filas que no traen ese dato. <code>docs/events/change.md</code> dice que la fila queda vacía en vez de guardar lo de la fila anterior. Con la primera mutación vuelve lo de la fila anterior.</p><p><b>Escribir justo el valor inicial:</b> sobre un campo que el host llenó, alguien escribe un texto igual al valor inicial. Con la segunda mutación, al ocultarlo y mostrarlo vuelve el del host y se envía ese.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Primera: la nota <code>Sleeps</code> de la fila que ya no está aparece en la que dio la regla; se esperaba vacía. Segunda: se escribió <code>Bob</code>, el host tenía <code>Ana</code>, y se envió <code>Ana</code>.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<div class="table-wrap"><table><thead><tr><th>Mutación</th><th>Antes → después</th><th>Unitarias (1486) y los 9 archivos (153, Chromium)</th><th>Los 9 archivos en Firefox y WebKit (306)</th><th>Prueba propuesta</th></tr></thead><tbody><tr><td>Un campo que guarda su valor también recupera el que tenía al irse<br><code>use-value.ts:71</code></td><td><code>leftRef.current = losesValue</code> → <code>leftRef.current = { name, value: store.get(entryAtom) }</code></td><td>ninguna falla</td><td>ninguna falla</td><td>falla con ella y pasa sin ella</td></tr><tr><td>Un texto igual al valor inicial cuenta como sin tocar aunque el host tenga otro<br><code>use-value.ts:152</code></td><td><code>deepEqual(held, seen?.defaultValue) &amp;&amp; !isValidValue(handed)</code> → <code>deepEqual(held, seen?.defaultValue)</code></td><td>ninguna falla</td><td>ninguna falla</td><td>falla con ella y pasa sin ella</td></tr></tbody></table></div><p class="muted">Cada mutación sola sobre <code>fc5f250</code>, paquetes reconstruidos, servidor reiniciado, <code>--retries=0</code>. Chromium sobre <code>next dev</code>; Firefox y WebKit sobre <code>next start</code>, con las mutaciones vivas aplicadas juntas. Con las mutaciones de los cuatro hallazgos de huecos aplicadas juntas, la suite completa de Chromium también pasa: 948 resultados, 0 fallos.</p>',
+        },
+        {
+          label: 'Costo',
+          html: '<p>Dos casos, entre 1,8 y 2,7 s cada uno en Firefox y WebKit. Los dos envían el formulario: más de un segundo de cada uno es la espera de LEN-EP1.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Dos casos en <code>tests/e2e/default-value.spec.ts</code>.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: "<p><code>2251912b</code>. <code>tests/e2e/default-value.spec.ts :: should not replace the default typed over the host's value when a kept field is shown again</code>, ahora con un host que no escucha los cambios, y <code>tests/e2e/list-rule-rows-uncontrolled.spec.ts :: leave blank a field put away in the row that was there</code>.</p>",
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 1, huecos.</b> HUE-EP2.</p><p><b>Crear primero:</b> los dos casos. <b>Antes:</b> las dos mutaciones pasan en verde. <b>Después:</b> cada una hace fallar el suyo. <b>Protección esperada:</b> que lo enviado sea lo que la persona dejó, y no lo de otra fila ni lo del host.</p>',
+        },
+      ],
+      stLabel: 'Corregido en #236',
+    },
+    {
+      code: 'HUE-EP3',
+      title:
+        'Ninguna prueba nota que un host que empieza a nombrar un campo sin valor deje de vaciarlo',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      audit: 'test-audit-pr236',
+      sections: [
+        { label: 'Área', html: '<p>Huecos.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts:144</code>, donde el campo decide si el host dijo algo nuevo.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Un host que no nombra un campo no dice nada de él; uno que lo nombra sin valor dice que está vacío. Es lo que <code>docs/setup.md</code> promete de <code>withDeclaredFields</code>: «only the second empties the input». Las pruebas que hay parten de un host que ya tenía un valor en ese campo y lo quita. Ninguna parte de un host que todavía no lo nombraba, que es el caso de un botón «Limpiar» en una página que no guarda cada letra.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Alguien escribe <code>ab</code> en un campo que el host no nombra y el host pasa a nombrarlo sin valor. Con la mutación el campo sigue mostrando <code>ab</code>; se esperaba vacío.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: '<div class="table-wrap"><table><thead><tr><th>Mutación</th><th>Antes → después</th><th>Unitarias (1486) y los 9 archivos (153, Chromium)</th><th>Los 9 archivos en Firefox y WebKit (306)</th><th>Prueba propuesta</th></tr></thead><tbody><tr><td>Nombrar un campo sin valor y no nombrarlo se leen igual<br><code>use-value.ts:144</code></td><td><code>const isSame = seen?.found === found &amp;&amp; Object.is(seen.handed, handed)</code> → <code>const isSame = Object.is(seen?.handed, handed)</code></td><td>ninguna falla</td><td>ninguna falla</td><td>falla con ella y pasa sin ella</td></tr></tbody></table></div><p class="muted">Cada mutación sola sobre <code>fc5f250</code>, paquetes reconstruidos, servidor reiniciado, <code>--retries=0</code>. Chromium sobre <code>next dev</code>; Firefox y WebKit sobre <code>next start</code>, con las mutaciones vivas aplicadas juntas. Con las mutaciones de los cuatro hallazgos de huecos aplicadas juntas, la suite completa de Chromium también pasa: 948 resultados, 0 fallos.</p>',
+        },
+        {
+          label: 'Costo',
+          html: '<p>Un caso, menos de medio segundo por navegador.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Un caso en <code>tests/e2e/empty-value.spec.ts</code>, junto a <code>should empty a field the value names and holds nothing in</code>, que vacía un campo del que el host ya tenía el valor.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>2251912b</code>. <code>tests/e2e/empty-value.spec.ts :: should empty a field once the value names it with nothing in it</code>.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 1, huecos.</b> HUE-EP3.</p><p><b>Crear primero:</b> el caso. <b>Antes:</b> la mutación pasa en verde. <b>Después:</b> lo hace fallar. <b>Protección esperada:</b> la promesa de <code>withDeclaredFields</code> en un host que se completa después.</p>',
+        },
+      ],
+      stLabel: 'Corregido en #236',
+    },
+    {
+      code: 'VAC-EP1',
+      title:
+        'La prueba de que una clave que la regla no trae toma el valor inicial pasa aunque la fila se quede sin él: lee la pantalla, que lo muestra igual',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      audit: 'test-audit-pr236',
+      sections: [
+        { label: 'Área', html: '<p>No prueban nada, y un hueco.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>tests/e2e/list-rule-rows-uncontrolled.spec.ts :: take their default for a key the rule leaves out</code>. El código: <code>assignedValue</code> en <code>packages/luna-react/src/client/hook/use-field-list.ts</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Un control sin valor muestra el inicial mientras tanto (<code>getInputValue</code>). Por eso <code>toHaveValue('auto')</code> se cumple tanto si la fila tiene el valor como si no tiene nada. En la fila que ya estaba antes de la regla la diferencia importa: si el valor no llega, las reglas de ese campo no corren y lo que depende de él no aparece, aunque la pantalla diga <code>auto</code>. El caso gemelo, <code>… the rule gives empty</code>, sí prueba lo que dice.</p><p>También pasa con la librería de <code>main</code>. De los 80 casos nuevos es el único al que ni esa librería ni una mutación sola hicieron fallar por lo que promete: hacen falta dos a la vez, L30 y que además el control deje de mostrar el valor inicial.</p>",
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>Una fila con <code>old</code>, una regla que la reemplaza por una sin esa clave, y un segundo campo que se muestra cuando el primero vale <code>auto</code>. Con la mutación el segundo campo no aparece.</p>',
+        },
+        {
+          label: 'Mutaciones',
+          html: `<div class="table-wrap"><table><thead><tr><th>Mutación</th><th>Antes → después</th><th>… leaves out</th><th>… gives empty</th><th>El resto de los 9 archivos y las unitarias</th><th>Prueba propuesta</th></tr></thead><tbody><tr><td>Solo la clave vacía toma el valor inicial<br><code>use-field-list.ts:87</code></td><td><code>return isValidValue(leaf.defaultValue) ? leaf.defaultValue : given</code> → <code>return isValidValue(leaf.defaultValue) &amp;&amp; given === '' ? leaf.defaultValue : given</code></td><td>pasa</td><td>pasa</td><td>ninguna falla</td><td>falla con ella y pasa sin ella</td></tr><tr><td>Ninguna de las dos lo toma<br><code>use-field-list.ts:87</code></td><td><code>return isValidValue(leaf.defaultValue) ? leaf.defaultValue : given</code> → <code>return given</code></td><td>pasa</td><td>falla</td><td>ninguna falla</td><td>falla con ella y pasa sin ella</td></tr><tr><td>L30, y además un control sin valor deja de mostrar el inicial (<code>input.ts:338</code>)<br><code>use-field-list.ts:87</code></td><td><code>return isValidValue(leaf.defaultValue) ? leaf.defaultValue : given</code> → <code>return isValidValue(leaf.defaultValue) &amp;&amp; given === '' ? leaf.defaultValue : given</code></td><td>falla</td><td>pasa</td><td>falla <code>… where a person had emptied it</code></td><td>no se corrió</td></tr><tr><td>Un campo recién puesto en pantalla no toma su valor inicial (Firefox y WebKit, producción)<br><code>use-value.ts:174</code></td><td><code>if (isUntouched || !standsOverDefault(held, look, seen)) {</code> → <code>if (seen &amp;&amp; (isUntouched || !standsOverDefault(held, look, seen))) {</code></td><td>pasa</td><td>pasa</td><td>falla <code>default-value :: should trigger event.change from defaultValue and show conditional field</code></td><td>no se corrió</td></tr></tbody></table></div><p class="muted">Cada mutación sola sobre <code>fc5f250</code>, paquetes reconstruidos, servidor reiniciado, <code>--retries=0</code>. Chromium sobre <code>next dev</code>; Firefox y WebKit sobre <code>next start</code>, con las mutaciones vivas aplicadas juntas. Con las mutaciones de los cuatro hallazgos de huecos aplicadas juntas, la suite completa de Chromium también pasa: 948 resultados, 0 fallos.</p>`,
+        },
+        {
+          label: 'Costo',
+          html: '<p>Entre 1,4 y 1,9 s por navegador en CI, que dan por probado algo que el caso no mira. El que se propone tarda alrededor de medio segundo: usa un radio en vez de abrir un select.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que el caso mire algo que lea el valor y no la pantalla: una regla del campo en la fila que ya estaba. Puede reemplazar al de hoy.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>2251912b</code>. El mismo caso mira ahora lo que muestran las reglas del campo, en la fila que ya estaba y en la nueva, y no solo la pantalla.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 1, pruebas que no prueban.</b> VAC-EP1.</p><p><b>Crear primero:</b> el caso nuevo. <b>Antes:</b> la primera mutación no la nota nadie. <b>Después:</b> lo hace fallar, y el de hoy se quita. <b>Protección esperada:</b> la mitad de la promesa que hoy nadie cuida, sin tiempo extra.</p>',
+        },
+      ],
+      stLabel: 'Corregido en #236',
+    },
+    {
+      code: 'DUP-EP1',
+      title:
+        'Dos de los cuatro casos de una fila recién agregada son el mismo, y el que dice «con null» nunca ve un null',
+      sev: 'optim',
+      cat: 'pruebas',
+      st: 'probado',
+      audit: 'test-audit-pr236',
+      sections: [
+        {
+          label: 'Área',
+          html: '<p>Repetidas, y no prueban lo que dice el nombre.</p>',
+        },
+        {
+          label: 'Dónde',
+          html: '<p><code>tests/e2e/late-echo.spec.ts :: keeps what was typed in a row just added when the host answers, rows with null for a blank</code> y <code>…, rows with no key for a blank</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>Se diferencian solo en <code>host.blank</code>, y el banco lo aplica a un aviso que viene vacío, no a los vacíos que hay dentro de las filas (<code>storedAs</code> en <code>apps/react-luna-editor/app/reactive/reactive-form-preview.tsx</code>). En estos casos la página avisa dos cosas, <code>items: [{ key: undefined }]</code> y <code>items.0.key: 'a'</code>, y ninguna está vacía: el host guarda lo mismo en los dos.</p>",
+        },
+        {
+          label: 'Mutaciones',
+          html: '<div class="table-wrap"><table><thead><tr><th>Mutación</th><th>Antes → después</th><th>… with null</th><th>… with no key</th><th>Quién la nota</th></tr></thead><tbody><tr><td>Un vacío avisado dentro de una fila no reconoce el null del host<br><code>late-echo.ts:71</code></td><td><code>if (isEmpty(reported) || isEmptied(reported)) {</code> → <code>if (isEmptied(reported)) {</code></td><td>pasa</td><td>pasa</td><td>solo una unitaria: <code>takes a blank for the one reported, however the host stores it</code></td></tr><tr><td>Lo avisado se da por contestado aunque la lista siga esperando<br><code>late-echo.ts:124</code></td><td><code>const hasStoppedWaiting = isWaiting?.() === false</code> → <code>const hasStoppedWaiting = true</code></td><td>falla</td><td>falla</td><td>9 e2e y 1 unitaria</td></tr><tr><td>Ninguna respuesta tardía se reconoce<br><code>late-echo.ts:156</code></td><td><code>return late</code> → <code>return false</code></td><td>falla</td><td>falla</td><td>24 e2e y 4 unitarias</td></tr><tr><td>Lo que un campo avisa nunca se anota<br><code>use-value.ts:213</code></td><td><code>noteReport(store, name, { value }, holdValue(field, readEntry().value))</code> → <code>undefined</code></td><td>falla</td><td>falla</td><td>22 e2e</td></tr></tbody></table></div><p>Se imprimió lo que la página avisa en cada caso: es idéntico en los dos, y el mismo que con <code>host.blank</code> sin poner.</p>',
+        },
+        {
+          label: 'Costo',
+          html: '<p>Un caso de más por navegador, 2,2 s por corrida de CI entre los tres. Lo que más pesa es el nombre: parece que un host con <code>null</code> dentro de las filas está probado en el navegador.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Que el banco guarde los vacíos de dentro de las filas como dice <code>host.blank</code>: unas diez líneas en <code>storedAs</code>. Probado en una copia: los 55 casos del archivo pasan, y con la mutación T02 falla justo <code>rows with null for a blank</code> (se esperaba <code>a</code>, sale <code>x</code>). Si no se toca el banco, quitar uno de los dos y nombrar el otro por lo que hace.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 4, repetidas.</b> DUP-EP1.</p><p><b>Crear primero:</b> el cambio del banco. <b>Antes:</b> los dos casos fallan siempre juntos. <b>Después:</b> T02 separa uno del otro. <b>Ahorro o protección esperada:</b> el mismo tiempo, y el <code>null</code> dentro de una fila probado también en el navegador.</p>',
+        },
+      ],
+      stLabel: 'Abierto',
+    },
+    {
+      code: 'LEN-EP1',
+      title:
+        'El banco espera un segundo a propósito en cada envío, y 20 de los 80 casos nuevos lo pagan: casi un tercio de lo que tardan',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'medido',
+      audit: 'test-audit-pr236',
+      sections: [
+        { label: 'Área', html: '<p>Lentas.</p>' },
+        {
+          label: 'Dónde',
+          html: '<p><code>apps/react-luna-editor/app/action.ts</code>: <code>setTimeout(resolve, 1000)</code> antes de contestar. Lo usan <code>/</code>, <code>/reactive</code> y <code>/server</code>. Viene del primer commit del repositorio, no de este PR.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: '<p>Los casos que envían el formulario solo quieren leer lo que se envió. Playwright 1.64.1 mira si el mensaje ya está al momento y luego a los 20, 70, 170 y 270 ms; desde ahí, cada 500 ms (<code>retryWithProgressAndBackoff</code>). Una respuesta que llega al segundo se ve a los 1,27 s, y es lo que baja cada caso al quitar la espera: entre 1,2 y 1,4 s.</p>',
+        },
+        {
+          label: 'Evidencia',
+          html: '<div class="table-wrap"><table><thead><tr><th>Los 9 archivos en Chromium</th><th>Con la espera</th><th>Contestando enseguida</th></tr></thead><tbody><tr><td>Los 80 casos nuevos, suma</td><td>77,4 s</td><td>52,9 s</td></tr><tr><td>Los 153 casos, suma</td><td>140,8 s</td><td>111,6 s</td></tr><tr><td>Casos que fallan</td><td>0</td><td>0</td></tr></tbody></table></div><p class="muted">Suma de lo que tarda cada caso, <code>next dev</code>, 2 workers, carga entre 9 y 20. La primera columna es la mediana de 14 corridas, cada una con una mutación que en Chromium nadie nota; la segunda, una sola corrida sin mutaciones. 23 casos bajan más de 0,7 s y 20 de ellos son nuevos.</p>',
+        },
+        {
+          label: 'Costo',
+          html: '<p>En CI, con 1 worker, los casos nuevos suman 106,5 s en Chromium, 101,5 s en Firefox y 121,0 s en WebKit; al menos 20 s de cada uno son esta espera.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Quitar la espera del banco. Una sola prueba la necesita: <code>agent-tools :: should answer pending while a submission a person started is running</code>. Sin la espera falla 13 de 20 veces, así que antes tiene que retener ella la respuesta (<code>page.route</code> sobre el POST de <code>/reactive</code>) y soltarla cuando ya leyó <code>pending</code>. Escrita así, sin la espera pasa 20 de 20, y con ella 15 de 15 en los tres navegadores.</p><p>Los siete archivos que miran envíos (<code>agent-tools</code>, <code>form-action</code>, <code>failed-submit</code>, <code>failed-submit-focus</code>, <code>readonly-submit</code>, <code>collapsed-submit</code> y <code>transient-submit</code>: 139 resultados en Chromium) pasan sin la espera, menos esa. Los otros archivos de la suite no se corrieron así.</p><p>Si la espera se queda, los seis casos <code>default-value :: should stay empty when a person empties it, …</code> pueden ir en un solo formulario y un solo envío: hoy suman entre 11,2 y 12,6 s por navegador en CI, y juntos tardan entre 1,7 y 3,5 s aquí. Escrito así, pasa 9 de 9 en los tres navegadores y falla con la mutación C02. Sin la espera casi no ahorra.</p>',
+        },
+        {
+          label: 'Plan de corrección',
+          html: '<p><b>Fase 5, lentas.</b> LEN-EP1.</p><p><b>Crear primero:</b> que esa prueba retenga su propia respuesta; después, quitar la espera. <b>Antes:</b> 77,4 s. <b>Después:</b> 52,9 s. <b>Ahorro esperado:</b> unos 24 s por navegador en los casos de este PR, sin quitar ninguna prueba. Lo que ahorra en el resto de la suite no se midió.</p>',
+        },
+      ],
+      stLabel: 'Abierto',
+    },
+    {
+      code: 'INV-EP1',
+      title:
+        'Un campo que guarda su valor vuelve con el del host cuando una regla dejó la fila sin ese dato mientras estaba oculto',
+      sev: 'mejora',
+      cat: 'pruebas',
+      st: 'corregido',
+      audit: 'test-audit-pr236',
+      sections: [
+        {
+          label: 'Área',
+          html: '<p>Huecos. Es la librería la que falla, no una prueba: apareció al escribir la de HUE-EP2.</p>',
+        },
+        {
+          label: 'Dónde',
+          html: '<p><code>packages/luna-react/src/client/hook/use-value.ts:153</code>, <code>held === undefined</code> en <code>isUntouched</code>.</p>',
+        },
+        {
+          label: 'Qué pasa',
+          html: "<p>En <code>/</code>, donde el host entrega <code>value</code> una sola vez: una fila con <code>{ kind: 'cat', note: 'Old' }</code> y <code>note</code> con <code>advanced.keepValue</code>. Alguien escribe <code>dog</code>, una regla oculta la nota, otra regla da la fila <code>{ kind: 'cat' }</code> sin nota y la nota se muestra otra vez: aparece <code>Old</code>. Si la nota nunca se ocultó, queda vacía, que es lo que dice <code>docs/events/change.md</code> («leaves the rest empty, rather than keeping what the previous row in that position had»).</p><p>Con la librería de <code>main</code> pasa igual: este PR no lo trajo.</p>",
+        },
+        {
+          label: 'Evidencia',
+          html: '<p>De dos casos escritos para verlo, el del campo oculto fallaba en este PR y en <code>main</code> (se esperaba vacío, salía <code>Old</code>); el del campo que nunca se ocultó pasaba en los dos. Quitando <code>held === undefined</code> pasaba el primero, y ninguna prueba de los 9 archivos ni unitaria lo notaba en ningún navegador.</p>',
+        },
+        {
+          label: 'Propuesta',
+          html: '<p>Decidir si es un defecto que vale la pena corregir. No se buscó para qué más sirve esa condición, así que quitarla no es todavía la corrección.</p>',
+        },
+        {
+          label: 'Corrección',
+          html: '<p><code>0536a48f</code>, con BUG-ED1. Era un defecto, y de la misma causa: lo que la regla dio también se le dice al host, así que lo que él todavía tiene de la fila de antes ya no cuenta. <b>Antes:</b> aparecía Old. <b>Después:</b> la nota sale vacía. Prueba: <code>tests/e2e/list-rule-rows-uncontrolled.spec.ts :: leave blank a field put away in a row the host still has</code>.</p>',
+        },
+      ],
+      stLabel: 'Corregido en #236',
     },
   ],
 }

@@ -329,12 +329,21 @@ export function resolveSource(
   return buildOptions(field, value)
 }
 
+// An empty text is an answer: it is what somebody left there. Not in a Yes/No,
+// which sends its default for one and shows the one it sends.
+function isAnswered(field: Field, value?: Value) {
+  if (value === '') {
+    return !isSelectActive(field)
+  }
+  return value !== undefined
+}
+
 export function getInputValue<K>(field: Field, value?: Nullable<K>) {
   const newValue =
     isObject(value) && field.name in value ? value[field.name] : value
 
   const currentValue = getCurrentValue(newValue, field.advanced?.entity)
-  const effectiveValue = isValidValue(currentValue)
+  const effectiveValue = isAnswered(field, currentValue)
     ? currentValue
     : field.defaultValue
 

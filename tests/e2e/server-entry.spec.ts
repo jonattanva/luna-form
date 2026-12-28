@@ -98,6 +98,17 @@ test.describe('Server entry', { tag: ['@e2e'] }, () => {
     expect(input('name')).toMatch(/^<input(?![^>]*\sdisabled="")/)
   })
 
+  // The server draws the form as it opens, and a field opens on its default
+  // when the host hands it nothing, an empty text included.
+  test('should render the default of a field the host passes empty', async ({
+    request,
+  }) => {
+    const html = await (await request.get('/server')).text()
+    const nickname = html.match(/<input[^>]*\sname="nickname"[^>]*>/)?.[0]
+
+    expect(nickname).toContain('value="guest"')
+  })
+
   // A disabled select fetches nothing, so the object the host passes stands
   // in as its only option: the server picks this field's entry out of the
   // record it holds, and the saved choice still reads.
