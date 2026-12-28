@@ -19,6 +19,18 @@
   `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
   the rule writes is no longer reported. See
   [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+- **A list a rule hides goes from the host whole.** Only the values in its rows
+  were reported gone, so the host was left with as many blank rows, which came
+  back with the list and went out each time a row was added around it. After one
+  had been removed they were reported under the names of other rows, and what
+  they held came back too. One in a row came back with the rows the form had
+  opened with. The list itself is now reported as `undefined`, after its values,
+  and shown again it opens anew. See
+  [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
+- **Opening a form reports nothing of what its rules hide.** In the row of a
+  list, a field hidden on opening was reported gone, as if somebody had cleared
+  it. See
+  [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
 - **A field with a `defaultValue` stays empty when a person empties it.** The
   default came back as soon as the text was deleted: the form showed it again,
   never found a `required` field blank, and sent a value the person had taken

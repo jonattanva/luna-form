@@ -76,59 +76,53 @@ test.describe(
       })
     })
 
-    // Audit BUG-ED8: hiding the list tells the host about `items.1` and
-    // `items.2`, one place off, so the first row stays with the host and comes
-    // back when the list is shown. Drop .fail once fixed.
-    test.fail(
-      'is told to the host when a rule hides the list',
-      async ({ page }) => {
-        const events = captureValueChanges(page)
-        await open(page, {
-          sections: [
-            {
-              fields: [
-                {
-                  event: {
-                    change: [
-                      {
-                        action: 'state',
-                        state: { hidden: true },
-                        target: 'items',
-                        when: 'off',
-                      },
-                    ],
-                  },
-                  label: 'Mode',
-                  name: 'mode',
-                  type: TEXT,
+    test('is told to the host when a rule hides the list', async ({ page }) => {
+      const events = captureValueChanges(page)
+      await open(page, {
+        sections: [
+          {
+            fields: [
+              {
+                event: {
+                  change: [
+                    {
+                      action: 'state',
+                      state: { hidden: true },
+                      target: 'items',
+                      when: 'off',
+                    },
+                  ],
                 },
-                {
-                  fields: [{ label: 'Label', name: 'label', type: TEXT }],
-                  label: 'Items',
-                  name: 'items',
-                  type: 'list',
-                },
-              ],
-            },
-          ],
-          value: { items: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] },
-        })
-        await page.getByRole('button', { name: 'Remove Items item 1' }).click()
-        await expect(field(page, 'items.0.label')).toHaveValue('B')
-        await expect(field(page, 'items.2.label')).toHaveCount(0)
+                label: 'Mode',
+                name: 'mode',
+                type: TEXT,
+              },
+              {
+                fields: [{ label: 'Label', name: 'label', type: TEXT }],
+                label: 'Items',
+                name: 'items',
+                type: 'list',
+              },
+            ],
+          },
+        ],
+        value: { items: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] },
+      })
+      await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+      await expect(field(page, 'items.0.label')).toHaveValue('B')
+      await expect(field(page, 'items.2.label')).toHaveCount(0)
 
-        await field(page, 'mode').fill('off')
-        await expect(field(page, 'items.0.label')).toHaveCount(0)
+      await field(page, 'mode').fill('off')
+      await expect(field(page, 'items.0.label')).toHaveCount(0)
 
-        const cleared = () =>
-          events
-            .slice(events.findIndex(({ value }) => value === 'off'))
-            .map(({ name }) => name)
-            .filter((name) => name.endsWith('.label'))
-        await expect
-          .poll(cleared, { timeout: 2000 })
-          .toEqual(['items.0.label', 'items.1.label'])
-      }
-    )
+      const cleared = () =>
+        events
+          .slice(events.findIndex(({ value }) => value === 'off'))
+          .map(({ name }) => name)
+          .filter((name) => name.endsWith('.label'))
+      await expect
+        .poll(cleared, { timeout: 2000 })
+        .toEqual(['items.0.label', 'items.1.label'])
+    })
   }
 )

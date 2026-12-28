@@ -252,4 +252,85 @@ test.describe('Definition swap', { tag: ['@e2e'] }, () => {
 
     await expect(page.locator('input[name^="beta."]')).toHaveCount(1)
   })
+
+  // A list in a row, with these rows and whatever else its definition says.
+  const withParts = (parts: object[], extra: object = {}) => ({
+    ...form([
+      {
+        name: 'groups',
+        label: 'Groups',
+        type: 'list',
+        fields: [
+          { name: 'title', label: 'Title', type: 'input/text' },
+          {
+            name: 'parts',
+            label: 'Parts',
+            type: 'list',
+            advanced: { action: 'Add part' },
+            fields: [
+              { name: 'kind', label: 'Kind', type: 'input/text' },
+              { name: 'note', label: 'Note', type: 'input/text' },
+            ],
+            ...extra,
+          },
+        ],
+      },
+    ]),
+    value: { groups: [{ parts, title: 'Pets' }] },
+  })
+
+  const partsOf = (page: Page, name: string) =>
+    page.locator(`input[name^="groups.0.parts."][name$=".${name}"]`)
+
+  // The fields of a row keep what they hold when a definition leaves them out,
+  // so a list in a row has to come back with the rows it had: this form was
+  // handed its `value` once, and that knows nothing of the row added since.
+  test('should bring back the row added to a list the definition had left out', async ({
+    page,
+  }) => {
+    const kinds = partsOf(page, 'kind')
+    const parts = [{ kind: 'dog' }]
+    await inject(page, JSON.stringify(withParts(parts)))
+    await page.goto('')
+    await expect(kinds).toHaveCount(1)
+    await page.getByRole('button', { name: 'Add part' }).click()
+    await kinds.nth(1).fill('cat')
+
+    await swap(page, withParts(parts, { hidden: true }))
+    await expect(kinds).toHaveCount(0)
+    await swap(page, withParts(parts))
+
+    await expect(kinds).toHaveCount(2)
+    await expect(kinds.nth(0)).toHaveValue('dog')
+    await expect(kinds.nth(1)).toHaveValue('cat')
+  })
+
+  // Nor does it know of the one removed, and each row left has moved up to the
+  // place that value has something else in.
+  test('should keep the removed row out of a list the definition had left out', async ({
+    page,
+  }) => {
+    const kinds = partsOf(page, 'kind')
+    const notes = partsOf(page, 'note')
+    const parts = [
+      { kind: 'dog', note: 'Barks' },
+      { kind: 'cat' },
+      { kind: 'cow', note: 'Moos' },
+    ]
+    await inject(page, JSON.stringify(withParts(parts)))
+    await page.goto('')
+    await expect(kinds).toHaveCount(3)
+    await page.getByRole('button', { name: 'Remove Parts item 1' }).click()
+    await expect(kinds).toHaveCount(2)
+
+    await swap(page, withParts(parts, { hidden: true }))
+    await expect(kinds).toHaveCount(0)
+    await swap(page, withParts(parts))
+
+    await expect(kinds).toHaveCount(2)
+    await expect(kinds.nth(0)).toHaveValue('cat')
+    await expect(notes.nth(0)).toHaveValue('')
+    await expect(kinds.nth(1)).toHaveValue('cow')
+    await expect(notes.nth(1)).toHaveValue('Moos')
+  })
 })

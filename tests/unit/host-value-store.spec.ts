@@ -2,7 +2,6 @@ import { createStore } from 'jotai'
 import { describe, expect, test } from 'vitest'
 import type { Field, List } from '@/packages/luna-core/src/type'
 import {
-  forgetLists,
   hostEntryAtom,
   hostValueAtom,
   NO_WORD,
@@ -89,23 +88,6 @@ describe('host value store', () => {
     tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
 
     expect(store.get(hostEntryAtom(store, 'kind'))).toBe(NO_WORD)
-  })
-
-  // A list a rule takes off the screen starts over when it is shown again.
-  test('reads what the host holds of a list once it is forgotten, and of no other name', () => {
-    const store = createStore()
-    store.set(hostValueAtom, { pets: [{ kind: 'dog' }], petshop: 'old' })
-    tellHost(store, [
-      { field: PETS, name: 'pets', value: [] },
-      { ...kindAt([], 0), isMoved: true },
-      { field: KIND, name: 'petshop', value: 'new' },
-    ])
-
-    forgetLists(store, ['pets'])
-
-    expect(readHostValue(store, 'pets').value).toEqual([{ kind: 'dog' }])
-    expect(readHostValue(store, 'pets.0.kind').value).toBe('dog')
-    expect(readHostValue(store, 'petshop').value).toBe('new')
   })
 
   // An emptied field stays empty however the host stores that, until the host

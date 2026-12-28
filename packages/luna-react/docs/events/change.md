@@ -254,12 +254,16 @@ Selecting `none` hides `advanced_body`, drops its value, and reports
 `advanced_body` as `undefined`. Selecting anything else shows the field empty,
 without waiting for the host: one that has not answered yet, or that hands
 nothing back, still has the old value and does not bring it back. A
-[`list`](../fields/list.md) starts over instead, from the rows the host holds by
-then, which are blank once it has taken the clear.
+[`list`](../fields/list.md) opens anew, with its `advanced.length.min` rows.
 
 A target that holds nothing is not announced — there is nothing to clear —
 and a target that keeps its own values under compound names (a `group`, a
-`list`) has each of those cleared and reported in its own right.
+`list`) has each of those cleared and reported in its own right. A list's rows
+go with their values: after them the list itself is reported as `undefined`, a
+list in a row before the one the row is in.
+
+A field a rule hides as the form opens is cleared without a word. Nobody has
+changed anything yet, and the host goes on holding what it handed.
 
 It does not matter how the form phrases the hiding. A rule whose state is
 `hidden: true`, and a rule that reveals with `hidden: false` and stops matching

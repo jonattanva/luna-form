@@ -9,7 +9,6 @@ import {
   isEmptied,
   isList,
   isValidValue,
-  keepsValue,
   normalizeListRows,
   type Field,
   type List,
@@ -54,7 +53,6 @@ import {
   type HeldHostValue,
 } from '../lib/host-value-store'
 import { isEchoOf, isSameRows } from '../lib/late-echo'
-import { resolveValue } from '../lib/resolve-value'
 import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
 import { useLatest } from './use-latest'
@@ -112,21 +110,28 @@ export function useFieldList(
   const { min, max } = getListBounds(field)
 
   const store = useStore()
+  const parentTranslate = use(ListPathContext)
+  const hostName = parentTranslate(field.name)
 
   // The rows this list held the last time it was on screen, if what they held
   // is still in the value atom. See `heldListRowsAtom`. A list that resumes is
   // already there -- its rows, and the rows of every list inside them, under
   // the same stable ids -- so it starts from there and from nothing else: the
-  // value it would otherwise be mounted with is the one its row was mounted
-  // with, and seeding or reading from that would put back what has been edited
-  // since.
+  // host may not have caught up with what has been edited since.
   const [resumed] = useState(() => {
     const held = store.get(heldListRowsAtom)[field.name]
-    return held ? [...held] : undefined
+    return held ? [...held.items] : undefined
+  })
+
+  // Any other opens with the rows the host has for it by then, which are not
+  // the ones the form opened with when a rule shows the list again.
+  const [opened] = useState<unknown[]>(() => {
+    const { value } = readHostValue(store, hostName)
+    return Array.isArray(value) && !resumed ? value.slice(0, max) : []
   })
 
   const [items, setItems] = useState<number[]>(
-    () => resumed ?? getInitialList(field, value)
+    () => resumed ?? getInitialList(field, { [field.name]: opened })
   )
 
   // The rows the last commit left, written from a layout effect rather than
@@ -155,17 +160,11 @@ export function useFieldList(
   // listening now.
   const onValueChangeRef = useLatest(onValueChange)
 
-  // Snapshot of the value prop captured once at mount. The parent compacts the
-  // emitted array on every change, so the live prop can no longer be indexed by
-  // stable id after a non-last removal. This original snapshot keeps the
-  // `stable id -> initial value` mapping resolvable for seeding and as a
-  // serialization fallback.
-  //
-  // It is also what every row starts from, for the same reason, and that is
-  // what lets a row hold still: the snapshot keeps its identity for the life of
-  // the list, where the live prop is a new object on every keystroke of a
-  // controlled host. State rather than a ref, because the rows read it while
-  // rendering.
+  // What the header of every row starts from: the value the list was mounted
+  // with, whose rows are still where the ids say. It keeps its identity for the
+  // life of the list, where the live prop is a new object on every keystroke of
+  // a controlled host, and that is what lets a row hold still. State rather than
+  // a ref, because the rows read it while rendering.
   const [initialValue] = useState(resumed ? undefined : value)
 
   // A row's leaves, columns walked through, computed once per field. Kept as
@@ -189,7 +188,6 @@ export function useFieldList(
   // rendering. So the identity changes when the positions do, which is exactly
   // when a consumer has to render again, and holds still for everything else: a
   // keystroke inside a row never touches it.
-  const parentTranslate = use(ListPathContext)
   const translatePath = useCallback<TranslateListPath>(
     (name) => parentTranslate(placeRow(name, field.name, items)),
     [field.name, items, parentTranslate]
@@ -205,11 +203,7 @@ export function useFieldList(
   const translatePathRef = useLatest(translatePath)
 
   const computeListValue = useCallback(
-    (
-      currentItems: readonly number[],
-      values: Record<string, unknown>,
-      readsHost = true
-    ) => {
+    (currentItems: readonly number[], values: Record<string, unknown>) => {
       // Where a leaf's value comes from, and why it is looked for in that
       // order, is `composeListValue` — a list holding a list is the case that
       // makes the order matter, and it can only be answered from the registry,
@@ -219,9 +213,7 @@ export function useFieldList(
         { items: currentItems, leafNames },
         {
           mounted: store.get(mountedListsAtom),
-          readHost: readsHost
-            ? (path) => readHostValue(store, path).value
-            : undefined,
+          readHost: (path) => readHostValue(store, path).value,
           values,
         }
       )
@@ -229,29 +221,21 @@ export function useFieldList(
     [field.name, leafNames, store, translatePathRef]
   )
 
-  // Hydrate the flat value atom up front, keyed by stable id, from the initial
-  // value prop. Collapsed items live inside <Activity mode="hidden">, where the
-  // leaf inputs' hydration effect is suspended, so without this their values are
-  // only reachable positionally — which breaks once a non-last item is removed
-  // and the parent re-passes a compacted array. Seeding by stable id makes
-  // preview, inputs and serialization read from the atom regardless of how the
-  // parent reindexes `value`.
+  // Puts what the opening rows hold in the form, by stable id, for the fields
+  // that will not do it themselves: one hidden from the start, or in a collapsed
+  // row, has nothing running that looks at the host.
   //
   // Extracted as an Effect Event so the mount-only effect below can keep an
-  // empty dependency array honestly (no lint suppression needed): re-seeding
-  // after a removal or after a user clears a field would resurrect stale values
-  // from the snapshot, so it must run exactly once.
-  const seedInitialValues = useEffectEvent(() => {
-    if (!initialValue) {
+  // empty dependency array honestly (no lint suppression needed), and done once,
+  // for the rows the list opens with: again after a removal, or after somebody
+  // clears a field, it would bring back what the host still holds.
+  const seedRows = useEffectEvent(() => {
+    if (resumed) {
       return
     }
 
     const next = { ...store.get(valueAtom) }
     let changed = false
-
-    // The value a list inside a row is handed is the one its row came with. One
-    // shown again left something under its own name, and the host has moved on.
-    const isShownAgain = hasOwn(next, field.name)
 
     for (const id of items) {
       for (const name of leafNames) {
@@ -260,11 +244,9 @@ export function useFieldList(
           continue
         }
 
-        const resolved = isShownAgain
-          ? readHostValue(store, translatePathRef.current(key)).value
-          : resolveValue(key, initialValue)
-        if (isValidValue(resolved)) {
-          next[key] = resolved
+        const { value } = readHostValue(store, translatePathRef.current(key))
+        if (isValidValue(value)) {
+          next[key] = value
           changed = true
         }
       }
@@ -276,7 +258,7 @@ export function useFieldList(
   })
 
   useEffect(() => {
-    seedInitialValues()
+    seedRows()
   }, [])
 
   // What brought these rows, for the rules their fields run once they first
@@ -430,15 +412,9 @@ export function useFieldList(
   // a row added or removed here is one write to the registry instead of a
   // withdrawal and a re-registration.
   const reportMounted = useSetAtom(useEntryAtom(mountedListsAtom, field.name))
-  const keepValue = keepsValue(field)
   useEffect(() => {
-    reportMounted({
-      items,
-      leafNames,
-      hidden: field.hidden === true,
-      keepValue,
-    })
-  }, [field.hidden, keepValue, items, leafNames, reportMounted])
+    reportMounted({ field, items, leafNames })
+  }, [field, items, leafNames, reportMounted])
 
   // Held exactly when the leaves keep their values on the way out, by the same
   // rule they read. See `useKeepsValue`.
@@ -446,9 +422,9 @@ export function useFieldList(
   const holdRows = useSetAtom(useEntryAtom(heldListRowsAtom, field.name))
   useEffect(() => {
     if (keepsRows) {
-      holdRows(items)
+      holdRows({ field, items })
     }
-  }, [holdRows, items, keepsRows])
+  }, [field, holdRows, items, keepsRows])
 
   // On the way out, leave what this list holds under its own name -- where a
   // list above it already looks -- and only then stop answering.
@@ -464,17 +440,16 @@ export function useFieldList(
   // Children unmount before their parent, so a list two deep has already
   // handed its own value over by the time the list above reads it here.
   //
-  // One whose rows are not held lost what was in them: the host may be yet to
-  // answer that a rule took it, so what it has is not read.
+  // One whose rows are not held leaves nothing: what was in them is gone.
   useEffect(
     () => () => {
       const values = store.get(valueAtom)
-      const isHeld = hasOwn(store.get(heldListRowsAtom), field.name)
-
-      setValues({
-        ...values,
-        [field.name]: computeListValue(itemsRef.current, values, isHeld),
-      })
+      if (hasOwn(store.get(heldListRowsAtom), field.name)) {
+        setValues({
+          ...values,
+          [field.name]: computeListValue(itemsRef.current, values),
+        })
+      }
 
       reportMounted(undefined)
     },
@@ -664,8 +639,6 @@ export function useFieldList(
     applyRows(pendingRows)
     reportPendingRows(undefined)
   }, [pendingRows, reportPendingRows])
-
-  const hostName = parentTranslate(field.name)
 
   // The host's word this list last heard. A list that comes on screen, with
   // rows of its own or without the ones the host has, is not overruled for

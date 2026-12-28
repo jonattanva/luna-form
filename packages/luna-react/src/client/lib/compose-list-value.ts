@@ -10,6 +10,8 @@ import type { MountedList } from './list-store'
 /** A list's rows as a consumer is given them, in order. */
 export type ListRows = Array<Record<string, unknown>>
 
+type RowsShape = Pick<MountedList, 'items' | 'leafNames'>
+
 /** The rows in what a list holds, none when it holds something else. */
 export function rowsOf(value: unknown): ListRows {
   return isRows(value) ? value : []
@@ -45,7 +47,7 @@ export type ValueSources = {
    * it once is also no less correct -- this traversal is synchronous, so there
    * is no point at which the registry could change underneath it.
    */
-  mounted: Record<string, MountedList>
+  mounted: Record<string, RowsShape>
 
   /** The flat value atom, keyed by stable id. */
   values: Record<string, unknown>
@@ -110,7 +112,7 @@ function readLeaf(key: string, path: string, sources: ValueSources): unknown {
  */
 export function composeListValue(
   list: Readonly<{ name: string; path: string }>,
-  { items, leafNames }: MountedList,
+  { items, leafNames }: RowsShape,
   sources: ValueSources
 ): ListRows {
   return items.map((stableId, at) => {

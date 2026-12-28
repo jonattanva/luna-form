@@ -203,15 +203,15 @@ test.describe('List visibility', { tag: ['@e2e'] }, () => {
     await expect(page.locator('input[name="items.1.value"]')).toHaveValue('Two')
   })
 
-  // What the form and the host said of a list a rule takes goes with it: shown
-  // again it is the one the host holds, and no mix of the two.
+  // What a rule takes is gone, whatever the host does with the report.
   for (const [what, route, host] of [
+    ['has yet to answer', '/reactive', { holdEcho: true }],
     ['never hands anything back', '', {}],
     ['does not listen', '/reactive', { listens: false }],
+    ['keeps every name apart', '/reactive', {}],
+    ['keeps the rows it is told of', '/reactive', { nested: true }],
   ] as const) {
-    test(`starts from the rows of a host that ${what} when it is shown again`, async ({
-      page,
-    }) => {
+    test(`opens anew from a rule when the host ${what}`, async ({ page }) => {
       const items = ['A', 'B', 'C'].map((label) => ({ label, size: 'S' }))
       const fields = [without('items'), list('items', [LABEL, SIZE])]
       await inject(
@@ -220,14 +220,15 @@ test.describe('List visibility', { tag: ['@e2e'] }, () => {
       )
       await page.goto(route)
       await page.getByRole('button', { name: 'Remove Items item 1' }).click()
-      await page.locator('input[name="items.0.label"]').fill('typed')
+      const first = page.locator('input[name="items.0.label"]')
+      await expect(first).toHaveValue('B')
+      await first.fill('typed')
 
       await hideAndShow(page)
 
-      await expect(values(page)).toHaveCount(6)
-      for (const [at, value] of ['A', 'S', 'B', 'S', 'C', 'S'].entries()) {
-        await expect(values(page).nth(at)).toHaveValue(value)
-      }
+      await expect(values(page)).toHaveCount(2)
+      await expect(values(page).nth(0)).toHaveValue('')
+      await expect(values(page).nth(1)).toHaveValue('M')
     })
   }
 
@@ -276,7 +277,7 @@ test.describe('List visibility', { tag: ['@e2e'] }, () => {
     await expect(page.locator('input[name$=".label"]')).toHaveCount(1)
   })
 
-  test('is reported blank inside a row while a rule has it away', async ({
+  test('is reported without rows inside a row while a rule has it away', async ({
     page,
   }) => {
     const items = [{ tags: [{ label: 'x', size: 'S' }] }]
@@ -295,7 +296,7 @@ test.describe('List visibility', { tag: ['@e2e'] }, () => {
 
     await expect
       .poll(() => lastEventFor(events, 'items')?.value)
-      .toEqual([{ tags: [{}], without: true }, {}])
+      .toEqual([{ without: true }, {}])
   })
 
   // The host gives the row its id once it has saved it, and no field on screen

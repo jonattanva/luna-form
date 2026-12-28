@@ -8,7 +8,6 @@ import {
   type Report,
   type Told,
 } from './late-echo'
-import { isUnder } from './store-helper'
 
 /**
  * The value the host holds, as one entry rather than as a record every field
@@ -145,20 +144,6 @@ export function tellHost(
     const entry = findNode(root, name)?.atom
     if (entry) {
       store.set(entry, NO_WORD)
-    }
-  }
-}
-
-/**
- * Forgets what the host was told of these lists and of what is in their rows.
- * One a rule takes off the screen starts over when it is shown again, from the
- * rows the host holds then.
- */
-export function forgetLists(store: Store, lists: readonly string[]) {
-  const { told } = entriesOf(store)
-  for (const name of [...told.keys()]) {
-    if (isUnder(name, lists)) {
-      told.delete(name)
     }
   }
 }

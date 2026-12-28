@@ -170,24 +170,27 @@ test.describe('What is taken out of a field', { tag: ['@e2e'] }, () => {
     await expect(size(page)).toHaveValue('', { timeout: 2000 })
   })
 
-  for (const [what, defaultValue, shown] of [
-    ['stays out', undefined, ''],
-    ['makes way for the default', 'M', 'M'],
+  for (const [who, route, host] of [
+    ['hands nothing back', '/', {}],
+    ['does not listen', '/reactive', { listens: false }],
   ] as const) {
-    test(`by a hide ${what} when the host hands nothing back`, async ({
-      page,
-    }) => {
-      const field = { label: 'Size', name: 'size', type: 'input/text' }
-      const fields = [TOGGLE, { ...field, defaultValue }]
-      await open(page, '/', fields, { value: { size: 'XL' } })
-      const toggle = page.getByRole('checkbox', { name: /Without size/ })
-      await expect(size(page)).toHaveValue('XL')
-      await toggle.click()
-      await expect(size(page)).toHaveCount(0)
+    for (const [what, defaultValue, shown] of [
+      ['stays out', undefined, ''],
+      ['makes way for the default', 'M', 'M'],
+    ] as const) {
+      test(`by a hide ${what} when the host ${who}`, async ({ page }) => {
+        const field = { label: 'Size', name: 'size', type: 'input/text' }
+        const fields = [TOGGLE, { ...field, defaultValue }]
+        await open(page, route, fields, { host, value: { size: 'XL' } })
+        const toggle = page.getByRole('checkbox', { name: /Without size/ })
+        await expect(size(page)).toHaveValue('XL')
+        await toggle.click()
+        await expect(size(page)).toHaveCount(0)
 
-      await toggle.click()
+        await toggle.click()
 
-      await expect(size(page)).toHaveValue(shown)
-    })
+        await expect(size(page)).toHaveValue(shown)
+      })
+    }
   }
 })

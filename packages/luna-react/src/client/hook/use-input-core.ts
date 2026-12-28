@@ -1,6 +1,7 @@
 import { fieldStateAtom } from '../lib/state-store'
 import { ListPathContext } from '../context/list-path-context'
-import { forgetLists, readHostValue, tellHost } from '../lib/host-value-store'
+import { readHostValue, tellHost } from '../lib/host-value-store'
+import { rowsOf } from '../lib/compose-list-value'
 import { isUnder, omitKey, omitUnder } from '../lib/store-helper'
 import { inputErrorAtom } from '../lib/error-store'
 import {
@@ -8,6 +9,7 @@ import {
   mountedListsAtom,
   pendingListRowsAtom,
   translateRows,
+  type HeldList,
   type MountedList,
 } from '../lib/list-store'
 import {
@@ -36,6 +38,7 @@ import {
   isDateRange,
   isEmpty,
   isInput,
+  isList,
   isMultiple,
   isRows,
   isValidValue,
@@ -48,6 +51,7 @@ import {
   type DataSource,
   type Field,
   type FieldState,
+  type List,
   hasOwn,
   type Schema,
   type Value,
@@ -111,6 +115,19 @@ function isFieldFocused(
     shown !== undefined &&
     document.activeElement?.getAttribute('name') === shown
   )
+}
+
+// The lists under these targets that have rows, a list in a row before the one
+// the row is in: told the other way round, a host that writes a name into the
+// rows it leads to would build them again.
+function listsUnder(
+  lists: Readonly<Record<string, HeldList>>,
+  targets: readonly string[]
+) {
+  return Object.entries(lists)
+    .filter(([key, { items }]) => isUnder(key, targets) && items.length > 0)
+    .sort(([key], [other]) => other.length - key.length)
+    .map(([key, { field }]) => ({ field, key }))
 }
 
 export function useInputCore(
@@ -178,7 +195,7 @@ export function useInputCore(
     placeholder,
   }
 
-  // What a target declared about being hidden, wherever it is declared.
+  // What a target declares, wherever it is declared.
   //
   // Two registries, because a target can be either kind and neither knows
   // about the other: `getField` answers from what `onRegister` fills on the
@@ -190,22 +207,8 @@ export function useInputCore(
   // A target neither registry knows is `undefined`, and every question below
   // then answers the safe way: do not clear. The cost of a wrong `true` is the
   // user's data.
-  function getDeclaration(
-    target: string
-  ): { hidden?: boolean; keepValue?: boolean } | undefined {
-    // Normalized rather than handed back whole, and that is the point of the
-    // branch: a field declares `keepValue` inside `advanced` while a list
-    // publishes it flat, so the two shapes have to be made one here. A field
-    // returned as-is would still satisfy this return type -- every key on it
-    // is optional -- and the flag would read `undefined` for every input
-    // without a word from the compiler. The cost of that silence is the
-    // user's data.
-    const field = props.getField(target)
-    if (field) {
-      return { hidden: field.hidden, keepValue: keepsValue(field) }
-    }
-
-    return store.get(mountedListsAtom)[target]
+  function getDeclaration(target: string): Field | List | undefined {
+    return props.getField(target) ?? store.get(mountedListsAtom)[target]?.field
   }
 
   function getTransform(target: string) {
@@ -224,32 +227,24 @@ export function useInputCore(
     setRuleCause((previous) => ({ ...previous, [name]: cause }))
   }
 
-  // Names a target's new value for the consumer. What writes or clears a
-  // target is a change event of another field, so that is the source it names.
-  //
-  // A target the schema does not know is passed over rather than reported:
-  // there is nothing left to name it by -- the report carries the field's
-  // `type` -- and a key whose field has already gone was cleared by its own
-  // unmount anyway. `translateListPath` is what turns a list's stable id back
-  // into the position the consumer addresses rows by, and forgetting it is the
-  // reason this lives in one place instead of at each call.
-  function reportTarget(target: string, value: unknown, cause: ValueCause) {
-    if (!props.onValueChange) {
-      return
-    }
-
-    const field = props.getField(target)
-    if (field) {
-      const name = translateListPath(target)
-      tellHost(store, [{ field, name, value }])
-      props.onValueChange({
-        cause,
-        name,
-        source: 'event',
-        type: field.type,
-        value,
-      })
-    }
+  // Names a target's new value for the consumer, under the name its record has
+  // it by. What writes or clears a target is a change event of another field, so
+  // that is the source it names. Noted for a consumer that does not listen too:
+  // what a rule took does not come back from it.
+  function reportTarget(
+    field: Field | List,
+    name: string,
+    value: unknown,
+    cause: ValueCause
+  ) {
+    tellHost(store, [{ field, name, value }])
+    props.onValueChange?.({
+      cause,
+      name,
+      source: 'event',
+      type: field.type,
+      value,
+    })
   }
 
   // Writes an auto-filled value to a target and records it as ours, so a later
@@ -275,7 +270,10 @@ export function useInputCore(
     // never learns about the target's new value, so on reload (or any
     // re-render that drops the internal atom in favor of the value
     // prop) the auto-filled data is lost (Bug B).
-    reportTarget(target, value, chain.cause)
+    const field = props.getField(target)
+    if (field) {
+      reportTarget(field, translateListPath(target), value, chain.cause)
+    }
 
     if (!chain.visited.has(target)) {
       getHandles()
@@ -300,6 +298,11 @@ export function useInputCore(
   // has to name what was actually there: a target holding nothing is nothing
   // to announce.
   //
+  // The rows of a list go with their values, and the host is told that too: told
+  // only of the values, it is left with rows that hold nothing, which come back
+  // when the list does. A key whose field has already gone is passed over: its
+  // own unmount cleared it, and there is nothing left to name it by.
+  //
   // Returns the keys it emptied: what those fields asserted about others through
   // their own `state` rules stops holding with them. See `withdrawStates`.
   //
@@ -311,50 +314,56 @@ export function useInputCore(
   // its values back, and an undo stack records that write as a step of its own.
   // A user's change keeps announcing everything it empties: the host may not
   // have caught up with what the form reported a moment ago, and a value it
-  // missed would come back from it.
+  // missed would come back from it. Nobody changed anything when it is the form
+  // opening that set it off, so that one announces nothing.
   function clearTargets(targets: string[], pass: StatePass): string[] {
     const previous = store.get(valueAtom) as Record<string, unknown>
 
     // A target takes everything under it with it. See `isUnder`.
     const cleared = Object.keys(previous).filter((key) => isUnder(key, targets))
+    const lists = {
+      ...store.get(heldListRowsAtom),
+      ...store.get(mountedListsAtom),
+    }
 
     // And the rows of every list it held, which are only worth keeping for as
     // long as their values are: left standing, a list shown again would come
     // back with rows for values that are gone. See `heldListRowsAtom`.
     setHeldListRows((previous) => omitUnder(previous, targets))
+    setValues((previous) => omitUnder(previous, targets))
 
-    setValues((previous) => {
-      return cleared.reduce((next, key) => omitKey(next, key), previous)
-    })
-
-    for (const key of cleared) {
-      if (pass.fromHost && !isValidValue(readHeld(key))) {
-        continue
-      }
-
-      reportTarget(key, undefined, pass.cause)
+    if (pass.cause.source === 'mount') {
+      return cleared
     }
 
-    // A list starts over when it is shown again. See `forgetLists`.
-    const lists = Object.keys(store.get(mountedListsAtom))
-    forgetLists(
-      store,
-      lists.filter((list) => isUnder(list, targets)).map(translateListPath)
-    )
-
+    const isNews = (field: Field | List, name: string) =>
+      !pass.fromHost || holds(field, name)
+    const gone = [
+      ...cleared.map((key) => ({ field: props.getField(key), key })),
+      ...listsUnder(lists, targets),
+    ]
+    for (const { field, key } of gone) {
+      // Named by the lists themselves: the rows can be of one this field is not
+      // in, whose ids `translateListPath` does not know.
+      const name = translateRows(key, lists, 'position')
+      if (field && name && isNews(field, name)) {
+        reportTarget(field, name, undefined, pass.cause)
+      }
+    }
     return cleared
   }
 
-  // What the host holds for a key, under the name its record has it by.
-  function readHeld(key: string): unknown {
-    return readHostValue(store, translateListPath(key)).value
+  // Whether the host holds something under a name: a value or, of a list, rows.
+  function holds(field: Field | List, name: string): boolean {
+    const { value } = readHostValue(store, name)
+    return isList(field) ? rowsOf(value).length > 0 : isValidValue(value)
   }
 
   // Whether the host's record holds a key, empty included. A key named as
   // `undefined` says nothing about it: that is how `withDeclaredFields` names a
   // field the host never stored, and a record read back from JSON leaves it out.
   function carries(key: string): boolean {
-    return readHeld(key) !== undefined
+    return readHostValue(store, translateListPath(key)).value !== undefined
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field
@@ -414,7 +423,7 @@ export function useInputCore(
       }
 
       const declaration = getDeclaration(target)
-      if (declaration?.keepValue === true) {
+      if (declaration && keepsValue(declaration)) {
         return false
       }
 
