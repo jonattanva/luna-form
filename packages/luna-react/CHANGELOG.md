@@ -13,6 +13,9 @@
   back when the host takes the field's value away, as on a reset, and when the
   form starts over. A Yes/No left empty still takes its default. See
   [docs/fields/input.md](docs/fields/input.md#when-the-default-comes-back).
+- **A picker that says with `null` that nothing is picked stays empty too.** One
+  on its `defaultValue` went back to it once cleared, showed it again and sent
+  it, and a `required` one was never found blank.
 - **A field keeps what it holds when the host has nothing new to say.** One with
   `keepValue`, shown again after a hide, went back to its `defaultValue`, or to a
   `value` the host never changed, over what had been typed. `chips` with a

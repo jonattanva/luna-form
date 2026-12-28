@@ -100,13 +100,12 @@ test.describe('What is taken out of a field', { tag: ['@e2e'] }, () => {
     }
   )
 
-  // Audit BUG-ED11: a picker says nothing is picked with `null`, and the default
-  // comes back over what was taken out. The same picker with no default stays
-  // empty. Drop .fail once fixed.
-  test.fail(
-    'stays out of a picker that reports nothing as null',
-    async ({ page }) => {
-      await open(page, '/', [
+  // A picker says with `null` that nothing is picked.
+  for (const route of ['/', '/reactive'] as const) {
+    test(`stays out of a picker that reports nothing as null on ${route}`, async ({
+      page,
+    }) => {
+      await open(page, route, [
         {
           defaultValue: 'America/Bogota',
           label: 'Zone',
@@ -120,14 +119,11 @@ test.describe('What is taken out of a field', { tag: ['@e2e'] }, () => {
       await zone.fill('')
       await zone.press('Tab')
       await page.getByRole('button', { name: 'Submit' }).click()
-      await expect(page.getByText('Form submitted successfully')).toBeVisible()
 
-      const result = page.locator('pre code').first()
-      await expect(result).not.toContainText('America/Bogota', {
-        timeout: 2000,
-      })
-    }
-  )
+      const sent = page.locator('pre code').first()
+      await expect(sent).toContainText('"zone": ""')
+    })
+  }
 
   // Audit BUG-ED4: a field that keeps its value was put away while the host had
   // yet to answer. The host caught up and then took a change back, and the field
