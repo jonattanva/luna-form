@@ -798,7 +798,6 @@ export function useInputCore(
     applyStateEventsRef,
     commonProps,
     entity,
-    hasClickable,
     onBlur,
     onValueChangeRef,
     setTimeoutRef,

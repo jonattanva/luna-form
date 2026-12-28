@@ -44,6 +44,11 @@
   empty change after the form opened, or after the host wrote a value, was taken
   for the control's own answer to that value, and the value stayed. See
   [docs/fields/custom-inputs.md](docs/fields/custom-inputs.md#clearing-a-value-on-a-select-family-type).
+- **What a control repeats as it takes a value in is nobody's change.** One of
+  your own that reports from an effect what it is handed told the host that a
+  person had changed the field, when the value was its `defaultValue` or one that
+  a rule or an agent had written. See
+  [docs/fields/custom-inputs.md](docs/fields/custom-inputs.md#clearing-a-value-on-a-select-family-type).
 - **A field with a `defaultValue` stays empty when a person empties it.** The
   default came back as soon as the text was deleted: the form showed it again,
   never found a `required` field blank, and sent a value the person had taken

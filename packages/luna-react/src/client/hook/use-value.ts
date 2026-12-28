@@ -224,10 +224,14 @@ export function useValue(field: Field) {
 
     // A row that moved holds what its list put in it, and reads another entry.
     const isMoved = seen !== null && seen.path !== path
-    const isNews = word !== seen?.word && !isMoved
+    // The effects of the control run before this one, and it can correct in them
+    // what it was drawn with: that is newer than what the host said.
+    const held = store.get(entryAtom)
+    const isCorrected = held !== undefined && !deepEqual(held, value)
+    const isNews = word !== seen?.word && !isMoved && !isCorrected
     const taken = takeFromHost(readEntry(), {
       defaultValue,
-      held: store.get(entryAtom),
+      held,
       isNews,
       seen,
     })
@@ -240,12 +244,13 @@ export function useValue(field: Field) {
     onWord()
   }, [field.defaultValue, path, word])
 
+  // Whether the control may be saying again what it was handed, rather than
+  // somebody choosing it: as it takes a value in, and in the first change after
+  // one of the host's.
   const shouldSkipOnChange = useCallback(() => {
-    if (skipNextOnChangeRef.current) {
-      skipNextOnChangeRef.current = false
-      return true
-    }
-    return false
+    const isAnswer = isTakingRef.current || skipNextOnChangeRef.current
+    skipNextOnChangeRef.current = false
+    return isAnswer
   }, [])
 
   // Read once, from the effect after this hook's own: the field re-runs its

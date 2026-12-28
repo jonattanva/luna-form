@@ -69,7 +69,6 @@ export function InputBase(
     applyStateEventsRef,
     commonProps,
     entity,
-    hasClickable,
     onBlur,
     onValueChangeRef,
     setTimeoutRef,
@@ -139,7 +138,6 @@ export function InputBase(
         shouldSkipChange({
           field: props.field,
           shouldSkipOnChange: apply ? isNoEcho : shouldSkipOnChange,
-          hasClickable,
           inputValue,
           isTakingValue,
           valueRef,
@@ -212,7 +210,6 @@ export function InputBase(
       dispatchChange,
       entity,
       getValue,
-      hasClickable,
       isTakingValue,
       locked,
       markReplayed,

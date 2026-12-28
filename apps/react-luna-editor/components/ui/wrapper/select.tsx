@@ -50,17 +50,18 @@ const PLANS = [
 ]
 
 /**
- * A select with options of its own that reports an empty change when it is
- * handed a value that is none of them, as one built over a hidden native select
- * can do. Nobody chose that change, and the form has to tell.
+ * A select with options of its own that reports every value it is handed, as one
+ * built over a hidden native select can do: an empty one when it is none of its
+ * options. Nobody chose that change, and the form has to tell.
  */
 export function PlanSelect(
   props: ComponentProps<typeof Select> & { value?: string }
 ) {
   const { onChange, value } = props
   const answer = useEffectEvent(() => {
-    if (value && !PLANS.some((plan) => plan.value === value)) {
-      reportValue(onChange)('')
+    if (value) {
+      const isKnown = PLANS.some((plan) => plan.value === value)
+      reportValue(onChange)(isKnown ? value : '')
     }
   })
 

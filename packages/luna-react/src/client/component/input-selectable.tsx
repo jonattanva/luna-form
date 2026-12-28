@@ -27,16 +27,12 @@ export const InputSelectable = createInput({
   shouldSkipChange: ({
     field,
     shouldSkipOnChange,
-    hasClickable,
     inputValue,
     isTakingValue,
     valueRef,
   }) => {
     if (isEmptySelectChange(field, inputValue)) {
       return true
-    }
-    if (hasClickable) {
-      return false
     }
 
     // The empty *scalar* a control answers a value with as it takes it in; after
