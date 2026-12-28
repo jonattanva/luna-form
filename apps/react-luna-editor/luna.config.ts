@@ -8,7 +8,7 @@ import { Expression } from './components/ui/wrapper/expression'
 import { Input } from './components/ui/input'
 import { Radio } from './components/ui/wrapper/radio'
 import { Resource } from './components/ui/wrapper/resource'
-import { Select } from './components/ui/wrapper/select'
+import { PlanSelect, Select } from './components/ui/wrapper/select'
 import { Switch } from './components/ui/wrapper/switch'
 import { Textarea } from './components/ui/textarea'
 import {
@@ -53,6 +53,9 @@ export default defineConfig({
     defineCustomInput('rating', Input, {
       agent: { schema: { maximum: 5, minimum: 1, type: 'integer' } },
     }),
+
+    // A type of the editor's own that answers a value with a change.
+    defineCustomInput('plan', PlanSelect),
 
     // A type of the editor's own that no agent writes, in any form.
     defineCustomInput('secret', Input, { agent: false }),

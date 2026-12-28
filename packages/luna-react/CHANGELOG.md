@@ -37,6 +37,10 @@
   list, a field hidden on opening was reported gone, as if somebody had cleared
   it. See
   [docs/events/change.md](docs/events/change.md#what-clearing-a-hidden-target-means).
+- **A control under a type of your own is cleared the first time.** The first
+  empty change after the form opened, or after the host wrote a value, was taken
+  for the control's own answer to that value, and the value stayed. See
+  [docs/fields/custom-inputs.md](docs/fields/custom-inputs.md#clearing-a-value-on-a-select-family-type).
 - **A field with a `defaultValue` stays empty when a person empties it.** The
   default came back as soon as the text was deleted: the form showed it again,
   never found a `required` field blank, and sent a value the person had taken

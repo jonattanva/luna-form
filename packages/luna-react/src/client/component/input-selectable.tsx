@@ -29,17 +29,26 @@ export const InputSelectable = createInput({
     shouldSkipOnChange,
     hasClickable,
     inputValue,
+    isTakingValue,
     valueRef,
-  }) =>
-    isEmptySelectChange(field, inputValue) ||
-    (!hasClickable &&
-      shouldSkipOnChange() &&
-      // `!inputValue` catches the empty *scalar* a control echoes back right
-      // after a programmatic write. An array is always truthy and falls
-      // through to `deepEqual`, which is the right test for it anyway: an
-      // emptied chips field is only an echo when what it held was already
-      // empty, and `deepEqual([], [])` says so.
-      (!inputValue || deepEqual(inputValue, valueRef.current))),
+  }) => {
+    if (isEmptySelectChange(field, inputValue)) {
+      return true
+    }
+    if (hasClickable) {
+      return false
+    }
+
+    // The empty *scalar* a control answers a value with as it takes it in; after
+    // that, it is somebody clearing the field. An array is always truthy and
+    // falls to `deepEqual`, which is the right test for it anyway: an emptied
+    // chips field is only an echo when what it held was already empty, and
+    // `deepEqual([], [])` says so.
+    const isAnswer = !inputValue && isTakingValue()
+    const isEcho =
+      shouldSkipOnChange() && deepEqual(inputValue, valueRef.current)
+    return isAnswer || isEcho
+  },
 
   dispatchChange: ({ data, entity, inputValue, run }) => {
     run(getEntity(inputValue, data, entity))

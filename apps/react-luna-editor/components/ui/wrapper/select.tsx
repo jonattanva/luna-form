@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { reportValue, splitAria } from '@/lib/utils'
+import { useEffect, useEffectEvent, type ComponentProps } from 'react'
 
 export function Select({
   id,
@@ -41,4 +42,31 @@ export function Select({
       </SelectContent>
     </Component>
   )
+}
+
+const PLANS = [
+  { label: 'Basic', value: 'basic' },
+  { label: 'Pro', value: 'pro' },
+]
+
+/**
+ * A select with options of its own that reports an empty change when it is
+ * handed a value that is none of them, as one built over a hidden native select
+ * can do. Nobody chose that change, and the form has to tell.
+ */
+export function PlanSelect(
+  props: ComponentProps<typeof Select> & { value?: string }
+) {
+  const { onChange, value } = props
+  const answer = useEffectEvent(() => {
+    if (value && !PLANS.some((plan) => plan.value === value)) {
+      reportValue(onChange)('')
+    }
+  })
+
+  useEffect(() => {
+    answer()
+  }, [value])
+
+  return <Select {...props} options={PLANS} />
 }

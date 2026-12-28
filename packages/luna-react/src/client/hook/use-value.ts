@@ -14,6 +14,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -171,6 +172,21 @@ export function useValue(field: Field) {
   )
   const value = useAtomValue(shownAtom)
 
+  // Whether the control has yet to take in the value it is given: from the
+  // commit that gives it one until its own effects have run, which is before
+  // the second of these.
+  const isTakingRef = useRef(true)
+  useLayoutEffect(
+    () => () => {
+      isTakingRef.current = true
+    },
+    [value]
+  )
+  useEffect(() => {
+    isTakingRef.current = false
+  }, [value])
+  const isTakingValue = useCallback(() => isTakingRef.current, [])
+
   const applyValue = useEffectEvent((rawValue: unknown, silent = false) => {
     // The host's value and a `defaultValue` come in by the same door as
     // everything else a field holds: a date as `yyyy-MM-dd`. See `holdValue`.
@@ -246,6 +262,7 @@ export function useValue(field: Field) {
   // speaks does not subscribe to it a second time.
   return {
     hostWord: word,
+    isTakingValue,
     setValue,
     shouldSkipOnChange,
     shownAtom,
