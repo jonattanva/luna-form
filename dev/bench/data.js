@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798496795591,
+  "lastUpdate": 1798496830351,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan Velasquez",
-            "username": "jonattanva"
-          },
-          "distinct": true,
-          "id": "8f5bda714428aad7dc8211ddcbd35343e6afe6cd",
-          "message": "upgrade dependencies",
-          "timestamp": "2026-10-30T19:57:51-05:00",
-          "tree_id": "ceb5b2dcf854372bf57b622b8bc89214d84986d1",
-          "url": "https://github.com/jonattanva/luna-form/commit/8f5bda714428aad7dc8211ddcbd35343e6afe6cd"
-        },
-        "date": 1793408328996,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 36.3,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 13.3,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan",
             "username": "jonattanva"
           },
@@ -9036,6 +9002,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 39.5,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "26426d1b5b6e729864a94bb7d89719aa43a77dfb",
+          "message": "Merge pull request #236 from jonattanva/claude/emptied-default\n\nfix(react): keep what a person deletes deleted",
+          "timestamp": "2026-12-28T17:25:41-05:00",
+          "tree_id": "16dfa49e47b0666dfb14c91247ce02882aad0a12",
+          "url": "https://github.com/jonattanva/luna-form/commit/26426d1b5b6e729864a94bb7d89719aa43a77dfb"
+        },
+        "date": 1798496830293,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 71.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 17.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 63.6,
             "unit": "ms"
           }
         ]
