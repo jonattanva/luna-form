@@ -9,7 +9,6 @@ import {
   type Localization,
 } from '@luna-form/core'
 import { FieldPreviewItem } from './field-preview-item'
-import { resolveValue } from '../../lib/resolve-value'
 import { useLiveItemValue } from '../../hook/use-live-item-value'
 import { useMemo } from 'react'
 import type { Fields, PreviewItem } from '@luna-form/core'
@@ -22,7 +21,6 @@ type Entry =
       dateFormat?: DateFormat
       key: string
       previewName: string
-      initialValue: unknown
       options?: Array<Option | string>
     }
 
@@ -51,7 +49,6 @@ type PreviewProps = Readonly<{
   localization?: Localization
   name: string
   previews: PreviewItem | PreviewItem[]
-  value?: Record<string, unknown> | unknown[] | null
 }>
 
 export function FieldPreview(props: PreviewProps) {
@@ -65,8 +62,8 @@ export function FieldPreview(props: PreviewProps) {
 
   // A condition is the only thing in a preview that has to follow what the user
   // types, and only then does anything here read the form's values. Without one
-  // a preview is what the form was given plus the value of each field it names,
-  // and every one of those is a subscription of its own, by name.
+  // a preview is the value of each field it names, and every one of those is a
+  // subscription of its own, by name.
   if (items.some((item) => item.when !== undefined)) {
     return <LivePreview items={items} {...props} />
   }
@@ -83,7 +80,7 @@ function LivePreview(
     () => props.items.map((item) => item.when),
     [props.items]
   )
-  const itemValue = useLiveItemValue(props.name, conditions, props.value)
+  const itemValue = useLiveItemValue(props.name, conditions)
   return <PreviewEntries itemValue={itemValue} {...props} />
 }
 
@@ -95,7 +92,6 @@ function PreviewEntries({
   label = 'Preview',
   localization,
   name,
-  value,
 }: PreviewProps &
   Readonly<{ items: NormalizedPreview[]; itemValue: unknown }>) {
   const fieldLookup = useMemo(
@@ -129,10 +125,6 @@ function PreviewEntries({
         continue
       }
 
-      const previewName = `${parentRow}.${item.field}`
-      const initialValue =
-        value != null ? resolveValue(previewName, value) : undefined
-
       const childField =
         item.scope === 'parent' ? undefined : fieldLookup?.[item.field]
       const options = childField
@@ -142,13 +134,12 @@ function PreviewEntries({
       result.push({
         dateFormat: dateFormatOf(childField),
         key: `${index}:${item.field}`,
-        initialValue,
         options,
-        previewName,
+        previewName: `${parentRow}.${item.field}`,
       })
     }
     return result
-  }, [items, itemValue, localization, name, value, fieldLookup])
+  }, [items, itemValue, localization, name, fieldLookup])
 
   if (visibleItems.length === 0) {
     return null
@@ -163,7 +154,6 @@ function PreviewEntries({
         <FieldPreviewItem
           className={className}
           dateFormat={'dateFormat' in item ? item.dateFormat : undefined}
-          initialValue={'initialValue' in item ? item.initialValue : undefined}
           key={item.key}
           lang={localization?.lang}
           name={'previewName' in item ? item.previewName : undefined}

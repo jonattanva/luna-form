@@ -12,9 +12,8 @@ import {
   normalizeListRows,
   type Field,
   type List,
-  type Nullable,
 } from '@luna-form/core'
-import { useAtom, useSetAtom, useStore } from 'jotai'
+import { atom, useAtom, useSetAtom, useStore } from 'jotai'
 import {
   use,
   useCallback,
@@ -34,6 +33,8 @@ import {
 } from '../lib/compose-list-value'
 import {
   ListPathContext,
+  ReadHandedContext,
+  type ReadHanded,
   type TranslateListPath,
 } from '../context/list-path-context'
 import {
@@ -45,6 +46,7 @@ import {
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
 import {
+  getHostValue,
   hostEntryAtom,
   NO_WORD,
   readHostEntry,
@@ -53,11 +55,12 @@ import {
   type HeldHostValue,
 } from '../lib/host-value-store'
 import { isEchoOf, isSameRows } from '../lib/late-echo'
+import { resolveValue } from '../lib/resolve-value'
 import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
 import { useLatest } from './use-latest'
 import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
-import { omitUnder } from '../lib/store-helper'
+import { isUnder, omitUnder } from '../lib/store-helper'
 import type {
   RuleChain,
   ValueCause,
@@ -90,6 +93,8 @@ function assignedValue(leaf: Field | List, given: unknown, held: unknown) {
 // them back.
 const MAX_PAST = 64
 
+const NO_ITEMS: readonly number[] = []
+
 // The name of what a row of `list` holds, with the row's position in `items`
 // instead of its id. Any other name comes back as it is.
 function placeRow(name: string, list: string, items: readonly number[]) {
@@ -104,7 +109,6 @@ function placeRow(name: string, list: string, items: readonly number[]) {
 
 export function useFieldList(
   field: List,
-  value?: Nullable<Record<string, unknown>>,
   onValueChange?: (input: ValueChange) => void
 ) {
   const { min, max } = getListBounds(field)
@@ -130,20 +134,14 @@ export function useFieldList(
     return Array.isArray(value) && !resumed ? value.slice(0, max) : []
   })
 
-  const [items, setItems] = useState<number[]>(
-    () => resumed ?? getInitialList(field, { [field.name]: opened })
+  // The rows, by their stable ids. An atom rather than state, so what runs after
+  // a commit -- the handlers that add and remove, the Effect Event that applies
+  // an assignment, the hand-off on the way out -- reads the ones there are
+  // without depending on them.
+  const [itemsAtom] = useState(() =>
+    atom<number[]>(resumed ?? getInitialList(field, { [field.name]: opened }))
   )
-
-  // The rows the last commit left, written from a layout effect rather than
-  // while rendering: a render React throws away never becomes this list's idea
-  // of what it is holding. See `useLatest`.
-  //
-  // Everything that reads it runs after that commit -- the handlers that add
-  // and remove, the Effect Event that applies an assignment, and the hand-off
-  // on the way out. That last one is why the mirror exists at all: it must read
-  // the rows without depending on them, or its effect would run on every row
-  // added instead of only on the way out.
-  const itemsRef = useLatest(items)
+  const [items, setItems] = useAtom(itemsAtom)
 
   // After the last id handed out, not after the row count: a list that resumes
   // can hold ids with gaps where rows were removed, and a new row given one of
@@ -159,13 +157,6 @@ export function useFieldList(
   // `handleRemove` keep their identity while still reporting to whoever is
   // listening now.
   const onValueChangeRef = useLatest(onValueChange)
-
-  // What the header of every row starts from: the value the list was mounted
-  // with, whose rows are still where the ids say. It keeps its identity for the
-  // life of the list, where the live prop is a new object on every keystroke of
-  // a controlled host, and that is what lets a row hold still. State rather than
-  // a ref, because the rows read it while rendering.
-  const [initialValue] = useState(resumed ? undefined : value)
 
   // A row's leaves, columns walked through, computed once per field. Kept as
   // the definitions rather than only the names because assigning has to tell a
@@ -202,6 +193,64 @@ export function useFieldList(
   // again, rows that had not moved included.
   const translatePathRef = useLatest(translatePath)
 
+  // The rows the host's record has, by position. Not known while the host is yet
+  // to answer which there are.
+  const hostItemsAtom = useMemo(
+    () =>
+      atom((get) => {
+        const isAnswered = get(hostEntryAtom(store, hostName)) !== NO_WORD
+        return isAnswered ? get(itemsAtom) : NO_ITEMS
+      }),
+    [hostName, itemsAtom, store]
+  )
+
+  // What the host handed for a name in these rows, for their headers to show
+  // while the form holds nothing under it.
+  //
+  // A field's is only in the host's record until `seedRows` puts it in the form.
+  // Not after that: a rule that hides the field takes its value out of the form,
+  // and the record can go on holding it.
+  //
+  // What a row carries besides its fields never reaches the form. It is what the
+  // host says now or, once the host lost it, what it said as the list opened:
+  // the rows a list reports hold their fields and nothing else.
+  const [isSeededAtom] = useState(() => atom(resumed !== undefined))
+  const readAbove = use(ReadHandedContext)
+  const readHanded = useCallback<ReadHanded>(
+    (get, name) => {
+      if (!isUnder(name, [field.name])) {
+        return readAbove(get, name)
+      }
+
+      const path = name.slice(field.name.length + 1)
+      const [id, ...rest] = path.split('.')
+      const isField = isUnder(
+        path,
+        leafNames.map((leaf) => `${id}.${leaf}`)
+      )
+      if (isField && get(isSeededAtom)) {
+        return undefined
+      }
+
+      const at = get(hostItemsAtom).indexOf(Number(id))
+      const handed =
+        at !== -1
+          ? getHostValue(get, store, [hostName, at, ...rest].join('.'))
+          : undefined
+      return handed?.found ? handed.value : resolveValue(path, opened)
+    },
+    [
+      field.name,
+      hostItemsAtom,
+      hostName,
+      isSeededAtom,
+      leafNames,
+      opened,
+      readAbove,
+      store,
+    ]
+  )
+
   const computeListValue = useCallback(
     (currentItems: readonly number[], values: Record<string, unknown>) => {
       // Where a leaf's value comes from, and why it is looked for in that
@@ -230,7 +279,7 @@ export function useFieldList(
   // for the rows the list opens with: again after a removal, or after somebody
   // clears a field, it would bring back what the host still holds.
   const seedRows = useEffectEvent(() => {
-    if (resumed) {
+    if (store.get(isSeededAtom)) {
       return
     }
 
@@ -255,6 +304,7 @@ export function useFieldList(
     if (changed) {
       setValues(next)
     }
+    store.set(isSeededAtom, true)
   })
 
   useEffect(() => {
@@ -281,10 +331,13 @@ export function useFieldList(
   // the ones it had, as an undo does, brings back the same rows.
   const pastRef = useRef<Rows[]>([])
 
-  const placeRows = useCallback((previous: Rows, next: Rows) => {
-    pastRef.current = [previous, ...pastRef.current].slice(0, MAX_PAST)
-    setItems(next.items)
-  }, [])
+  const placeRows = useCallback(
+    (previous: Rows, next: Rows) => {
+      pastRef.current = [previous, ...pastRef.current].slice(0, MAX_PAST)
+      setItems(next.items)
+    },
+    [setItems]
+  )
 
   // Reports what the rows hold from now on. The array says it of every field in
   // them, and `isReported` which are reported on their own too, by the name a
@@ -320,14 +373,15 @@ export function useFieldList(
   )
 
   const addItem = useCallback(() => {
-    if (itemsRef.current.length >= max) {
+    const items = store.get(itemsAtom)
+    if (items.length >= max) {
       return
     }
 
     const id = nextId.current++
     const previous = {
-      items: itemsRef.current,
-      rows: computeListValue(itemsRef.current, store.get(valueAtom)),
+      items,
+      rows: computeListValue(items, store.get(valueAtom)),
     }
     const row = Object.fromEntries(leafNames.map((name) => [name, undefined]))
     const next = {
@@ -347,7 +401,7 @@ export function useFieldList(
   }, [
     computeListValue,
     field.name,
-    itemsRef,
+    itemsAtom,
     leafNames,
     max,
     noteRowCause,
@@ -360,7 +414,8 @@ export function useFieldList(
 
   const handleRemove = useCallback(
     (index: number) => {
-      if (itemsRef.current.length <= min) {
+      const items = store.get(itemsAtom)
+      if (items.length <= min) {
         return
       }
 
@@ -368,11 +423,11 @@ export function useFieldList(
       // of every list inside it, which are keys further down its name and ids
       // held under it. Leaving those would keep them for the life of the form.
       // See `isUnder`.
-      const row = `${field.name}.${itemsRef.current[index]}`
+      const row = `${field.name}.${items[index]}`
       const currentValues = store.get(valueAtom)
       const previous = {
-        items: itemsRef.current,
-        rows: computeListValue(itemsRef.current, currentValues),
+        items,
+        rows: computeListValue(items, currentValues),
       }
       const isKept = (_: unknown, at: number) => at !== index
       const next = {
@@ -389,7 +444,7 @@ export function useFieldList(
     [
       computeListValue,
       field.name,
-      itemsRef,
+      itemsAtom,
       min,
       placeRows,
       reportRows,
@@ -447,13 +502,13 @@ export function useFieldList(
       if (hasOwn(store.get(heldListRowsAtom), field.name)) {
         setValues({
           ...values,
-          [field.name]: computeListValue(itemsRef.current, values),
+          [field.name]: computeListValue(store.get(itemsAtom), values),
         })
       }
 
       reportMounted(undefined)
     },
-    [computeListValue, field.name, itemsRef, reportMounted, setValues, store]
+    [computeListValue, field.name, itemsAtom, reportMounted, setValues, store]
   )
 
   const [pendingRows, reportPendingRows] = useAtom(
@@ -498,9 +553,10 @@ export function useFieldList(
     // past the row into the lists the row holds.
     const assigned = normalizeListRows(field, rows)
     const currentValues = store.get(valueAtom)
+    const items = store.get(itemsAtom)
     const previous = {
-      items: itemsRef.current,
-      rows: computeListValue(itemsRef.current, currentValues),
+      items,
+      rows: computeListValue(items, currentValues),
     }
 
     // Assigning what is already there is not a change. Every other write path
@@ -659,7 +715,7 @@ export function useFieldList(
     const { found, value } = readHostEntry(word.value)
     const rows = rowsOf(value)
     const count = clampRowCount(rows.length, { min, max })
-    if (isNews && found && count !== itemsRef.current.length) {
+    if (isNews && found && count !== store.get(itemsAtom).length) {
       applyRows({ rows })
     }
   })
@@ -688,6 +744,6 @@ export function useFieldList(
     canRemove,
     max,
     translatePath,
-    initialValue,
+    readHanded,
   ] as const
 }

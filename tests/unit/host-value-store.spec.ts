@@ -107,7 +107,7 @@ describe('host value store', () => {
 
   // Taking a row out and adding one leaves as many: the answers look the same
   // in the list, and not in what its rows hold.
-  test('says nothing while the host answers rows removed and added, one by one', () => {
+  test('says which rows the host has once it has answered them all, one by one', () => {
     const store = createStore()
     store.set(hostValueAtom, { pets: [DOG, CAT] })
     const said = listen(store, ['pets', 'pets.0.kind', 'pets.1.kind'])
@@ -117,10 +117,13 @@ describe('host value store', () => {
     tellAddition(store, [{}, {}])
     said.length = 0
 
-    for (const pets of [[CAT], [CAT, {}], [{}], [{}, {}]]) {
+    for (const pets of [[CAT], [CAT, {}], [{}]]) {
       store.set(hostValueAtom, { pets: pets.map((row) => ({ ...row })) })
       expect(said).toEqual([])
     }
+
+    store.set(hostValueAtom, { pets: [{}, {}] })
+    expect(said).toEqual([['pets', { value: [{}, {}] }]])
 
     store.set(hostValueAtom, { pets: [CAT, {}] })
     expect(said).toContainEqual(['pets.0.kind', { value: 'cat' }])
@@ -134,7 +137,7 @@ describe('host value store', () => {
     tellAddition(store, [CAT, {}])
     said.length = 0
     store.set(hostValueAtom, { pets: [{ ...CAT }, {}] })
-    expect(said).toEqual([])
+    expect(said).toEqual([['pets', { value: [CAT, {}] }]])
 
     store.set(hostValueAtom, { pets: [{ ...CAT }] })
     expect(said).toContainEqual(['pets', { value: [CAT] }])
@@ -142,7 +145,7 @@ describe('host value store', () => {
 
   // The list is answered before the name in its row, which still holds what the
   // row that is gone had.
-  test('says nothing while a host that keeps every name apart answers a removal', () => {
+  test('says nothing of a row while a host that keeps every name apart answers a removal', () => {
     const store = createStore()
     const [before, after] = [[DOG, CAT], [CAT]]
     const names = { 'pets.0.kind': 'dog', 'pets.1.kind': 'cat' }
@@ -155,7 +158,7 @@ describe('host value store', () => {
     store.set(hostValueAtom, { ...gone, pets: before })
     store.set(hostValueAtom, { ...gone, pets: after })
     store.set(hostValueAtom, { ...gone, 'pets.0.kind': 'cat', pets: after })
-    expect(said).toEqual([])
+    expect(said).toEqual([['pets', { value: after }]])
   })
 
   // A list that takes its rows from the host has the last word on what they

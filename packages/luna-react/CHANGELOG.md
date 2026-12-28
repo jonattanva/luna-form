@@ -19,6 +19,12 @@
   `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
   the rule writes is no longer reported. See
   [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
+- **The header of a row shows what the row holds now.** It went on showing the
+  text the form opened with after a rule had hidden the field or the host had
+  taken the value away, and in a list with a `max`, a row added could show the
+  text of one the list had no room for. What the host keeps in a row beside its
+  fields is followed too, where it stayed as the form opened. See
+  [docs/fields/list.md](docs/fields/list.md#collapsed-previews-preview-object).
 - **A list a rule hides goes from the host whole.** Only the values in its rows
   were reported gone, so the host was left with as many blank rows, which came
   back with the list and went out each time a row was added around it. After one

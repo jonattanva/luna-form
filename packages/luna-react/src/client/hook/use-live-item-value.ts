@@ -1,8 +1,8 @@
 import { atom, useAtomValue, useStore } from 'jotai'
-import { isObject, isString, VALUE, type PreviewItem } from '@luna-form/core'
-import { resolveValue } from '../lib/resolve-value'
-import { useMemo } from 'react'
-import { valueEntryAtom } from '../lib/value-store'
+import { isString, VALUE, type PreviewItem } from '@luna-form/core'
+import { ReadHandedContext } from '../context/list-path-context'
+import { readShown } from './use-resolved-value'
+import { use, useMemo } from 'react'
 
 type When = Exclude<PreviewItem, string>['when']
 
@@ -19,9 +19,8 @@ function readPaths(when: When): string[] {
 }
 
 /**
- * What a row holds right now under the paths its conditions read: the form's
- * own state over the initial value tree, for a `when` that has to follow what
- * the user types.
+ * What a row holds right now under the paths its conditions read, for a `when`
+ * that has to follow what the user types.
  *
  * Subscribed to the entries of those paths and nothing else. The row used to
  * pick its keys out of the record every field writes into, on every write, so
@@ -34,40 +33,29 @@ function readPaths(when: When): string[] {
  */
 export function useLiveItemValue(
   name: string,
-  conditions: readonly When[],
-  initialValue?: Record<string, unknown> | unknown[] | null
-): unknown {
+  conditions: readonly When[]
+): Record<string, unknown> {
+  const readHanded = use(ReadHandedContext)
   const store = useStore()
 
   // Made again only with the conditions, which the caller keeps from render to
   // render.
   const rowAtom = useMemo(() => {
     const paths = new Set(conditions.flatMap(readPaths))
-    const entries = [...paths].map(
-      (path) => [path, valueEntryAtom(store, `${name}.${path}`)] as const
-    )
     return atom((get) => {
+      // A path that holds nothing is left out: an operator reads one that is
+      // not there as none, and one that is there with nothing in it as no
+      // number at all.
       const row: Record<string, unknown> = {}
-      for (const [path, entry] of entries) {
-        const value = get(entry)
+      for (const path of paths) {
+        const value = readShown(get, store, readHanded, `${name}.${path}`)
         if (value !== undefined) {
           row[path] = value
         }
       }
       return row
     })
-  }, [conditions, name, store])
-  const live = useAtomValue(rowAtom)
+  }, [conditions, name, readHanded, store])
 
-  return useMemo(() => {
-    const initial = initialValue ? resolveValue(name, initialValue) : undefined
-
-    if (Object.keys(live).length === 0) {
-      return initial
-    }
-
-    return isObject(initial)
-      ? { ...(initial as Record<string, unknown>), ...live }
-      : live
-  }, [live, name, initialValue])
+  return useAtomValue(rowAtom)
 }

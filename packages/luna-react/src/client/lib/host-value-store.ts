@@ -259,6 +259,9 @@ function hold(
 
 // Reads what the host now hands for each name it was told of, and returns the
 // ones it is answering. A list and what is in its rows are read together.
+//
+// A list is left out once it has answered it all, and says so: from then on the
+// host has its rows where the form does.
 function hearAnswers(
   told: Map<string, Told>,
   read: (name: string) => HostEntry
@@ -274,10 +277,12 @@ function hearAnswers(
 
     for (const report of reports) {
       const left = hear(report.told, report.handed, since)
-      if (left) {
+      const isBehind = left !== undefined && left.known.length > 1
+      const isFieldAnswer = left !== undefined && !isList(left.field)
+      if (isBehind || isFieldAnswer) {
         answers.add(report.name)
       }
-      if (left && left.known.length > 1) {
+      if (isBehind) {
         told.set(report.name, left)
       } else {
         told.delete(report.name)

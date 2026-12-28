@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { Getter } from 'jotai'
 
 export type TranslateListPath = (name: string) => string
 
@@ -8,3 +9,13 @@ export type TranslateListPath = (name: string) => string
 const identity: TranslateListPath = (name) => name
 
 export const ListPathContext = createContext<TranslateListPath>(identity)
+
+/**
+ * What the host handed for a name the header of a row shows, while the form
+ * holds nothing under it. The list the name is in answers. See `useFieldList`.
+ */
+export type ReadHanded = (get: Getter, name: string) => unknown
+
+const nothingHanded: ReadHanded = () => undefined
+
+export const ReadHandedContext = createContext<ReadHanded>(nothingHanded)

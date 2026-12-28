@@ -236,7 +236,6 @@ export function FormContent<
               localization={localization}
               onValueChange={onValueChange}
               style={props.config.style}
-              value={props.value}
             >
               {renderInput}
             </Slot>
