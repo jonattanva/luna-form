@@ -387,7 +387,42 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(page.locator('pre code')).toContainText('"mon"')
   })
 
-  test('puts a defaultValue back on a reset after the field was emptied', async ({
+  // What brings the default back is the host taking away the blank it stored.
+  for (const [stored, blank] of [
+    ['an empty text', undefined],
+    ['null', 'null'],
+  ] as const) {
+    test(`puts a defaultValue back on a reset after the host stored the clear as ${stored}`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        form(
+          [
+            {
+              defaultValue: 'x',
+              label: 'Label',
+              name: 'label',
+              type: 'input/text',
+            },
+          ],
+          { blank }
+        )
+      )
+      const input = page.locator('input[name="label"]')
+      await expect(input).toHaveValue('x')
+
+      await input.fill('')
+      await echoAll(page)
+      await expect(input).toHaveValue('')
+
+      await page.getByRole('button', { name: 'Reset values' }).click()
+      await expect(input).toHaveValue('x')
+    })
+  }
+
+  // As a page that shows what its server handed back once the record was saved.
+  test('leaves a field with a default empty when the host stores the clear another way', async ({
     page,
   }) => {
     await open(
@@ -402,14 +437,11 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
       ])
     )
     const input = page.locator('input[name="label"]')
-    await expect(input).toHaveValue('x')
-
     await input.fill('')
     await echoAll(page)
-    await expect(input).toHaveValue('')
 
-    await page.getByRole('button', { name: 'Reset values' }).click()
-    await expect(input).toHaveValue('x')
+    await write(page, { label: null })
+    await expect(input).toHaveValue('')
   })
 
   for (const nested of [false, true]) {

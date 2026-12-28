@@ -449,6 +449,12 @@ test.describe('Field defaultValue', { tag: ['@e2e'] }, () => {
       value: { alias: 'Ana' },
       what: "what was typed over the host's value",
     },
+    {
+      extra: { defaultValue: 'John' },
+      typed: 'John',
+      value: { alias: 'Ana' },
+      what: "the default typed over the host's value",
+    },
   ]) {
     test(`should not replace ${what} when a kept field is shown again`, async ({
       page,
@@ -481,8 +487,9 @@ test.describe('Field defaultValue', { tag: ['@e2e'] }, () => {
           type: 'input/text',
         }
       )
-      await inject(page, JSON.stringify({ ...form, value }))
-      await page.goto('')
+      const host = { listens: false }
+      await inject(page, JSON.stringify({ ...form, host, value }))
+      await page.goto('/reactive')
       const alias = page.locator('input[name="alias"]')
       await expect(alias).toHaveValue('Ana')
       await alias.fill(typed)
