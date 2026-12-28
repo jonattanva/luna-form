@@ -70,6 +70,8 @@ The rows below a removed one move up, and so do the names their fields are repor
 
 A host that passes the form's `value` can change how many rows a list holds: an undo that takes back a row added, or puts back one removed. The list takes the host's rows the way a `value` event assigns them, matched by position, and does not report them back through `onValueChange`, since the host already holds them. What each row holds its fields follow on their own, so a list only redraws when the number of rows changes. A field somebody emptied stays empty in a row that was there before, and starts from its `defaultValue` in one that comes back with nothing for it.
 
+A host that keeps each report under its own name, as `{ ...values, [name]: value }` does, has a row's field in two places: in the list, and under `items.0.key`. Writing the list alone is enough to change how many rows there are, and each field shows what its row holds. With as many rows as before, a field that has been reported follows its own name, so write that too.
+
 The number of rows is read against the echo rule fields use, in [A host that hands values back late](../setup.md#a-host-that-hands-values-back-late): a count the list reported and the host has not handed back yet is the host catching up, and does not take away a row just added.
 
 ---

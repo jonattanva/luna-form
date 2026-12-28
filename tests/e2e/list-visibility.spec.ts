@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { inject } from './support/inject'
+import { captureValueChanges, lastEventFor } from './support/value-changes'
 
 const getSelect = (page: Page, label: string) => {
   return page
@@ -7,6 +8,56 @@ const getSelect = (page: Page, label: string) => {
     .filter({ hasText: label })
     .getByRole('combobox')
     .first()
+}
+
+const LABEL = { label: 'Label', name: 'label', type: 'input/text' }
+const SIZE = {
+  defaultValue: 'M',
+  label: 'Size',
+  name: 'size',
+  type: 'input/text',
+}
+
+// A checkbox that takes `target` off the screen while it is ticked.
+const without = (target: string, label = 'Without it') => ({
+  event: {
+    change: [{ action: 'state', state: { hidden: true }, target, when: true }],
+  },
+  label,
+  name: 'without',
+  type: 'checkbox',
+})
+
+const list = (name: string, fields: readonly object[]) => ({
+  fields,
+  label: 'Items',
+  name,
+  type: 'list',
+})
+
+const values = (page: Page) => page.locator('form input[name^="items."]')
+
+const tag = (page: Page, name: string) =>
+  page.locator(`input[name="items.0.tags.0.${name}"]`)
+
+// Writes as the host, by code, over what it holds.
+async function write(page: Page, values: Record<string, unknown>) {
+  await page.evaluate((written) => {
+    const { __lunaWrite: write } = window as Window & {
+      __lunaWrite?: (values: Record<string, unknown>) => void
+    }
+    if (!write) {
+      throw new Error('The page has no host to write with')
+    }
+    write(written)
+  }, values)
+}
+
+async function hideAndShow(page: Page, label = 'Without it') {
+  const toggle = page.getByRole('checkbox', { name: label })
+  await toggle.click()
+  await expect(page.locator('input[name$=".label"]')).toHaveCount(0)
+  await toggle.click()
 }
 
 test.describe('List visibility', { tag: ['@e2e'] }, () => {
@@ -143,23 +194,139 @@ test.describe('List visibility', { tag: ['@e2e'] }, () => {
     await page.getByRole('option', { name: 'Simple', exact: true }).click()
     await expect(page.locator('fieldset[id="items"]')).toHaveCount(0)
 
-    await page.evaluate(() => {
-      const write = (
-        window as Window & {
-          __lunaWrite?: (values: Record<string, unknown>) => void
-        }
-      ).__lunaWrite
-      if (!write) {
-        throw new Error('The page has no host to write with')
-      }
-      write({ items: [{ value: 'One' }, { value: 'Two' }] })
-    })
+    await write(page, { items: [{ value: 'One' }, { value: 'Two' }] })
 
     await typeSelect.click()
     await page.getByRole('option', { name: 'List', exact: true }).click()
 
     await expect(page.locator('input[name="items.0.value"]')).toHaveValue('One')
     await expect(page.locator('input[name="items.1.value"]')).toHaveValue('Two')
+  })
+
+  // What the form and the host said of a list a rule takes goes with it: shown
+  // again it is the one the host holds, and no mix of the two.
+  for (const [what, route, host] of [
+    ['never hands anything back', '', {}],
+    ['does not listen', '/reactive', { listens: false }],
+  ] as const) {
+    test(`starts from the rows of a host that ${what} when it is shown again`, async ({
+      page,
+    }) => {
+      const items = ['A', 'B', 'C'].map((label) => ({ label, size: 'S' }))
+      const fields = [without('items'), list('items', [LABEL, SIZE])]
+      await inject(
+        page,
+        JSON.stringify({ host, sections: [{ fields }], value: { items } })
+      )
+      await page.goto(route)
+      await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+      await page.locator('input[name="items.0.label"]').fill('typed')
+
+      await hideAndShow(page)
+
+      await expect(values(page)).toHaveCount(6)
+      for (const [at, value] of ['A', 'S', 'B', 'S', 'C', 'S'].entries()) {
+        await expect(values(page).nth(at)).toHaveValue(value)
+      }
+    })
+  }
+
+  test('comes back blank inside a row when the host took what it was told', async ({
+    page,
+  }) => {
+    const items = [{ tags: [{ label: 'x', size: 'S' }] }]
+    const tags = list('tags', [LABEL, SIZE])
+    const fields = [list('items', [without('items/tags'), tags])]
+    await inject(
+      page,
+      JSON.stringify({ sections: [{ fields }], value: { items } })
+    )
+    await page.goto('/reactive')
+    await expect(tag(page, 'label')).toHaveValue('x')
+
+    await hideAndShow(page)
+
+    await expect(tag(page, 'size')).toHaveValue('M')
+    await expect(tag(page, 'label')).toHaveValue('')
+  })
+
+  test('stays without the rows a rule took when the list around it is put away', async ({
+    page,
+  }) => {
+    const tags = {
+      ...list('tags', [LABEL]),
+      advanced: { action: 'Add tag', length: { min: 0 } },
+    }
+    const items = {
+      ...list('items', [without('items/tags'), tags]),
+      advanced: { keepValue: true },
+    }
+    const fields = [without('items', 'Without all'), items]
+    await inject(page, JSON.stringify({ sections: [{ fields }] }))
+    await page.goto('/reactive')
+    const add = page.getByRole('button', { name: 'Add tag' })
+    await add.click()
+    await add.click()
+    await expect(page.locator('input[name$=".label"]')).toHaveCount(2)
+
+    await hideAndShow(page)
+    await hideAndShow(page, 'Without all')
+
+    await add.click()
+    await expect(page.locator('input[name$=".label"]')).toHaveCount(1)
+  })
+
+  test('is reported blank inside a row while a rule has it away', async ({
+    page,
+  }) => {
+    const items = [{ tags: [{ label: 'x', size: 'S' }] }]
+    const tags = list('tags', [LABEL, SIZE])
+    const fields = [list('items', [without('items/tags'), tags])]
+    const events = captureValueChanges(page)
+    await inject(
+      page,
+      JSON.stringify({ sections: [{ fields }], value: { items } })
+    )
+    await page.goto('')
+    await page.getByRole('checkbox', { name: 'Without it' }).click()
+    await expect(tag(page, 'label')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Add item' }).click()
+
+    await expect
+      .poll(() => lastEventFor(events, 'items')?.value)
+      .toEqual([{ tags: [{}], without: true }, {}])
+  })
+
+  // The host gives the row its id once it has saved it, and no field on screen
+  // holds one.
+  test('is reported with the id the host gave its row while it is put away', async ({
+    page,
+  }) => {
+    const id = { hidden: true, label: 'Id', name: 'id', type: 'input/text' }
+    const tags = {
+      ...list('tags', [LABEL, id]),
+      advanced: { keepValue: true },
+    }
+    const fields = [list('items', [without('items/tags'), tags])]
+    const events = captureValueChanges(page)
+    await inject(
+      page,
+      JSON.stringify({
+        sections: [{ fields }],
+        value: { items: [{ tags: [{ label: 'x' }] }] },
+      })
+    )
+    await page.goto('/reactive')
+    await write(page, { items: [{ tags: [{ id: 't1', label: 'x' }] }] })
+    await page.getByRole('checkbox', { name: 'Without it' }).click()
+    await expect(tag(page, 'label')).toBeHidden()
+
+    await page.getByRole('button', { name: 'Add item' }).click()
+
+    await expect
+      .poll(() => lastEventFor(events, 'items')?.value)
+      .toEqual([{ tags: [{ id: 't1', label: 'x' }], without: true }, {}])
   })
 
   test('should render list when at least one internal field is visible', async ({

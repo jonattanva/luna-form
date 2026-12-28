@@ -323,12 +323,29 @@ test.describe('Field defaultValue', { tag: ['@e2e'] }, () => {
 
   // The same for a rule: what it empties is empty on screen, whether the host
   // hands that back or leaves the form to hold it, and whether the field was on
-  // screen when the rule wrote it or is shown by it.
+  // screen when the rule wrote it or is shown by it. So does what it fills.
   for (const route of ['/', '/reactive']) {
-    for (const hidden of [false, true]) {
-      test(`should stay empty when a rule empties it, ${hidden ? 'as it shows it' : 'on screen'}, in ${route}`, async ({
-        page,
-      }) => {
+    for (const { hidden, option, shown, title } of [
+      {
+        hidden: false,
+        option: 'Without prefix',
+        shown: '',
+        title: 'stay empty when a rule empties it, on screen',
+      },
+      {
+        hidden: true,
+        option: 'Without prefix',
+        shown: '',
+        title: 'stay empty when a rule empties it, as it shows it',
+      },
+      {
+        hidden: true,
+        option: 'With prefix',
+        shown: 'AB',
+        title: 'give way to what a rule writes, as it shows it',
+      },
+    ]) {
+      test(`should ${title}, in ${route}`, async ({ page }) => {
         await inject(
           page,
           JSON.stringify(
@@ -341,7 +358,7 @@ test.describe('Field defaultValue', { tag: ['@e2e'] }, () => {
                       action: 'state',
                       state: { hidden: false },
                       target: 'prefix',
-                      when: 'none',
+                      when: ['none', 'some'],
                     },
                   ],
                 },
@@ -366,14 +383,14 @@ test.describe('Field defaultValue', { tag: ['@e2e'] }, () => {
         )
         await page.goto(route)
 
-        await page.getByRole('radio', { name: 'Without prefix' }).click()
+        await page.getByRole('radio', { name: option }).click()
         const prefix = page.locator('input[name="prefix"]')
         await expect(prefix).toBeVisible()
 
         // Typed after the rule wrote, so whatever the host handed back for the
         // field has been read by the time this is on screen.
         await page.locator('input[name="marker"]').fill('done')
-        await expect(prefix).toHaveValue('')
+        await expect(prefix).toHaveValue(shown)
       })
     }
   }

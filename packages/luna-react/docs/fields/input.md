@@ -42,8 +42,8 @@ no value at all, and none of them asks for the default.
 The default comes back when:
 
 - **The host takes the field's value away.** It hands no value for a field that
-  held one, or leaves out a blank it was holding as `''` or `null`: a reset, an
-  undo, a record swapped for another.
+  held one, or leaves out the `''` or `null` it had stored for an emptied one: a
+  reset, an undo, a record swapped for another.
 - **The form opens or [starts over](../forms/submit.md#the-form-starts-over-on-a-successful-submit)**
   and the host hands no value for the field. An empty text is none: a host that
   stored one shows the default the next time.

@@ -1,10 +1,24 @@
 import { createStore } from 'jotai'
 import { describe, expect, test } from 'vitest'
+import type { Field, List } from '@/packages/luna-core/src/type'
 import {
+  forgetLists,
   hostEntryAtom,
   hostValueAtom,
+  NO_WORD,
   readHostEntry,
+  readHostValue,
+  tellHost,
 } from '@/packages/luna-react/src/client/lib/host-value-store'
+
+const KIND: Field = { label: 'Kind', name: 'kind', type: 'input/text' }
+const PETS: List = { fields: [KIND], name: 'pets', type: 'list' }
+
+const DOG = { kind: 'dog' }
+const CAT = { kind: 'cat' }
+
+type Store = ReturnType<typeof createStore>
+type Pets = Array<{ kind?: string }>
 
 describe('host value store', () => {
   // A host is free to hand over a value that is a function. The entry holds it
@@ -35,4 +49,174 @@ describe('host value store', () => {
     expect(calls).toEqual([])
     unsubscribe()
   })
+
+  test('says nothing of what the host hands back, and says what is its own', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { kind: 'dog' })
+    const said = listen(store, ['kind'])
+
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'c' }])
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+    store.set(hostValueAtom, { kind: 'c' })
+    store.set(hostValueAtom, { kind: 'cat' })
+    expect(said).toEqual([['kind', NO_WORD]])
+
+    store.set(hostValueAtom, { kind: 'dog' })
+    expect(said).toEqual([
+      ['kind', NO_WORD],
+      ['kind', { value: 'dog' }],
+    ])
+  })
+
+  test('reads what the host was last told until it says something else', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { kind: 'dog' })
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'c' }])
+    tellHost(store, [{ field: KIND, name: 'kind', value: undefined }])
+    expect(readHostValue(store, 'kind')).toMatchObject({ value: undefined })
+
+    store.set(hostValueAtom, { kind: 'c' })
+    expect(readHostValue(store, 'kind')).toMatchObject({ value: undefined })
+
+    store.set(hostValueAtom, { kind: 'cow' })
+    expect(readHostValue(store, 'kind')).toEqual({ found: true, value: 'cow' })
+  })
+
+  // What a reader that comes on screen meanwhile is given.
+  test('has nothing to say to a new reader of what the host was told', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { kind: 'dog' })
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+
+    expect(store.get(hostEntryAtom(store, 'kind'))).toBe(NO_WORD)
+  })
+
+  // A list a rule takes off the screen starts over when it is shown again.
+  test('reads what the host holds of a list once it is forgotten, and of no other name', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { pets: [{ kind: 'dog' }], petshop: 'old' })
+    tellHost(store, [
+      { field: PETS, name: 'pets', value: [] },
+      { ...kindAt([], 0), isMoved: true },
+      { field: KIND, name: 'petshop', value: 'new' },
+    ])
+
+    forgetLists(store, ['pets'])
+
+    expect(readHostValue(store, 'pets').value).toEqual([{ kind: 'dog' }])
+    expect(readHostValue(store, 'pets.0.kind').value).toBe('dog')
+    expect(readHostValue(store, 'petshop').value).toBe('new')
+  })
+
+  // An emptied field stays empty however the host stores that, until the host
+  // takes away what it stored: a reset.
+  test('says that the host takes away the blank it was told of', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { kind: 'dog' })
+    const said = listen(store, ['kind'])
+    tellHost(store, [{ field: KIND, name: 'kind', value: '' }])
+    store.set(hostValueAtom, { kind: null })
+    expect(said).toEqual([['kind', NO_WORD]])
+
+    store.set(hostValueAtom, {})
+    expect(said).toHaveLength(2)
+    expect(readHostValue(store, 'kind').found).toBe(false)
+  })
+
+  // Taking a row out and adding one leaves as many: the answers look the same
+  // in the list, and not in what its rows hold.
+  test('says nothing while the host answers rows removed and added, one by one', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { pets: [DOG, CAT] })
+    const said = listen(store, ['pets', 'pets.0.kind', 'pets.1.kind'])
+    tellRemoval(store, [CAT])
+    tellAddition(store, [CAT, {}])
+    tellRemoval(store, [{}])
+    tellAddition(store, [{}, {}])
+    said.length = 0
+
+    for (const pets of [[CAT], [CAT, {}], [{}], [{}, {}]]) {
+      store.set(hostValueAtom, { pets: pets.map((row) => ({ ...row })) })
+      expect(said).toEqual([])
+    }
+
+    store.set(hostValueAtom, { pets: [CAT, {}] })
+    expect(said).toContainEqual(['pets.0.kind', { value: 'cat' }])
+  })
+
+  test('says that the host takes a row back once it has answered all at once', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { pets: [DOG, CAT] })
+    const said = listen(store, ['pets', 'pets.0.kind', 'pets.1.kind'])
+    tellRemoval(store, [CAT])
+    tellAddition(store, [CAT, {}])
+    said.length = 0
+    store.set(hostValueAtom, { pets: [{ ...CAT }, {}] })
+    expect(said).toEqual([])
+
+    store.set(hostValueAtom, { pets: [{ ...CAT }] })
+    expect(said).toContainEqual(['pets', { value: [CAT] }])
+  })
+
+  // The list is answered before the name in its row, which still holds what the
+  // row that is gone had.
+  test('says nothing while a host that keeps every name apart answers a removal', () => {
+    const store = createStore()
+    const [before, after] = [[DOG, CAT], [CAT]]
+    const names = { 'pets.0.kind': 'dog', 'pets.1.kind': 'cat' }
+    store.set(hostValueAtom, { ...names, pets: before })
+    const said = listen(store, ['pets', 'pets.0.kind'])
+    tellRemoval(store, after)
+    said.length = 0
+
+    const gone = { ...names, 'pets.1.kind': undefined }
+    store.set(hostValueAtom, { ...gone, pets: before })
+    store.set(hostValueAtom, { ...gone, pets: after })
+    store.set(hostValueAtom, { ...gone, 'pets.0.kind': 'cat', pets: after })
+    expect(said).toEqual([])
+  })
+
+  // A list that takes its rows from the host has the last word on what they
+  // hold.
+  test('says what is in the rows of a list before the list itself', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { pets: [{ kind: 'dog' }] })
+    const said = listen(store, ['pets', 'pets.0.kind'])
+    store.set(hostValueAtom, { pets: [{ kind: 'cat' }, { kind: 'cow' }] })
+
+    expect(said.map(([name]) => name)).toEqual(['pets.0.kind', 'pets'])
+  })
 })
+
+// What a list tells the host once its first row is removed: the last position
+// has no row, and every other has the one that was below it.
+function tellRemoval(store: Store, pets: Pets) {
+  tellHost(store, [{ ...kindAt(pets, pets.length), isMoved: true }])
+  tellHost(store, [
+    { field: PETS, name: 'pets', value: pets },
+    ...pets.map((_, at) => ({ ...kindAt(pets, at), isMoved: true })),
+  ])
+}
+
+// The same once a row is added after the others.
+function tellAddition(store: Store, pets: Pets) {
+  const last = pets.length - 1
+  tellHost(store, [
+    { field: PETS, name: 'pets', value: pets },
+    ...pets.map((_, at) => ({ ...kindAt(pets, at), isMoved: at === last })),
+  ])
+}
+
+function kindAt(pets: Pets, at: number) {
+  return { field: KIND, name: `pets.${at}.kind`, value: pets[at]?.kind }
+}
+
+// Everything the entries of `names` come to hold from now on, in order.
+function listen(store: Store, names: string[]) {
+  const said: Array<[name: string, word: unknown]> = []
+  for (const name of names) {
+    const entry = hostEntryAtom(store, name)
+    store.sub(entry, () => said.push([name, store.get(entry)]))
+  }
+  return said
+}

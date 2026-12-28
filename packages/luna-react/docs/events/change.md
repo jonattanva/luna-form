@@ -251,7 +251,11 @@ in step without doing anything special.
 ```
 
 Selecting `none` hides `advanced_body`, drops its value, and reports
-`advanced_body` as `undefined`. Selecting anything else shows the field empty.
+`advanced_body` as `undefined`. Selecting anything else shows the field empty,
+without waiting for the host: one that has not answered yet, or that hands
+nothing back, still has the old value and does not bring it back. A
+[`list`](../fields/list.md) starts over instead, from the rows the host holds by
+then, which are blank once it has taken the clear.
 
 A target that holds nothing is not announced — there is nothing to clear —
 and a target that keeps its own values under compound names (a `group`, a

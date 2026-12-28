@@ -567,6 +567,11 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await extra.fill('why')
     await echoAll(page)
     await expect(extra).toHaveValue('why')
+
+    // Nor when the host stores it another way later, as one that saves may.
+    await write(page, { label: undefined })
+    await write(page, {})
+    await expect(extra).toHaveValue('why')
   })
 
   // A field off the screen hears none of the host's answers, so what it said
@@ -603,6 +608,46 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await write(page, { label: 'a' })
     await mode.fill('show')
     await expect(input).toHaveValue('a')
+  })
+
+  // Shown again with the host where it was, a field that kept its value is still
+  // waiting for the answers.
+  test('keeps what was typed in a field shown again before the host answers', async ({
+    page,
+  }) => {
+    const hide = {
+      action: 'state',
+      state: { hidden: true },
+      target: 'label',
+      when: 'hide',
+    }
+    await open(
+      page,
+      form([
+        {
+          event: { change: [hide] },
+          label: 'Mode',
+          name: 'mode',
+          type: 'input/text',
+        },
+        {
+          advanced: { keepValue: true },
+          label: 'Label',
+          name: 'label',
+          type: 'input/text',
+        },
+      ])
+    )
+    const mode = page.locator('input[name="mode"]')
+    const input = page.locator('input[name="label"]')
+    await input.fill('a')
+    await input.fill('ab')
+    await mode.fill('hide')
+    await expect(input).toBeHidden()
+    await mode.fill('show')
+    await expect(input).toBeVisible()
+
+    await echoAll(page, () => expect(input).toHaveValue('ab'))
   })
 
   // A host that keeps the rows as an array and puts an earlier one back -- an
@@ -851,6 +896,93 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await echoAll(page)
     await expect(rowKeys(page)).toHaveCount(2)
     await expect(rowKeys(page).nth(1)).toHaveValue('')
+  })
+
+  // The host says that the last name holds nothing before it says how many rows
+  // are left, and by then the name is of the row added.
+  test('goes on with its rows while the host answers one removed and one added', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await write(page, { items: [{ key: 'a' }, { key: 'b' }] })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await rowKeys(page).nth(1).fill('c')
+
+    await echoAll(page, async () => {
+      await expect(rowKeys(page).nth(0)).toHaveValue('b')
+      await expect(rowKeys(page).nth(1)).toHaveValue('c')
+    })
+  })
+
+  // A list a rule takes starts over, and only that one: any other is still
+  // waiting for its answers.
+  test('goes on with its rows while a rule takes another list and the host answers', async ({
+    page,
+  }) => {
+    const hide = {
+      action: 'state',
+      state: { hidden: true },
+      target: 'others',
+      when: true,
+    }
+    const without = {
+      event: { change: [hide] },
+      label: 'Without others',
+      name: 'without',
+      type: 'checkbox',
+    }
+    const others = { ...ROWS, label: 'Others', name: 'others' }
+    await open(page, form([without, ROWS, others], { nested: true }))
+    await write(page, {
+      items: [{ key: 'a' }, { key: 'b' }],
+      others: [{ key: 'x' }],
+    })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+
+    await page.getByRole('checkbox', { name: 'Without others' }).click()
+    await expect(page.locator('input[name="others.0.key"]')).toHaveCount(0)
+
+    await echoAll(page, async () => {
+      await expect(rowKeys(page)).toHaveCount(1)
+      await expect(rowKeys(page)).toHaveValue('b')
+    })
+  })
+
+  // A rule gives a row its date the way the field writes one, and the field
+  // holds it as a day.
+  test('keeps the date a rule gave a row while the host answers the one before', async ({
+    page,
+  }) => {
+    const birth = {
+      event: {
+        change: [{ action: 'value', value: { items: [{ born: '{value}' }] } }],
+      },
+      label: 'Birth',
+      name: 'birth',
+      type: 'input/text',
+    }
+    const date = {
+      advanced: { format: 'dd/MM/yyyy' },
+      label: 'Born',
+      name: 'born',
+      type: 'input/date',
+    }
+    await open(
+      page,
+      form([birth, { ...ROWS, fields: [date] }], { nested: true })
+    )
+    const day = page.locator('input[name="items.0.born"]')
+    await page.locator('input[name="birth"]').fill('15/06/2024')
+    await expect(day).toHaveValue('15/06/2024')
+    await page.locator('input[name="birth"]').fill('20/06/2024')
+    await expect(day).toHaveValue('20/06/2024')
+
+    await echoAll(page, () => expect(day).toHaveValue('20/06/2024'))
   })
 
   // What the rows hold goes on changing once the list has reported them, and the

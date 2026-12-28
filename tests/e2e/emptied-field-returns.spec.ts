@@ -72,33 +72,24 @@ async function answerAll(page: Page) {
 test.describe('What is taken out of a field', { tag: ['@e2e'] }, () => {
   const size = (page: Page) => page.locator('form input[name="size"]')
 
-  // Audit BUG-ED6: the host held a blank for the field and stores the emptied
-  // one as no key at all. That answer is read as a reset, and the default comes
-  // back over what was just deleted. Drop .fail once fixed.
-  test.fail(
-    'stays out when the host drops the blank it was holding',
-    async ({ page }) => {
-      await open(
-        page,
-        '/reactive',
-        [
-          {
-            defaultValue: 'M',
-            label: 'Size',
-            name: 'size',
-            type: 'input/text',
-          },
-        ],
-        { host: { blank: 'missing', nested: true }, value: { size: null } }
-      )
-      await expect(size(page)).toHaveValue('M')
+  // The blank the host opened with says nothing of the one somebody left: with
+  // no key for it, the host has stored that one, and not taken it back.
+  test('stays out when the host drops the blank it opened with', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/reactive',
+      [{ defaultValue: 'M', label: 'Size', name: 'size', type: 'input/text' }],
+      { host: { blank: 'missing', nested: true }, value: { size: null } }
+    )
+    await expect(size(page)).toHaveValue('M')
 
-      await size(page).fill('')
-      await write(page, {})
+    await size(page).fill('')
+    await write(page, {})
 
-      await expect(size(page)).toHaveValue('', { timeout: 2000 })
-    }
-  )
+    await expect(size(page)).toHaveValue('')
+  })
 
   // A picker says with `null` that nothing is picked.
   for (const route of ['/', '/reactive'] as const) {
@@ -125,63 +116,78 @@ test.describe('What is taken out of a field', { tag: ['@e2e'] }, () => {
     })
   }
 
-  // Audit BUG-ED4: a field that keeps its value was put away while the host had
-  // yet to answer. The host caught up and then took a change back, and the field
-  // shows what it held before that. Drop .fail once fixed.
-  test.fail(
-    'by an undo stays out when the field that keeps its value is shown again',
-    async ({ page }) => {
-      await open(
-        page,
-        '/reactive',
-        [
-          TOGGLE,
-          {
-            advanced: { keepValue: true },
-            label: 'Size',
-            name: 'size',
-            type: 'input/text',
-          },
-        ],
-        { host: { holdEcho: true }, value: { size: 'start' } }
-      )
-      const toggle = page.getByRole('checkbox', { name: /Without size/ })
-      await size(page).fill('one')
-      await size(page).fill('two')
-      await toggle.click()
-      await expect(size(page)).toBeHidden()
+  // Put away, a field hears none of the host's answers: the change taken back
+  // since is no late one.
+  test('by an undo stays out when the field that keeps its value is shown again', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/reactive',
+      [
+        TOGGLE,
+        {
+          advanced: { keepValue: true },
+          label: 'Size',
+          name: 'size',
+          type: 'input/text',
+        },
+      ],
+      { host: { holdEcho: true }, value: { size: 'start' } }
+    )
+    const toggle = page.getByRole('checkbox', { name: /Without size/ })
+    await size(page).fill('one')
+    await size(page).fill('two')
+    await toggle.click()
+    await expect(size(page)).toBeHidden()
 
-      await answerAll(page)
-      await write(page, { size: 'one' })
-      await toggle.click()
-      await expect(size(page)).toBeVisible()
+    await answerAll(page)
+    await write(page, { size: 'one' })
+    await toggle.click()
+    await expect(size(page)).toBeVisible()
 
-      await expect(size(page)).toHaveValue('one', { timeout: 2000 })
-    }
-  )
+    await expect(size(page)).toHaveValue('one')
+  })
 
-  // Audit BUG-ED10: a field a rule hides, shown again before the host has
-  // answered, takes back what the hide took out, and keeps it once the host has
-  // answered everything and holds nothing. Drop .fail once fixed.
-  test.fail(
-    'by a hide stays out when the host answers after the field is shown again',
-    async ({ page }) => {
-      await open(
-        page,
-        '/reactive',
-        [TOGGLE, { label: 'Size', name: 'size', type: 'input/text' }],
-        { host: { holdEcho: true, nested: true }, value: { size: 'XL' } }
-      )
+  test('by a hide stays out when the host answers after the field is shown again', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      '/reactive',
+      [TOGGLE, { label: 'Size', name: 'size', type: 'input/text' }],
+      { host: { holdEcho: true, nested: true }, value: { size: 'XL' } }
+    )
+    const toggle = page.getByRole('checkbox', { name: /Without size/ })
+    await expect(size(page)).toHaveValue('XL')
+    await toggle.click()
+    await expect(size(page)).toHaveCount(0)
+    await toggle.click()
+    await expect(size(page)).toBeVisible()
+
+    await answerAll(page)
+
+    await expect(size(page)).toHaveValue('', { timeout: 2000 })
+  })
+
+  for (const [what, defaultValue, shown] of [
+    ['stays out', undefined, ''],
+    ['makes way for the default', 'M', 'M'],
+  ] as const) {
+    test(`by a hide ${what} when the host hands nothing back`, async ({
+      page,
+    }) => {
+      const field = { label: 'Size', name: 'size', type: 'input/text' }
+      const fields = [TOGGLE, { ...field, defaultValue }]
+      await open(page, '/', fields, { value: { size: 'XL' } })
       const toggle = page.getByRole('checkbox', { name: /Without size/ })
       await expect(size(page)).toHaveValue('XL')
       await toggle.click()
       await expect(size(page)).toHaveCount(0)
+
       await toggle.click()
-      await expect(size(page)).toBeVisible()
 
-      await answerAll(page)
-
-      await expect(size(page)).toHaveValue('', { timeout: 2000 })
-    }
-  )
+      await expect(size(page)).toHaveValue(shown)
+    })
+  }
 })

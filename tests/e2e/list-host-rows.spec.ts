@@ -32,7 +32,7 @@ function form(
   fields: readonly object[],
   items: readonly Row[],
   host: Record<string, unknown> = {},
-  length: Record<string, unknown> = { min: 0 }
+  advanced: Record<string, unknown> = {}
 ) {
   return {
     host: { nested: true, ...host },
@@ -41,7 +41,7 @@ function form(
         fields: [
           MARKER,
           {
-            advanced: { length },
+            advanced: { length: { min: 0 }, ...advanced },
             fields,
             label: 'Items',
             name: 'items',
@@ -84,31 +84,37 @@ function removeRow(page: Page, position: number) {
 }
 
 test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
-  // Audit BUG-ED1: the host hands three rows after one of three was removed, and
-  // the list reads them as the three from before, which hold nothing in common
-  // with them. The row that moved up takes the values of the one after it, and
-  // one row is lost, on screen and in what the form sends. Drop .fail once fixed.
-  test.fail(
-    'are its own when they hold nothing the list reported',
-    async ({ page }) => {
-      const rows = [{ label: 'A' }, { label: 'B' }, { label: 'C' }]
-      await open(page, form([LABEL], rows, { holdEcho: true }))
-      await expect(field(page, 'items.2.label')).toHaveValue('C')
+  // A host that keeps each report by its path is told that the last position
+  // holds nothing, and builds a row there again to say so.
+  test('stay as they were when the host builds the one removed again', async ({
+    page,
+  }) => {
+    const labels = page.locator('form input[name$=".label"]')
+    const rows = [{ label: 'A' }, { label: 'B' }, { label: 'C' }]
+    await open(page, form([LABEL], rows, { holdEcho: true }))
+    await expect(labels).toHaveCount(3)
 
-      await removeRow(page, 1)
-      await expect(field(page, 'items.2.label')).toHaveCount(0)
-      await write(page, [{ label: 'B' }, { label: 'C' }, {}])
+    await removeRow(page, 1)
+    await write(page, [{ label: 'B' }, { label: 'C' }, {}])
+    await expect(labels).toHaveCount(2)
+    await expect(labels.nth(0)).toHaveValue('B')
+    await expect(labels.nth(1)).toHaveValue('C')
 
-      await expect(field(page, 'items.0.label')).toHaveValue('B', {
-        timeout: 2000,
-      })
-    }
-  )
+    await removeRow(page, 1)
+    await write(page, [{ label: 'C' }, {}])
+    await expect(labels).toHaveCount(1)
+    await expect(labels).toHaveValue('C')
 
-  // Audit BUG-ED2: the second time the host hands new rows the form disappears,
-  // because the list compares each whole row and one of its keys leads back to
-  // the record it is in. Drop .fail once fixed.
-  test.fail('can refer back to the record they are in', async ({ page }) => {
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(labels).toHaveCount(2)
+    await labels.nth(1).fill('D')
+    await write(page, [{ label: 'C' }, { label: 'D' }])
+    await expect(labels.nth(0)).toHaveValue('C')
+    await expect(labels.nth(1)).toHaveValue('D')
+  })
+
+  // A host may keep in a row more than the list does.
+  test('can refer back to the record they are in', async ({ page }) => {
     await open(page, form([LABEL], [{ label: 'One' }, { label: 'Two' }]))
 
     for (const version of ['1', '2']) {
@@ -120,24 +126,26 @@ test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
         }))
         ;(window as Host).__lunaWrite?.(record)
       }, version)
-      await expect(field(page, 'items.1.label')).toHaveValue(`Two${version}`, {
-        timeout: 2000,
-      })
+      await expect(field(page, 'items.1.label')).toHaveValue(`Two${version}`)
     }
   })
 
-  // Audit BUG-ED3: a field nobody sees, brought by a new definition, goes out
-  // with no value when a row is added, and the host loses what it held in every
-  // row. Drop .fail once fixed.
-  test.fail(
-    'keep what they hold under a hidden field a new definition brings',
-    async ({ page }) => {
+  // Adding a row reports every other one, the fields nobody sees included.
+  for (const [when, before] of [
+    ['had all along', [{ id: 'a1' }, { id: 'b2' }]],
+    ['gives with it', [{}, {}]],
+  ] as const) {
+    test(`keep what the host ${when} under a hidden field a new definition brings`, async ({
+      page,
+    }) => {
       const events = captureValueChanges(page)
       const rows = [
         { id: 'a1', label: 'One' },
         { id: 'b2', label: 'Two' },
       ]
-      await open(page, form([LABEL], rows))
+      const opening = before.map((row, at) => ({ ...row, label: `Row ${at}` }))
+      await open(page, form([LABEL], opening))
+      await expect(field(page, 'items.1.label')).toHaveValue('Row 1')
       await swap(page, form([LABEL, SIZE, ID], rows))
       await expect(field(page, 'items.1.size')).toBeVisible()
 
@@ -145,14 +153,14 @@ test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
       await expect(field(page, 'items.2.label')).toBeVisible()
 
       await expect
-        .poll(() => lastEventFor(events, 'items')?.value, { timeout: 2000 })
+        .poll(() => lastEventFor(events, 'items')?.value)
         .toEqual([
-          expect.objectContaining({ id: 'a1' }),
-          expect.objectContaining({ id: 'b2' }),
+          { id: 'a1', label: 'One', size: 'M' },
+          { id: 'b2', label: 'Two', size: 'M' },
           expect.anything(),
         ])
-    }
-  )
+    })
+  }
 
   // Audit BUG-ED5: the host hands another record with as many rows, and the next
   // row added reports them with the hidden `id` of the record before. Drop .fail
@@ -173,6 +181,30 @@ test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
         .toEqual([{ id: 'z9', label: 'Other' }, expect.anything()])
     }
   )
+
+  test('keep a hidden value from a rule that only fills one that is empty', async ({
+    page,
+  }) => {
+    const events = captureValueChanges(page)
+    const change = [
+      {
+        action: 'value',
+        onlyIfTargetEmpty: true,
+        value: { 'items/id': 'new' },
+      },
+      { action: 'value', value: { 'items/size': '{value}' } },
+    ]
+    const fields = [{ ...LABEL, event: { change } }, ID, SIZE]
+    await open(page, form(fields, [{ id: 'a1', label: 'One' }]))
+
+    await field(page, 'items.0.label').fill('Other')
+    await expect(field(page, 'items.0.size')).toHaveValue('Other')
+    await page.getByRole('button', { name: 'Add item' }).click()
+
+    await expect
+      .poll(() => lastEventFor(events, 'items')?.value)
+      .toEqual([{ id: 'a1', label: 'Other', size: 'Other' }, {}])
+  })
 
   // Audit BUG-ED7: undoing the removal of a row gives the emptied field of a row
   // below its default back, though that row never went. Drop .fail once fixed.
@@ -199,10 +231,138 @@ test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
     }
   )
 
+  // The host answers and then takes the last row back while the list is away.
+  test('are the ones left when a list that keeps them is shown again', async ({
+    page,
+  }) => {
+    const labels = page.locator('form input[name$=".label"]')
+    const hide = {
+      action: 'state',
+      state: { hidden: true },
+      target: 'items',
+      when: { operator: 'eq', value: true },
+    }
+    const definition = form(
+      [LABEL],
+      [{ label: 'A' }],
+      { holdEcho: true },
+      { keepValue: true }
+    )
+    const [marker, list] = definition.sections[0].fields
+    await open(page, {
+      ...definition,
+      sections: [
+        {
+          fields: [
+            marker,
+            {
+              event: { change: [hide] },
+              label: 'Without items',
+              name: 'without',
+              type: 'checkbox',
+            },
+            list,
+          ],
+        },
+      ],
+    })
+    const toggle = page.getByRole('checkbox', { name: /Without items/ })
+    const add = page.getByRole('button', { name: 'Add item' })
+    await add.click()
+    await add.click()
+    await expect(labels).toHaveCount(3)
+    await toggle.click()
+    await expect(labels.first()).toBeHidden()
+
+    await write(page, [{ label: 'A' }, { label: '' }, { label: '' }])
+    await write(page, [{ label: 'A' }, { label: '' }])
+    await toggle.click()
+    await expect(labels.first()).toBeVisible()
+
+    await expect(labels).toHaveCount(2)
+  })
+
+  // The list read the row with a size when the form opened, and the host empties
+  // it before a rule shows it for the first time.
+  test('come on screen the way the host has them by then', async ({ page }) => {
+    const show = {
+      action: 'state',
+      state: { hidden: false },
+      target: 'items/size',
+      when: 'B',
+    }
+    const fields = [
+      { ...LABEL, event: { change: [show] } },
+      { ...SIZE, hidden: true },
+    ]
+    await open(page, form(fields, [{ label: 'A', size: 'S' }]))
+    await write(page, [{ label: 'A', size: '' }])
+
+    await field(page, 'items.0.label').fill('B')
+    await expect(field(page, 'items.0.size')).toBeVisible()
+    await write(page)
+    await expect(field(page, 'items.0.size')).toHaveValue('M')
+  })
+
+  // A host that keeps every name apart has what somebody typed in a row under
+  // that name, and leaves it there when it writes other rows in the list.
+  test('come on screen as written over what was typed under their names', async ({
+    page,
+  }) => {
+    const rows = [{ label: 'A' }, { label: 'B' }, { label: 'C' }]
+    await open(page, form([LABEL], rows, { nested: false }))
+    await field(page, 'items.0.label').fill('typed')
+    await removeRow(page, 2)
+    await expect(field(page, 'items.1.label')).toHaveValue('C')
+
+    await write(page, [{ label: 'X' }])
+    await expect(field(page, 'items.1.label')).toHaveCount(0)
+    await expect(field(page, 'items.0.label')).toHaveValue('X')
+
+    await write(page, [{ label: 'Y' }, { label: 'Z' }])
+    await expect(field(page, 'items.0.label')).toHaveValue('Y')
+  })
+
+  test('are all back in a host that keeps every name apart and writes the list alone', async ({
+    page,
+  }) => {
+    const labels = page.locator('form input[name$=".label"]')
+    const rows = [{ label: 'A' }, { label: 'B' }, { label: 'C' }]
+    await open(page, form([LABEL], rows, { nested: false }))
+    await removeRow(page, 1)
+    await expect(labels).toHaveCount(2)
+    await expect(labels.nth(0)).toHaveValue('B')
+
+    await write(page, rows)
+    await expect(labels).toHaveCount(3)
+    await expect(labels.nth(0)).toHaveValue('A')
+    await expect(labels.nth(1)).toHaveValue('B')
+    await expect(labels.nth(2)).toHaveValue('C')
+  })
+
+  // A name the host leaves out is one it says nothing about.
+  test('stay as they are when the host leaves the list out', async ({
+    page,
+  }) => {
+    const labels = page.locator('form input[name$=".label"]')
+    await open(page, { ...form([LABEL], []), value: {} })
+    await write(page, [{ label: 'A' }, { label: 'B' }])
+    await expect(labels).toHaveCount(2)
+
+    await page.getByRole('button', { name: 'Reset values' }).click()
+    await write(page)
+
+    await expect(labels).toHaveCount(2)
+    await expect(labels.nth(1)).toHaveValue('B')
+  })
+
   // Audit BUG-ED9: a list that shows one row at least goes on showing the last
   // one's values after the host empties it. Drop .fail once fixed.
   test.fail('take the last one away when there are none', async ({ page }) => {
-    await open(page, form([LABEL], [{ label: 'One' }], {}, { min: 1 }))
+    await open(
+      page,
+      form([LABEL], [{ label: 'One' }], {}, { length: { min: 1 } })
+    )
     await expect(field(page, 'items.0.label')).toHaveValue('One')
 
     await write(page, [])

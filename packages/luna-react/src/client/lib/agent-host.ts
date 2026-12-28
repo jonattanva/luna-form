@@ -404,7 +404,7 @@ function createFormHost(
       return shown(
         name,
         list,
-        composeListValue(name, list, { mounted, values })
+        composeListValue({ name, path: name }, list, { mounted, values })
       )
     },
 

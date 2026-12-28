@@ -1,8 +1,10 @@
 import { deepEqual } from 'fast-equals'
 import {
+  clampRowCount,
   getInitialList,
   getListBounds,
   getListLeaves,
+  hasOwn,
   holdValue,
   isEmptied,
   isList,
@@ -26,13 +28,13 @@ import {
 import {
   composeListValue,
   itemKey,
-  positionalEntries,
   rowEntries,
+  rowsOf,
+  type RowEntry,
+  type Rows,
 } from '../lib/compose-list-value'
 import {
-  HostPathContext,
   ListPathContext,
-  type HostPath,
   type TranslateListPath,
 } from '../context/list-path-context'
 import {
@@ -43,12 +45,18 @@ import {
   type PendingRows,
 } from '../lib/list-store'
 import { useKeepsValue } from '../context/keep-value-context'
-import { forgetReports, noteReport, type RowsReport } from '../lib/late-echo'
+import {
+  hostEntryAtom,
+  NO_WORD,
+  readHostEntry,
+  readHostValue,
+  tellHost,
+  type HeldHostValue,
+} from '../lib/host-value-store'
+import { isEchoOf } from '../lib/late-echo'
 import { resolveValue } from '../lib/resolve-value'
 import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
-import { readFieldEntry } from './use-host-entry'
-import { useHostRows } from './use-host-rows'
 import { useLatest } from './use-latest'
 import { ruleCauseAtom, touchAtom, valueAtom } from '../lib/value-store'
 import { omitUnder } from '../lib/store-helper'
@@ -58,13 +66,6 @@ import type {
   ValueChange,
   ValueOrigin,
 } from '../../type'
-
-// Rows rewritten from `from` on: what they held, and what they hold now.
-type RowsRewrite = Readonly<{
-  from: number
-  next: RowsReport
-  previous: RowsReport
-}>
 
 // The rows that outlived an assignment, and the form's values before and after
 // it.
@@ -88,23 +89,15 @@ function assignedValue(leaf: Field | List, given: unknown, held: unknown) {
 }
 
 // The name of what a row of `list` holds, with the row's position in `items`
-// instead of its id, or none when it is not among them.
+// instead of its id. Any other name comes back as it is.
 function placeRow(name: string, list: string, items: readonly number[]) {
   const prefix = `${list}.`
-  if (!name.startsWith(prefix)) {
-    return name
+  if (name.startsWith(prefix)) {
+    const [id, ...rest] = name.slice(prefix.length).split('.')
+    const position = items.indexOf(Number(id))
+    return position !== -1 ? [list, position, ...rest].join('.') : name
   }
-
-  const [segment, ...rest] = name.slice(prefix.length).split('.')
-  const id = Number(segment)
-  if (!Number.isInteger(id)) {
-    return name
-  }
-
-  const position = items.indexOf(id)
-  if (position !== -1) {
-    return [list, position, ...rest].join('.')
-  }
+  return name
 }
 
 export function useFieldList(
@@ -194,53 +187,8 @@ export function useFieldList(
   // keystroke inside a row never touches it.
   const parentTranslate = use(ListPathContext)
   const translatePath = useCallback<TranslateListPath>(
-    (name) => parentTranslate(placeRow(name, field.name, items) ?? name),
+    (name) => parentTranslate(placeRow(name, field.name, items)),
     [field.name, items, parentTranslate]
-  )
-
-  const computeListValue = useCallback(
-    (currentItems: readonly number[], values: Record<string, unknown>) => {
-      // Where a leaf's value comes from, and why it is looked for in that
-      // order, is `composeListValue` — a list holding a list is the case that
-      // makes the order matter, and it can only be answered from the registry,
-      // which is why the reading lives outside this hook.
-      return composeListValue(
-        field.name,
-        { items: currentItems, leafNames },
-        {
-          mounted: store.get(mountedListsAtom),
-          values,
-          initial: initialValue,
-        }
-      )
-    },
-    [field.name, initialValue, leafNames, store]
-  )
-
-  const {
-    count: hostCount,
-    heldItemsAtom,
-    isBehind,
-    noteRows,
-    path: hostName,
-    readRows: readHostRows,
-    takeRows,
-  } = useHostRows(field.name, items, {
-    max,
-    min,
-    readOwn: (own) => computeListValue(own, store.get(valueAtom)),
-  })
-
-  // The name the host's record has a row's field under.
-  const parentHostPath = use(HostPathContext)
-  const hostPath = useCallback<HostPath>(
-    (get, name) => {
-      const placed = placeRow(name, field.name, get(heldItemsAtom))
-      if (placed !== undefined) {
-        return parentHostPath(get, placed)
-      }
-    },
-    [field.name, heldItemsAtom, parentHostPath]
   )
 
   // The same translation as the last commit left it, for the handlers below.
@@ -251,6 +199,31 @@ export function useFieldList(
   // added or removed, and every row is memoized on it: the whole list rendered
   // again, rows that had not moved included.
   const translatePathRef = useLatest(translatePath)
+
+  const computeListValue = useCallback(
+    (
+      currentItems: readonly number[],
+      values: Record<string, unknown>,
+      readsHost = true
+    ) => {
+      // Where a leaf's value comes from, and why it is looked for in that
+      // order, is `composeListValue` — a list holding a list is the case that
+      // makes the order matter, and it can only be answered from the registry,
+      // which is why the reading lives outside this hook.
+      return composeListValue(
+        { name: field.name, path: translatePathRef.current(field.name) },
+        { items: currentItems, leafNames },
+        {
+          mounted: store.get(mountedListsAtom),
+          readHost: readsHost
+            ? (path) => readHostValue(store, path).value
+            : undefined,
+          values,
+        }
+      )
+    },
+    [field.name, leafNames, store, translatePathRef]
+  )
 
   // Hydrate the flat value atom up front, keyed by stable id, from the initial
   // value prop. Collapsed items live inside <Activity mode="hidden">, where the
@@ -272,6 +245,10 @@ export function useFieldList(
     const next = { ...store.get(valueAtom) }
     let changed = false
 
+    // The value a list inside a row is handed is the one its row came with. One
+    // shown again left something under its own name, and the host has moved on.
+    const isShownAgain = hasOwn(next, field.name)
+
     for (const id of items) {
       for (const name of leafNames) {
         const key = itemKey(field.name, id, name)
@@ -279,7 +256,9 @@ export function useFieldList(
           continue
         }
 
-        const resolved = resolveValue(key, initialValue)
+        const resolved = isShownAgain
+          ? readHostValue(store, translatePathRef.current(key)).value
+          : resolveValue(key, initialValue)
         if (isValidValue(resolved)) {
           next[key] = resolved
           changed = true
@@ -312,66 +291,37 @@ export function useFieldList(
     [field.name, setRuleCause]
   )
 
-  // What the list says of its rows it says of every field in them: the host
-  // hands it back to each, which may have been typed in by then.
-  const noteFields = useCallback(
-    ({ items, rows }: RowsReport) => {
-      const mounted = store.get(mountedListsAtom)
-      const list = { items, leafNames }
-      for (const [name, value] of rowEntries(field.name, list, rows, mounted)) {
-        const { value: handed } = readFieldEntry(store, hostPath, name)
-        noteReport(store, name, { isWaiting: isBehind, value }, handed)
-      }
-    },
-    [field.name, hostPath, isBehind, leafNames, store]
-  )
-
-  const emitChange = useCallback(
-    (next: RowsReport, origin: ValueOrigin) => {
-      const report = onValueChangeRef.current
-      if (!report) {
-        return
-      }
-
-      noteFields(next)
-      report({
-        ...origin,
-        name: translatePathRef.current(field.name),
-        value: next.rows,
-      })
-    },
-    [field.name, noteFields, onValueChangeRef, translatePathRef]
-  )
-
-  // Everything a rewrite of existing rows tells the consumer, in one place: the
-  // list's array under its own name, then every positional name from `from` on
-  // with what it holds now. Which names those are, and why the array alone is
-  // not enough, is `positionalEntries`.
+  // Reports what the rows hold from now on. The array says it of every field in
+  // them, and `isReported` which are reported on their own too, by the name a
+  // consumer can have them under.
   //
-  // Removing and assigning both go through here rather than each reporting on
-  // its own, so a way of rewriting rows added later reports the whole of it by
-  // construction. Adding a row rewrites nothing that was there, and keeps to the
-  // array.
-  const emitRows = useCallback(
-    ({ from, previous, next }: RowsRewrite, origin: ValueOrigin) => {
-      emitChange(next, origin)
+  // The names no row is left for go before the array: a consumer that keeps
+  // each report by its path would build a row again to say, once the array has
+  // one less, that it holds nothing.
+  const reportRows = useCallback(
+    (
+      previous: Rows,
+      next: Rows,
+      origin: ValueOrigin,
+      isReported: (entry: RowEntry) => boolean
+    ) => {
+      const hostName = translatePathRef.current(field.name)
+      const entries = rowEntries(field, hostName, previous, next)
+      const report = ({ name, value }: Pick<ValueChange, 'name' | 'value'>) =>
+        onValueChangeRef.current?.({ ...origin, name, value })
 
-      const report = onValueChangeRef.current
-      if (!report) {
-        return
+      for (const entry of entries.filter((entry) => entry.isGone)) {
+        tellHost(store, [entry])
+        report(entry)
       }
 
-      noteFields({
-        items: next.items.slice(from),
-        rows: next.rows.slice(from),
-      })
-      const base = translatePathRef.current(field.name)
-      const entries = positionalEntries(base, from, previous.rows, next.rows)
-      for (const entry of entries) {
-        report({ ...entry, ...origin })
-      }
+      const list = { field, name: hostName, value: next.rows }
+      const left = entries.filter((entry) => !entry.isGone)
+      tellHost(store, [list, ...left])
+      report(list)
+      left.filter(isReported).forEach(report)
     },
-    [emitChange, field.name, noteFields, onValueChangeRef, translatePathRef]
+    [field, onValueChangeRef, store, translatePathRef]
   )
 
   const addItem = useCallback(() => {
@@ -380,26 +330,33 @@ export function useFieldList(
     }
 
     const id = nextId.current++
-    const nextItems = [...itemsRef.current, id]
-    const rows = computeListValue(nextItems, store.get(valueAtom))
-    const next = { items: nextItems, rows }
+    const previous = {
+      items: itemsRef.current,
+      rows: computeListValue(itemsRef.current, store.get(valueAtom)),
+    }
+    const row = Object.fromEntries(leafNames.map((name) => [name, undefined]))
+    const next = {
+      items: [...previous.items, id],
+      rows: [...previous.rows, row],
+    }
 
-    noteRows({ items: itemsRef.current, rows: rows.slice(0, -1) }, next)
     noteRowCause([id], {
       name: translatePathRef.current(field.name),
       source: 'user',
     })
-    setItems(nextItems)
+    setItems(next.items)
     touch(field.name)
-    emitChange(next, { source: 'user' })
+
+    // A row added rewrites nothing that was there: the array says it all.
+    reportRows(previous, next, { source: 'user' }, () => false)
   }, [
     computeListValue,
-    emitChange,
     field.name,
     itemsRef,
+    leafNames,
     max,
     noteRowCause,
-    noteRows,
+    reportRows,
     store,
     touch,
     translatePathRef,
@@ -411,41 +368,34 @@ export function useFieldList(
         return
       }
 
-      const stableId = itemsRef.current[index]
-      const nextItems = itemsRef.current.filter((_, i) => i !== index)
-
       // The row takes everything under it: its leaves, and the rows and values
       // of every list inside it, which are keys further down its name and ids
       // held under it. Leaving those would keep them for the life of the form.
       // See `isUnder`.
-      const row = `${field.name}.${stableId}`
+      const row = `${field.name}.${itemsRef.current[index]}`
       const currentValues = store.get(valueAtom)
-      const nextValues = omitUnder(currentValues, [row])
-      setHeldRows((previous) => omitUnder(previous, [row]))
-      forgetReports(store, row)
-
       const previous = {
         items: itemsRef.current,
         rows: computeListValue(itemsRef.current, currentValues),
       }
+      const isKept = (_: unknown, at: number) => at !== index
       const next = {
-        items: nextItems,
-        rows: computeListValue(nextItems, nextValues),
+        items: previous.items.filter(isKept),
+        rows: previous.rows.filter(isKept),
       }
 
-      noteRows(previous, next)
-      setItems(nextItems)
-      setValues(nextValues)
+      setItems(next.items)
+      setHeldRows((previous) => omitUnder(previous, [row]))
+      setValues(omitUnder(currentValues, [row]))
       touch(field.name)
-      emitRows({ from: index, previous, next }, { source: 'user' })
+      reportRows(previous, next, { source: 'user' }, (entry) => entry.isMoved)
     },
     [
       computeListValue,
-      emitRows,
       field.name,
       itemsRef,
       min,
-      noteRows,
+      reportRows,
       setHeldRows,
       setValues,
       store,
@@ -498,13 +448,17 @@ export function useFieldList(
   //
   // Children unmount before their parent, so a list two deep has already
   // handed its own value over by the time the list above reads it here.
+  //
+  // One whose rows are not held lost what was in them: the host may be yet to
+  // answer that a rule took it, so what it has is not read.
   useEffect(
     () => () => {
       const values = store.get(valueAtom)
+      const isHeld = hasOwn(store.get(heldListRowsAtom), field.name)
 
       setValues({
         ...values,
-        [field.name]: computeListValue(itemsRef.current, values),
+        [field.name]: computeListValue(itemsRef.current, values, isHeld),
       })
 
       reportMounted(undefined)
@@ -583,18 +537,16 @@ export function useFieldList(
     // caret sitting in one of them stays where it was. Handing out fresh ids
     // for all of them would be simpler and would make an append flash the
     // whole list.
-    const nextItems: number[] = []
-    for (let index = 0; index < assigned.length; index++) {
-      nextItems.push(itemsRef.current[index] ?? nextId.current++)
-    }
+    const nextItems = assigned.map(
+      (_row, index) => previous.items[index] ?? nextId.current++
+    )
 
     const nextValues = { ...currentValues }
-    const isFromHost = !report
 
     // Assigning means the rows that were here are gone, and so are their
     // values. Left behind, a value keyed by a stable id that comes round again
     // would surface inside a row that never had it.
-    for (const stableId of itemsRef.current) {
+    for (const stableId of previous.items) {
       for (const name of leafNames) {
         delete nextValues[itemKey(field.name, stableId, name)]
       }
@@ -608,10 +560,10 @@ export function useFieldList(
       const row = assigned[index]
 
       for (const leaf of leaves) {
-        // Rows the host puts back, as an undo does, are no new say on a field
-        // somebody emptied. Rows a rule or an agent assigns are new rows.
+        // Rows the host puts back are no new say on a field somebody emptied.
+        // Rows a rule or an agent assigns are new rows.
         const key = itemKey(field.name, stableId, leaf.name)
-        const held = isFromHost ? currentValues[key] : undefined
+        const held = report ? undefined : currentValues[key]
         const value = assignedValue(leaf, row[leaf.name], held)
         if (value === undefined) {
           continue
@@ -641,27 +593,16 @@ export function useFieldList(
       }
     })
 
-    // The rows an assignment leaves out are the last ones.
-    for (const stableId of itemsRef.current.slice(nextItems.length)) {
-      forgetReports(store, `${field.name}.${stableId}`)
-    }
-
     const next = { items: nextItems, rows: assigned }
-    if (report) {
-      noteRows(previous, next)
-    } else {
-      takeRows(nextItems)
-    }
-
     noteRowCause(
-      nextItems.filter((stableId) => !itemsRef.current.includes(stableId)),
+      nextItems.filter((stableId) => !previous.items.includes(stableId)),
       rowChain.cause
     )
-    const survivors = itemsRef.current.filter((stableId) =>
+    const survivors = previous.items.filter((stableId) =>
       nextItems.includes(stableId)
     )
     setValues(nextValues)
-    setItems(nextItems)
+    setItems(next.items)
 
     if (Object.keys(deliveries).length > 0) {
       setPendingListRows((previous) => ({ ...previous, ...deliveries }))
@@ -673,16 +614,25 @@ export function useFieldList(
     // about a tree that is one commit out of date, which for a consumer that
     // saves what it is handed means saving the old rows. Every position is
     // reported from the first, since an assignment can rewrite all of them.
-    //
-    // Rows the host put back are already the host's, and telling it again
-    // would read as a change of the user's: an undo recorded as a new edit.
     if (report) {
-      emitRows({ from: 0, previous, next }, report)
+      reportRows(previous, next, report, () => true)
       runSurvivorRules(
         { next: nextValues, previous: currentValues, survivors },
         rowChain
       )
+      return
     }
+
+    // Rows the host put back are already the host's, and telling it again
+    // would read as a change of the user's: an undo recorded as a new edit. A
+    // record that also has a field under its own name may have something older
+    // there, and the rows are what the host says of it now.
+    const hostName = translatePathRef.current(field.name)
+    const outdated = rowEntries(field, hostName, previous, next).filter(
+      ({ field, name, value }) =>
+        !isEchoOf(field, value, readHostValue(store, name).value)
+    )
+    tellHost(store, outdated)
   })
 
   useEffect(() => {
@@ -694,42 +644,41 @@ export function useFieldList(
     reportPendingRows(undefined)
   }, [pendingRows, reportPendingRows])
 
-  // How many rows the host held when this list last looked, and under which
-  // name, so the list moves only when the host does. A list resuming its own
-  // rows, or mounted with rows the host never saw, is not overruled for
-  // disagreeing.
-  const seenHostRef = useRef({ count: hostCount, name: hostName })
+  const hostName = parentTranslate(field.name)
+
+  // The host's word this list last heard. A list that comes on screen, with
+  // rows of its own or without the ones the host has, is not overruled for
+  // disagreeing. Nor is one that listens again, put away and shown, to a host
+  // that says the same.
+  const heardRef = useRef<HeldHostValue>(null)
 
   // The host changing its mind about how many rows there are -- an undo, a
   // record swapped underneath -- is taken as an assignment of the host's rows,
-  // the way a field takes a value the host puts back.
-  const followHost = useEffectEvent(
-    (name: string | undefined, count: number | undefined) => {
-      if (name === undefined) {
-        return
-      }
+  // the way a field takes a value the host puts back. As many as there are and
+  // each field follows the host on its own.
+  const followHost = useEffectEvent((word: HeldHostValue) => {
+    const heard = heardRef.current
+    heardRef.current = word
+    const isSame = heard === null || Object.is(heard.value, word.value)
+    const isNews = !isSame && word !== NO_WORD
 
-      const seen = seenHostRef.current
-      seenHostRef.current = { count, name }
-      if (count === undefined || count === seen.count) {
-        return
-      }
-
-      // Under another name because the list above moved the row this one is in:
-      // the host can still hold there what the row before it had.
-      if (seen.name !== undefined && seen.name !== name) {
-        return
-      }
-
-      if (count !== itemsRef.current.length && !isBehind()) {
-        applyRows({ rows: readHostRows() })
-      }
+    const { found, value } = readHostEntry(word.value)
+    const rows = rowsOf(value)
+    const count = clampRowCount(rows.length, { min, max })
+    if (isNews && found && count !== itemsRef.current.length) {
+      applyRows({ rows })
     }
-  )
+  })
 
+  // Listened to rather than rendered: a letter typed in a row by the host's own
+  // hand is a new array too, and the list has nothing to draw for it.
   useEffect(() => {
-    followHost(hostName, hostCount)
-  }, [hostCount, hostName])
+    const entry = hostEntryAtom(store, hostName)
+    const listen = () => followHost(store.get(entry))
+    const leave = store.sub(entry, listen)
+    listen()
+    return leave
+  }, [hostName, store])
 
   // A fixed list offers neither control. `addItem` and `handleRemove` still
   // stop at the bounds, which a fixed list never reaches through the UI.
@@ -745,7 +694,6 @@ export function useFieldList(
     canRemove,
     max,
     translatePath,
-    hostPath,
     initialValue,
   ] as const
 }
