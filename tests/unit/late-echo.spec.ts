@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import type { Field, List } from '@/packages/luna-core/src/type'
+import type { ListRows } from '@/packages/luna-react/src/client/lib/compose-list-value'
 import {
   addReport,
   findAnswered,
   hear,
   isEchoOf,
+  isSameRows,
   type Told,
 } from '@/packages/luna-react/src/client/lib/late-echo'
 
@@ -139,6 +141,25 @@ describe('late echo', () => {
     expect(read([cat])).toBe(1)
     expect(read([cat, {}])).toBe(2)
     expect(awaited(hear(list, named([cat, {}]), 2))).toEqual([])
+  })
+
+  test('knows the rows a list had by what they hold, lists in them included', () => {
+    const size: Field = { ...KIND, defaultValue: 'M', name: 'size' }
+    const list = { ...PETS, fields: [KIND, size, { ...PETS, name: 'pups' }] }
+    const dog = { kind: 'dog', pups: [{ kind: 'pug' }], size: 'M' }
+    const cat = { kind: '', pups: [], size: '' }
+    const isSame = (...handed: object[]) =>
+      isSameRows(list, [dog, cat], handed as ListRows)
+
+    expect(isSame(dog, { kind: null, size: null })).toBe(true)
+    // Nobody told the host of a field that is still on its default.
+    expect(isSame({ ...dog, size: undefined }, cat)).toBe(true)
+    expect(isSame({ ...dog, size: 'L' }, cat)).toBe(false)
+    expect(isSame({ ...dog, kind: 'cow' }, cat)).toBe(false)
+    expect(isSame({ ...dog, pups: [{ kind: 'mutt' }] }, cat)).toBe(false)
+    expect(isSame({ ...dog, pups: [] }, cat)).toBe(false)
+    expect(isSame(dog)).toBe(false)
+    expect(isSame(dog, cat, cat)).toBe(false)
   })
 })
 

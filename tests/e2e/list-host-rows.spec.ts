@@ -27,6 +27,12 @@ const SIZE = {
 }
 const ID = { hidden: true, label: 'Id', name: 'id', type: 'input/text' }
 const NAMED = { label: 'Named', name: 'constructor', type: 'input/text' }
+const NOTES = {
+  fields: [{ label: 'Note', name: 'note', type: 'input/text' }],
+  label: 'Notes',
+  name: 'notes',
+  type: 'list',
+}
 
 function form(
   fields: readonly object[],
@@ -206,30 +212,90 @@ test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
       .toEqual([{ id: 'a1', label: 'Other', size: 'Other' }, {}])
   })
 
-  // Audit BUG-ED7: undoing the removal of a row gives the emptied field of a row
-  // below its default back, though that row never went. Drop .fail once fixed.
-  test.fail(
-    'leave empty what somebody emptied in a row below one put back',
-    async ({ page }) => {
+  // The row put back moves the ones below it down, and each of them is still
+  // the row it was.
+  for (const { blank, fields, inside, stored, what } of [
+    {
+      blank: 'null',
+      fields: [LABEL, SIZE],
+      inside: {},
+      stored: { size: null },
+      what: 'one',
+    },
+    {
+      blank: 'missing',
+      fields: [LABEL, SIZE],
+      inside: {},
+      stored: {},
+      what: 'one, with no key for a blank,',
+    },
+    {
+      blank: 'null',
+      fields: [LABEL, SIZE, NOTES],
+      inside: { notes: [{ note: 'n1' }, { note: 'n2' }] },
+      stored: { size: null },
+      what: 'one with a list in it that',
+    },
+  ]) {
+    test(`go on as they were below ${what} the host puts back`, async ({
+      page,
+    }) => {
       const rows = [
-        { label: 'A', size: 'S' },
-        { label: 'B', size: 'L' },
-        { label: 'C', size: 'XL' },
+        { ...inside, label: 'A', size: 'S' },
+        { ...inside, label: 'B', size: 'L' },
+        { ...inside, label: 'C', size: 'XL' },
       ]
-      await open(page, form([LABEL, SIZE], rows, { blank: 'null' }))
+      await open(page, form(fields, rows, { blank }))
       await field(page, 'items.2.size').fill('')
       await removeRow(page, 1)
       await expect(field(page, 'items.1.label')).toHaveValue('C')
       await expect(field(page, 'items.1.size')).toHaveValue('')
+      await field(page, 'items.1.label').focus()
 
-      await write(page, [rows[0], rows[1], { label: 'C', size: null }])
+      await write(page, [
+        rows[0],
+        rows[1],
+        { ...inside, ...stored, label: 'C' },
+      ])
       await expect(field(page, 'items.2.label')).toHaveValue('C')
 
-      await expect(field(page, 'items.2.size')).toHaveValue('', {
-        timeout: 2000,
-      })
-    }
-  )
+      await expect(field(page, 'items.0.size')).toHaveValue('S')
+      await expect(field(page, 'items.1.size')).toHaveValue('L')
+      await expect(field(page, 'items.2.size')).toHaveValue('')
+      await expect(field(page, 'items.2.label')).toBeFocused()
+    })
+  }
+
+  // Two undos in a row: the row the first one put back is one of the list's when
+  // the second puts another above it.
+  test('go on as they were below two the host puts back one by one', async ({
+    page,
+  }) => {
+    const [a, b] = [
+      { label: 'A', size: 'S' },
+      { label: 'B', size: 'L' },
+    ]
+    const c = { label: 'C', size: null }
+    await open(
+      page,
+      form([LABEL, SIZE], [a, b, { ...c, size: 'XL' }], { blank: 'null' })
+    )
+    await field(page, 'items.2.size').fill('')
+    await removeRow(page, 1)
+    await removeRow(page, 1)
+    await expect(field(page, 'items.0.label')).toHaveValue('C')
+
+    await write(page, [b, c])
+    await expect(field(page, 'items.1.label')).toHaveValue('C')
+    await expect(field(page, 'items.1.size')).toHaveValue('')
+    await field(page, 'items.0.label').focus()
+
+    await write(page, [a, b, c])
+    await expect(field(page, 'items.2.label')).toHaveValue('C')
+    await expect(field(page, 'items.2.size')).toHaveValue('')
+    await expect(field(page, 'items.1.label')).toHaveValue('B')
+    await expect(field(page, 'items.1.label')).toBeFocused()
+  })
 
   // The host answers and then takes the last row back while the list is away.
   test('are the ones left when a list that keeps them is shown again', async ({

@@ -35,6 +35,11 @@
   the last one went, on screen and in what the form sent. With a host that drops
   blank keys, the fields the next row had blank kept the removed row's values.
   See [docs/fields/list.md](docs/fields/list.md#when-a-row-is-added-or-removed).
+- **A row the host puts back leaves the others as they were.** One an undo put
+  back above the rest gave each row the place of the next, so a field somebody
+  had emptied went back to its `defaultValue` and the error of a row was shown on
+  another. Rows a list had before are those rows again when the host hands them
+  back. See [docs/fields/list.md](docs/fields/list.md#when-the-host-puts-rows-back).
 - **Rows a host puts back by writing only the list are shown as written.** A
   host that keeps each report under its own name,
   `{ ...values, [change.name]: change.value }`, still has there what the fields

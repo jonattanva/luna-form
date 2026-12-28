@@ -1,5 +1,6 @@
 import { deepEqual } from 'fast-equals'
 import {
+  getListLeaves,
   holdValue,
   isEmptied,
   isEmpty,
@@ -7,7 +8,7 @@ import {
   type Field,
   type List,
 } from '@luna-form/core'
-import { rowsOf } from './compose-list-value'
+import { rowsOf, type ListRows } from './compose-list-value'
 import type { HostEntry } from './host-value-store'
 
 /**
@@ -60,6 +61,34 @@ export function isEchoOf(field: Field | List, told: unknown, handed: unknown) {
   const [value, other] = [told, handed].map((held) => holdValue(field, held))
   const isBlank = isEmpty(value) || isEmptied(value)
   return isBlank ? isEmpty(other) || isEmptied(other) : deepEqual(value, other)
+}
+
+/**
+ * Whether the rows a host hands are the ones a list had. See `isEchoOf`. A field
+ * left on its default is one the host was never told of.
+ */
+export function isSameRows(
+  list: List,
+  rows: ListRows,
+  handed: ListRows
+): boolean {
+  const leaves = getListLeaves(list.fields)
+  return (
+    rows.length === handed.length &&
+    rows.every((row, at) =>
+      leaves.every((leaf) => {
+        const [value, other] = [row[leaf.name], handed[at][leaf.name]]
+        if (isList(leaf)) {
+          return isSameRows(leaf, rowsOf(value), rowsOf(other))
+        }
+        const isDefault = deepEqual(value, holdValue(leaf, leaf.defaultValue))
+        return (
+          isEchoOf(leaf, value, other) ||
+          (isDefault && isEchoOf(leaf, undefined, other))
+        )
+      })
+    )
+  )
 }
 
 /**

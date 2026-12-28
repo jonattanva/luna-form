@@ -53,7 +53,7 @@ import {
   tellHost,
   type HeldHostValue,
 } from '../lib/host-value-store'
-import { isEchoOf } from '../lib/late-echo'
+import { isEchoOf, isSameRows } from '../lib/late-echo'
 import { resolveValue } from '../lib/resolve-value'
 import { FieldHandlesContext } from './use-apply'
 import { useEntryAtom, useSharedEntryAtom } from './use-entry-atom'
@@ -87,6 +87,10 @@ function assignedValue(leaf: Field | List, given: unknown, held: unknown) {
   }
   return isValidValue(leaf.defaultValue) ? leaf.defaultValue : given
 }
+
+// How many of the rows it had before a list remembers, for a host that puts
+// them back.
+const MAX_PAST = 64
 
 // The name of what a row of `list` holds, with the row's position in `items`
 // instead of its id. Any other name comes back as it is.
@@ -291,6 +295,15 @@ export function useFieldList(
     [field.name, setRuleCause]
   )
 
+  // What the rows were before each change, latest first. A host that puts back
+  // the ones it had, as an undo does, brings back the same rows.
+  const pastRef = useRef<Rows[]>([])
+
+  const placeRows = useCallback((previous: Rows, next: Rows) => {
+    pastRef.current = [previous, ...pastRef.current].slice(0, MAX_PAST)
+    setItems(next.items)
+  }, [])
+
   // Reports what the rows hold from now on. The array says it of every field in
   // them, and `isReported` which are reported on their own too, by the name a
   // consumer can have them under.
@@ -344,7 +357,7 @@ export function useFieldList(
       name: translatePathRef.current(field.name),
       source: 'user',
     })
-    setItems(next.items)
+    placeRows(previous, next)
     touch(field.name)
 
     // A row added rewrites nothing that was there: the array says it all.
@@ -356,6 +369,7 @@ export function useFieldList(
     leafNames,
     max,
     noteRowCause,
+    placeRows,
     reportRows,
     store,
     touch,
@@ -384,7 +398,7 @@ export function useFieldList(
         rows: previous.rows.filter(isKept),
       }
 
-      setItems(next.items)
+      placeRows(previous, next)
       setHeldRows((previous) => omitUnder(previous, [row]))
       setValues(omitUnder(currentValues, [row]))
       touch(field.name)
@@ -395,6 +409,7 @@ export function useFieldList(
       field.name,
       itemsRef,
       min,
+      placeRows,
       reportRows,
       setHeldRows,
       setValues,
@@ -536,9 +551,15 @@ export function useFieldList(
     // identity: React sees the same key, the inputs are not remounted, and a
     // caret sitting in one of them stays where it was. Handing out fresh ids
     // for all of them would be simpler and would make an append flash the
-    // whole list.
+    // whole list. Rows the list had before, which the host puts back as an undo
+    // does, are those again.
+    const isFromHost = !report
+    const past = isFromHost
+      ? pastRef.current.find(({ rows }) => isSameRows(field, rows, assigned))
+      : undefined
+    const reused = past ?? previous
     const nextItems = assigned.map(
-      (_row, index) => previous.items[index] ?? nextId.current++
+      (_row, index) => reused.items[index] ?? nextId.current++
     )
 
     const nextValues = { ...currentValues }
@@ -563,7 +584,7 @@ export function useFieldList(
         // Rows the host puts back are no new say on a field somebody emptied.
         // Rows a rule or an agent assigns are new rows.
         const key = itemKey(field.name, stableId, leaf.name)
-        const held = report ? undefined : currentValues[key]
+        const held = isFromHost ? currentValues[key] : undefined
         const value = assignedValue(leaf, row[leaf.name], held)
         if (value === undefined) {
           continue
@@ -601,8 +622,8 @@ export function useFieldList(
     const survivors = previous.items.filter((stableId) =>
       nextItems.includes(stableId)
     )
+    placeRows(previous, next)
     setValues(nextValues)
-    setItems(next.items)
 
     if (Object.keys(deliveries).length > 0) {
       setPendingListRows((previous) => ({ ...previous, ...deliveries }))

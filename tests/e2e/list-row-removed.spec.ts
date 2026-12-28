@@ -60,10 +60,10 @@ test.describe('A row removed from a list', { tag: ['@e2e'] }, () => {
     await expect(page.locator('form :focus')).toHaveCount(1, { timeout: 2000 })
   })
 
-  // Audit U-ED2: the message of the row removed waits under its position, and
-  // once the row is back it is the valid address that is announced as wrong.
-  // Drop .fail once fixed.
-  test.fail('takes its error along when it is put back', async ({ page }) => {
+  // An error belongs to the row it was found in, wherever that row goes.
+  test('leaves its error on the row below when it is put back', async ({
+    page,
+  }) => {
     await open(page)
     await page.getByRole('button', { name: 'Submit' }).click()
     await expect(mail(page, 1)).toHaveAttribute('aria-invalid', 'true')
@@ -77,8 +77,8 @@ test.describe('A row removed from a list', { tag: ['@e2e'] }, () => {
     await expect(page.locator('input[name="marker"]')).toHaveValue('undone')
     await expect(mail(page, 0)).toHaveValue('one@site.com')
 
-    await expect(mail(page, 0)).not.toHaveAttribute('aria-invalid', 'true', {
-      timeout: 2000,
-    })
+    await expect(mail(page, 0)).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(mail(page, 1)).toHaveValue('wrong')
+    await expect(mail(page, 1)).toHaveAttribute('aria-invalid', 'true')
   })
 })
