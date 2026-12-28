@@ -10,6 +10,14 @@ import type { Definition, Nullable, Sections, ZodSchema } from '@luna-form/core'
 import type { AgentOptions } from '../lib/agent-tools'
 import type { FormState } from '../hook/use-form-action'
 
+// A form's store opens holding what the host does, so a field has its value in
+// the first render, which is the only one a server makes.
+function openStore(value?: Nullable<Record<string, unknown>>) {
+  const store = createStore()
+  store.set(hostValueAtom, value ?? null)
+  return store
+}
+
 export function Form<
   T extends Record<string, unknown> = Record<string, unknown>,
   F = Record<string, unknown>,
@@ -46,7 +54,7 @@ export function Form<
   // host held blank.
   const [start, setStart] = useState(() => ({
     generation: 0,
-    store: createStore(),
+    store: openStore(props.value),
   }))
 
   // How many times a success asked for it. The new store is made here, in the
@@ -58,9 +66,7 @@ export function Form<
   // rendered the cleared `value`.
   const [requested, setRequested] = useState(0)
   if (requested !== start.generation) {
-    const next = createStore()
-    next.set(hostValueAtom, props.value ?? null)
-    setStart({ generation: requested, store: next })
+    setStart({ generation: requested, store: openStore(props.value) })
   }
   const { generation, store } = start
 

@@ -1,4 +1,4 @@
-import { atom, type createStore, type PrimitiveAtom } from 'jotai'
+import { atom, type createStore, type Getter, type PrimitiveAtom } from 'jotai'
 import { isList, isObject, resolveEntry, stepEntry } from '@luna-form/core'
 import type { Nullable } from '@luna-form/core'
 import {
@@ -109,6 +109,16 @@ export function readHostValue(store: Store, name: string): HostEntry {
   return told
     ? told.known[told.known.length - 1]
     : readHostEntry(readRecord(store, name))
+}
+
+/** The same, read inside an atom, which follows what the host says of it. */
+export function getHostValue(
+  get: Getter,
+  store: Store,
+  name: string
+): HostEntry {
+  get(hostEntryAtom(store, name))
+  return readHostValue(store, name)
 }
 
 /**

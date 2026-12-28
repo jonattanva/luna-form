@@ -4,6 +4,21 @@
 
 ### Fixed
 
+- **A form shows what the host passes from its first render.** Every field was
+  drawn blank, or with its `defaultValue`, and took the host's `value` a moment
+  later: a flash on screen, a gap in which what a person typed was overwritten,
+  and blank fields in the HTML a server sends. A radio or a checkbox clicked
+  itself as it took the value, which could keep a menu that was closing open. A
+  description has its `{value}` from the start too, unless it writes a date,
+  which waits for the browser and its time zone. See
+  [docs/setup.md](docs/setup.md#rendering).
+- **What a `value` rule writes as the form opens stays.** The host was told of
+  it, and the field went back to the value the form had opened with, on screen and
+  in what the form sent, unless the host handed the report straight back. A form
+  handed what somebody saved shows now what the rule writes: give the rule
+  `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
+  the rule writes is no longer reported. See
+  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
 - **A field with a `defaultValue` stays empty when a person empties it.** The
   default came back as soon as the text was deleted: the form showed it again,
   never found a `required` field blank, and sent a value the person had taken

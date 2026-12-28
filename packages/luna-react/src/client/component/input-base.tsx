@@ -3,6 +3,7 @@ import { InputGroup } from '../../component/input-group'
 import { renderIfExists } from '../../lib/render-If-exists'
 import { use, useCallback, useEffect, useRef } from 'react'
 import { useInputCore, type InputCoreProps } from '../hook/use-input-core'
+import { ShownValueContext } from '../hook/use-resolved-value'
 import { useValue } from '../hook/use-value'
 import { useLatest } from '../hook/use-latest'
 import { useRegisterApply, type ApplyOptions } from '../hook/use-apply'
@@ -47,8 +48,14 @@ export function InputBase(
     isInitialReady,
   } = props.strategies
 
-  const { hostWord, setValue, shouldSkipOnChange, takeHostChange, value } =
-    useValue(props.field)
+  const {
+    hostWord,
+    setValue,
+    shouldSkipOnChange,
+    shownAtom,
+    takeHostChange,
+    value,
+  } = useValue(props.field)
   const {
     data,
     fetching = false,
@@ -315,7 +322,7 @@ export function InputBase(
       : commonPropsWithOptions
 
   return renderIfExists(props.config.inputs[props.field.type], (Component) => (
-    <>
+    <ShownValueContext value={shownAtom}>
       <InputGroup
         config={props.config}
         context={props.context}
@@ -336,7 +343,7 @@ export function InputBase(
         />
       </InputGroup>
       {formSends && <SubmittedValue name={commonProps.name} {...inputProps} />}
-    </>
+    </ShownValueContext>
   ))
 }
 
