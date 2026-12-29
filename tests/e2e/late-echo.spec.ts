@@ -387,7 +387,42 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(page.locator('pre code')).toContainText('"mon"')
   })
 
-  test('puts a defaultValue back on a reset after the field was emptied', async ({
+  // What brings the default back is the host taking away the blank it stored.
+  for (const [stored, blank] of [
+    ['an empty text', undefined],
+    ['null', 'null'],
+  ] as const) {
+    test(`puts a defaultValue back on a reset after the host stored the clear as ${stored}`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        form(
+          [
+            {
+              defaultValue: 'x',
+              label: 'Label',
+              name: 'label',
+              type: 'input/text',
+            },
+          ],
+          { blank }
+        )
+      )
+      const input = page.locator('input[name="label"]')
+      await expect(input).toHaveValue('x')
+
+      await input.fill('')
+      await echoAll(page)
+      await expect(input).toHaveValue('')
+
+      await page.getByRole('button', { name: 'Reset values' }).click()
+      await expect(input).toHaveValue('x')
+    })
+  }
+
+  // As a page that shows what its server handed back once the record was saved.
+  test('leaves a field with a default empty when the host stores the clear another way', async ({
     page,
   }) => {
     await open(
@@ -402,14 +437,11 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
       ])
     )
     const input = page.locator('input[name="label"]')
-    await expect(input).toHaveValue('x')
-
     await input.fill('')
     await echoAll(page)
-    await expect(input).toHaveValue('')
 
-    await page.getByRole('button', { name: 'Reset values' }).click()
-    await expect(input).toHaveValue('x')
+    await write(page, { label: null })
+    await expect(input).toHaveValue('')
   })
 
   for (const nested of [false, true]) {
@@ -484,63 +516,6 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(input).toHaveValue('abc')
     await expect(page.locator('input[name="copy"]')).toHaveValue('abc')
   })
-
-  // A rule writes for the person, and the host hands back each value it wrote
-  // as late as each letter typed.
-  for (const { of, source, target } of [
-    { of: 'a field', source: 'label', target: 'name' },
-    { of: 'a row', source: 'pets.0.label', target: 'pets.0.name' },
-  ]) {
-    test(`keeps what a rule copies in ${of} and what is typed after it`, async ({
-      page,
-    }) => {
-      const copied = (name: string, writes: string) => [
-        {
-          event: {
-            change: [{ action: 'value', value: { [writes]: '{value}' } }],
-          },
-          label: 'Label',
-          name,
-          type: 'input/text',
-        },
-        { label: 'Name', name: 'name', type: 'input/text' },
-      ]
-      await open(
-        page,
-        form([
-          ...copied('label', 'name'),
-          {
-            fields: copied('label', 'pets/name'),
-            label: 'Pets',
-            name: 'pets',
-            type: 'list',
-          },
-        ])
-      )
-      const from = page.locator(`input[name="${source}"]`)
-      const to = page.locator(`input[name="${target}"]`)
-
-      await from.focus()
-      for (const text of ['a', 'ab', 'abc']) {
-        await page.keyboard.type(text.slice(-1))
-        await expect(to).toHaveValue(text)
-      }
-      await echo(page)
-      await echo(page)
-      await expect(to).toHaveValue('abc')
-
-      // The host has yet to hand back the last values the rule wrote.
-      await caretToEnd(to)
-      for (const letter of 'defgh') {
-        await page.keyboard.type(letter)
-        await echo(page)
-      }
-      await echoAll(page)
-
-      await expect(from).toHaveValue('abc')
-      await expect(to).toHaveValue('abcdefgh')
-    })
-  }
 
   test('keeps what a state rule decided, and takes it back on a host change', async ({
     page,
@@ -624,6 +599,11 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await extra.fill('why')
     await echoAll(page)
     await expect(extra).toHaveValue('why')
+
+    // Nor when the host stores it another way later, as one that saves may.
+    await write(page, { label: undefined })
+    await write(page, {})
+    await expect(extra).toHaveValue('why')
   })
 
   // A field off the screen hears none of the host's answers, so what it said
@@ -660,6 +640,46 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await write(page, { label: 'a' })
     await mode.fill('show')
     await expect(input).toHaveValue('a')
+  })
+
+  // Shown again with the host where it was, a field that kept its value is still
+  // waiting for the answers.
+  test('keeps what was typed in a field shown again before the host answers', async ({
+    page,
+  }) => {
+    const hide = {
+      action: 'state',
+      state: { hidden: true },
+      target: 'label',
+      when: 'hide',
+    }
+    await open(
+      page,
+      form([
+        {
+          event: { change: [hide] },
+          label: 'Mode',
+          name: 'mode',
+          type: 'input/text',
+        },
+        {
+          advanced: { keepValue: true },
+          label: 'Label',
+          name: 'label',
+          type: 'input/text',
+        },
+      ])
+    )
+    const mode = page.locator('input[name="mode"]')
+    const input = page.locator('input[name="label"]')
+    await input.fill('a')
+    await input.fill('ab')
+    await mode.fill('hide')
+    await expect(input).toBeHidden()
+    await mode.fill('show')
+    await expect(input).toBeVisible()
+
+    await echoAll(page, () => expect(input).toHaveValue('ab'))
   })
 
   // A host that keeps the rows as an array and puts an earlier one back -- an
@@ -851,6 +871,159 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     })
   }
 
+  // A list shows blank rows the host has not got, and one that keeps lists whole
+  // makes them once it is told of a field in them, with those above it. That is
+  // no word on how many rows there are by now.
+  for (const min of [1, 3]) {
+    test(`keeps what was typed in a row added to ${min} the host had none of`, async ({
+      page,
+    }) => {
+      const list = { ...ROWS, advanced: { length: { min } } }
+      await open(page, form([list], { nested: true }))
+      const last = rowKeys(page).nth(min - 1)
+      await last.pressSequentially('ab')
+      await addRow(page, 'c')
+
+      await echoAll(page, async () => {
+        await expect(rowKeys(page)).toHaveCount(min + 1)
+        await expect(last).toHaveValue('ab')
+        await expect(rowKeys(page).last()).toHaveValue('c')
+      })
+    })
+  }
+
+  // Nor does it say, by naming the rest of the row, that nothing was typed there.
+  test('keeps what was typed in a second field of a row the host had none of', async ({
+    page,
+  }) => {
+    const note = { label: 'Note', name: 'note', type: 'input/text' }
+    const list = { ...ROWS, advanced: {}, fields: [...ROWS.fields, note] }
+    await open(page, form([list], SHAPED))
+    const second = page.locator('input[name="items.0.note"]')
+    await rowKeys(page).fill('a')
+    await second.fill('b')
+
+    await echoAll(page, () => expect(second).toHaveValue('b'))
+    await expect(rowKeys(page)).toHaveValue('a')
+  })
+
+  // Once it has answered for a row and what was typed in it, the list is its own.
+  test('takes the rows away when a host that caught up at once has none', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await addRow(page, 'c')
+    await echoTogether(page)
+
+    await write(page, { items: [] })
+
+    await expect(rowKeys(page)).toHaveCount(0)
+  })
+
+  // One told of the third row alone has the two above it with nothing in them:
+  // three rows, and as many once it is told of the second.
+  test('keeps a row added while the host fills in one it had nothing in', async ({
+    page,
+  }) => {
+    const list = { ...ROWS, advanced: { length: { min: 3 } } }
+    await open(page, form([list], { nested: true }))
+    await rowKeys(page).nth(2).fill('a')
+    await echoAll(page)
+    await rowKeys(page).nth(1).fill('b')
+    await addRow(page, 'c')
+
+    await echoAll(page, async () => {
+      await expect(rowKeys(page)).toHaveCount(4)
+      await expect(rowKeys(page).last()).toHaveValue('c')
+    })
+  })
+
+  // One that keeps every name apart may have a field and no row for it.
+  test('keeps what was typed in a field the host has without its row', async ({
+    page,
+  }) => {
+    const list = { ...ROWS, advanced: { length: { min: 1 } } }
+    await open(page, form([list]))
+    await write(page, { 'items.0.key': 'a' })
+    await expect(rowKeys(page)).toHaveValue('a')
+    await rowKeys(page).fill('b')
+    await rowKeys(page).fill('bc')
+    await write(page, {})
+
+    await echoAll(page, () => expect(rowKeys(page)).toHaveValue('bc'))
+  })
+
+  // Rows come and go while it is still at the first ones, some of them made by
+  // itself. What it hands is read from where it is by then.
+  test('keeps what was typed again after rows were added and removed', async ({
+    page,
+  }) => {
+    const list = { ...ROWS, advanced: { length: { min: 2 } } }
+    await open(page, form([list], { nested: true }))
+    await rowKeys(page).nth(1).fill('b')
+    await rowKeys(page).nth(0).fill('a')
+    await addRow(page, 'c')
+    await page.getByRole('button', { name: 'Remove Items item 3' }).click()
+    await addRow(page, 'd')
+    await echo(page)
+    await addRow(page, 'e')
+    await echo(page)
+    await rowKeys(page).first().fill('z')
+
+    await echoAll(page, () => expect(rowKeys(page).first()).toHaveValue('z'))
+    await expect(rowKeys(page)).toHaveCount(4)
+  })
+
+  // It has nothing to catch up with, and builds its record anew each time it
+  // renders the form, with nothing new in it.
+  test('keeps what was typed when a host that hears of no change hands what it had', async ({
+    page,
+  }) => {
+    const items = [{ key: 'a' }]
+    await open(page, form([ROWS], { listens: false }))
+    await write(page, { items })
+    await expect(rowKeys(page)).toHaveValue('a')
+    await rowKeys(page).fill('b')
+    await addRow(page, 'c')
+
+    await write(page, { items })
+
+    await expect(rowKeys(page)).toHaveCount(2)
+    await expect(rowKeys(page).first()).toHaveValue('b')
+    await expect(rowKeys(page).last()).toHaveValue('c')
+  })
+
+  // Nor is what somebody typed on the way a late answer when it hands it.
+  test('takes what a host that hears of no change hands, typed before or not', async ({
+    page,
+  }) => {
+    const label = page.locator('input[name="label"]')
+    const field = { label: 'Label', name: 'label', type: 'input/text' }
+    await open(page, form([field], { listens: false }))
+    await label.fill('ab')
+    await label.fill('abc')
+
+    await write(page, { label: 'ab' })
+
+    await expect(label).toHaveValue('ab')
+  })
+
+  // The page of a form nobody has sent yet may hold nothing of it, and still
+  // have a button of its own to clear it.
+  test('empties a field a host that hears of no change names with nothing in it', async ({
+    page,
+  }) => {
+    const label = page.locator('input[name="label"]')
+    const field = { label: 'Label', name: 'label', type: 'input/text' }
+    await open(page, form([field], { listens: false }))
+    await label.fill('ab')
+    await expect(label).toHaveValue('ab')
+
+    await write(page, { label: undefined })
+
+    await expect(label).toHaveValue('')
+  })
+
   test('keeps what was typed in a field the host left out when it answers a row added before', async ({
     page,
   }) => {
@@ -908,6 +1081,93 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await echoAll(page)
     await expect(rowKeys(page)).toHaveCount(2)
     await expect(rowKeys(page).nth(1)).toHaveValue('')
+  })
+
+  // The host says that the last name holds nothing before it says how many rows
+  // are left, and by then the name is of the row added.
+  test('goes on with its rows while the host answers one removed and one added', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await write(page, { items: [{ key: 'a' }, { key: 'b' }] })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await rowKeys(page).nth(1).fill('c')
+
+    await echoAll(page, async () => {
+      await expect(rowKeys(page).nth(0)).toHaveValue('b')
+      await expect(rowKeys(page).nth(1)).toHaveValue('c')
+    })
+  })
+
+  // A list a rule takes starts over, and only that one: any other is still
+  // waiting for its answers.
+  test('goes on with its rows while a rule takes another list and the host answers', async ({
+    page,
+  }) => {
+    const hide = {
+      action: 'state',
+      state: { hidden: true },
+      target: 'others',
+      when: true,
+    }
+    const without = {
+      event: { change: [hide] },
+      label: 'Without others',
+      name: 'without',
+      type: 'checkbox',
+    }
+    const others = { ...ROWS, label: 'Others', name: 'others' }
+    await open(page, form([without, ROWS, others], { nested: true }))
+    await write(page, {
+      items: [{ key: 'a' }, { key: 'b' }],
+      others: [{ key: 'x' }],
+    })
+    await expect(rowKeys(page)).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove Items item 1' }).click()
+    await expect(rowKeys(page)).toHaveCount(1)
+
+    await page.getByRole('checkbox', { name: 'Without others' }).click()
+    await expect(page.locator('input[name="others.0.key"]')).toHaveCount(0)
+
+    await echoAll(page, async () => {
+      await expect(rowKeys(page)).toHaveCount(1)
+      await expect(rowKeys(page)).toHaveValue('b')
+    })
+  })
+
+  // A rule gives a row its date the way the field writes one, and the field
+  // holds it as a day.
+  test('keeps the date a rule gave a row while the host answers the one before', async ({
+    page,
+  }) => {
+    const birth = {
+      event: {
+        change: [{ action: 'value', value: { items: [{ born: '{value}' }] } }],
+      },
+      label: 'Birth',
+      name: 'birth',
+      type: 'input/text',
+    }
+    const date = {
+      advanced: { format: 'dd/MM/yyyy' },
+      label: 'Born',
+      name: 'born',
+      type: 'input/date',
+    }
+    await open(
+      page,
+      form([birth, { ...ROWS, fields: [date] }], { nested: true })
+    )
+    const day = page.locator('input[name="items.0.born"]')
+    await page.locator('input[name="birth"]').fill('15/06/2024')
+    await expect(day).toHaveValue('15/06/2024')
+    await page.locator('input[name="birth"]').fill('20/06/2024')
+    await expect(day).toHaveValue('20/06/2024')
+
+    await echoAll(page, () => expect(day).toHaveValue('20/06/2024'))
   })
 
   // What the rows hold goes on changing once the list has reported them, and the

@@ -6,6 +6,7 @@ import {
   mergeOptionsProps,
   getInputValue,
   getPreselectedValue,
+  isAnswered,
   resolveSource,
   prepareInputProps,
   prepareInputValue,
@@ -234,6 +235,24 @@ describe('Input Helper', () => {
     }
     expect(getInputValue(field, '')).toBe('true')
     expect(getInputValue(field, 'false')).toBe('false')
+  })
+
+  test('should take an empty text for an answer, and no value for none', () => {
+    const field: Field = { name: 'nickname', type: 'input/text' }
+    for (const value of ['', 'Ana', 0, false, []]) {
+      expect(isAnswered(field, value), JSON.stringify(value)).toBe(true)
+    }
+    expect(isAnswered(field, null)).toBe(false)
+    expect(isAnswered(field, undefined)).toBe(false)
+  })
+
+  test('should take an empty text for no answer where there is only a yes and a no', () => {
+    for (const type of ['checkbox', 'checkbox/switch', 'select/active']) {
+      const field = { name: 'active', type } as Field
+      expect(isAnswered(field, ''), type).toBe(false)
+      expect(isAnswered(field, false), type).toBe(true)
+    }
+    expect(isAnswered(undefined, '')).toBe(true)
   })
 
   test('should return the original value if not required', () => {

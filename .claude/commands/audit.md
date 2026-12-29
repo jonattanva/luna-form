@@ -53,7 +53,7 @@ What is audited is the library: `packages/luna-core` and `packages/luna-react`, 
   PLAYWRIGHT_BASE_URL=http://localhost:<port> pnpm playwright test tests/e2e/<spec>.spec.ts --project=chromium
   ```
   Pass the **full path** of the spec: a short filter also matches the worktree name and runs the whole suite.
-- **Editor routes:** `/` is an uncontrolled host, `/reactive` a controlled one that feeds `value` back on every change, `/hydrated` that same host drawn by the server, on screen before its code arrives, and `/server` the server entry. The definition is injected with `inject(page, json)` from `tests/e2e/support/inject.ts`, and on `/hydrated` with `openHydrated(page, definition)` from `hydrated.ts` beside it. Keystroke cost is measured on `/reactive`: on `/` a field does not re-render and every optimisation reads as "no change".
+- **Editor routes:** `/` is an uncontrolled host, `/reactive` a controlled one that feeds `value` back on every change, and `/server` the server entry. The definition is injected with `inject(page, json)` from `tests/e2e/support/inject.ts`. Keystroke cost is measured on `/reactive`: on `/` a field does not re-render and every optimisation reads as "no change".
 - **Noise:**
   - Check `uptime` before measuring. If another session has a `next-server` or Playwright running, parallel tests fail on time: repeat with `--workers=1` and note the load.
   - A failure that disappears on repeat is not a finding, unless the pattern repeats, and then it goes to `investigar`.

@@ -12,7 +12,6 @@ import {
   useActionState,
   useCallback,
   type FormEvent,
-  type RefObject,
 } from 'react'
 import {
   buildSchema,
@@ -50,7 +49,6 @@ export function useFormState<T, F = Record<string, unknown>>(
     Field[],
     Array<{ name: string; offered: ReadonlySet<string> }>,
   ],
-  formRef: RefObject<HTMLFormElement | null>,
   action?: (formData: F, schema?: ZodSchema) => Promise<FormState<T>>,
   options?: FormActionOptions<T>
 ) {
@@ -181,26 +179,7 @@ export function useFormState<T, F = Record<string, unknown>>(
     [formAction]
   )
 
-  // The one submit React does run itself: somebody sent the form before its
-  // code arrived, and React kept it to send it now. The reset that follows is
-  // stopped before any control hears of it.
-  const onEarlySubmit = useCallback(
-    (formData: FormData) => {
-      formRef.current?.addEventListener('reset', stopReset, {
-        capture: true,
-        once: true,
-      })
-      formAction(formData)
-    },
-    [formAction, formRef]
-  )
-
-  return [onEarlySubmit, state, isPending, onSubmit] as const
-}
-
-function stopReset(event: Event) {
-  event.preventDefault()
-  event.stopImmediatePropagation()
+  return [formAction, state, isPending, onSubmit] as const
 }
 
 // What the page sends, less the fields that are put away.

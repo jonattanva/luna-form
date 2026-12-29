@@ -32,16 +32,12 @@ type Apply = (value: Value, options?: ApplyOptions) => boolean
  * not answered yet and which options it offers now, and validated. `validate`
  * answers the field's errors, and shows them when the form shows a person's
  * as they write or leave a field. `runRules` runs the field's change events on
- * a value another field's rule wrote into it, as part of that rule's chain, and
- * `noteReported` tells the field what the consumer hears of it from that rule.
- * `change` is the one its control calls: a person's.
+ * a value another field's rule wrote into it, as part of that rule's chain.
  */
 export type FieldHandle = Readonly<{
   apply: Apply
-  change: (event: InputChangeEvent) => void
   isFetching: () => boolean
   isLocked: () => boolean
-  noteReported: (value: unknown) => void
   options: () => readonly Option[] | undefined
   runRules: (value: unknown, chain: RuleChain) => void
   validate: () => readonly string[]
@@ -87,7 +83,6 @@ export type FieldParts = Readonly<{
   change: (event: InputChangeEvent, apply?: ApplyOptions) => boolean
   fetching: boolean
   locked: boolean
-  noteReported: (value: unknown) => void
   options: () => readonly Option[] | undefined
   runRules: (value: unknown, chain: RuleChain) => void
   validate: () => readonly string[]
@@ -116,10 +111,8 @@ export function useRegisterApply(
     return onRegisterApply(name, {
       apply: (value, options) =>
         partsRef.current.change({ target: { value } }, options ?? {}),
-      change: (event) => partsRef.current.change(event),
       isFetching: () => partsRef.current.fetching,
       isLocked: () => partsRef.current.locked,
-      noteReported: (value) => partsRef.current.noteReported(value),
       options: () => partsRef.current.options(),
       runRules: (value, chain) => partsRef.current.runRules(value, chain),
       validate: () => partsRef.current.validate(),

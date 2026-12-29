@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef } from 'react'
+import { useEffectEvent, useLayoutEffect, useRef } from 'react'
 
 /**
  * A text field drawn as an editable `div`: a control with no `name` in the
@@ -29,10 +29,19 @@ export function Expression({
   const ref = useRef<HTMLDivElement>(null)
 
   // Written in when it comes from elsewhere, so the caret of what the person
-  // types is left where it is.
+  // types is left where it is. Without the blanks around it, which it reports:
+  // an editor can tidy up what it is handed.
+  const write = useEffectEvent((element: HTMLElement) => {
+    const tidy = value.trim()
+    element.textContent = tidy
+    if (tidy !== value) {
+      onChange?.({ target: { value: tidy } })
+    }
+  })
+
   useLayoutEffect(() => {
     if (ref.current && ref.current.textContent !== value) {
-      ref.current.textContent = value
+      write(ref.current)
     }
   }, [value])
 

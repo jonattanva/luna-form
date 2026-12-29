@@ -186,12 +186,12 @@ const BUDGETS: Budget[] = [
   },
   {
     id: 'host-entry-keystroke',
-    title: 'a keystroke a controlled host hands back works out one entry',
-    // The host hands back a record where only the field typed in changed, so
-    // only that field's entry has to be worked out again, however many rows
-    // the list beside it holds.
-    counts: { hostEntry: 1 },
-    target: { hostEntry: 1 },
+    title: 'a keystroke a controlled host hands back works out no entry',
+    // The host hands back a record where only the field typed in changed, and
+    // that is what the field told it: no entry has to be worked out again,
+    // however many rows the list beside it holds.
+    counts: { hostEntry: 0 },
+    target: { hostEntry: 0 },
     measure: async (page) => {
       await openScenario(page, plainAndList(30), '/reactive')
       return countPerKeystroke(page, 'plain')
@@ -212,12 +212,13 @@ const BUDGETS: Budget[] = [
   },
   {
     id: 'host-entry-row-keystroke',
-    title: 'a keystroke in a row a nested host hands back works out that row',
+    title: 'a keystroke in a row a nested host hands back works out the list',
     // A host that keeps the rows as objects hands back a new list on every
-    // keystroke in one of them, and the rows beside it unchanged: the list's
-    // own entry and the field typed in are the ones to work out again.
-    counts: { hostEntry: 2 },
-    target: { hostEntry: 2 },
+    // keystroke in one of them, the rows beside it unchanged and the field
+    // typed in as it was told: the list's own entry is the one to work out
+    // again.
+    counts: { hostEntry: 1 },
+    target: { hostEntry: 1 },
     measure: async (page) => {
       await openScenario(
         page,
@@ -240,6 +241,27 @@ const BUDGETS: Budget[] = [
       await openScenario(page, nestedPreviewList(20), '/reactive')
       await page.locator('button[aria-expanded="false"]').first().click()
       return countPerKeystroke(page, 'section.0.field.0.label')
+    },
+  },
+  {
+    id: 'description-row-removed',
+    title: 'removing a row leaves the descriptions in the others alone',
+    // Every row below the one removed moves up, and its fields go by another
+    // name in the host's record. A description only follows its field's value
+    // when it has a `{value}` to write it in, and none of these has.
+    counts: { description: 0 },
+    target: { description: 0 },
+    measure: async (page) => {
+      await openScenario(page, plainAndList(30), '/reactive')
+      await resetCounters(page)
+      await page
+        .getByRole('button', { name: 'Remove Items item 1', exact: true })
+        .click()
+      await page
+        .locator('input[name="items.29.a"]')
+        .waitFor({ state: 'detached' })
+      await settle(page)
+      return readCounters(page)
     },
   },
   {
@@ -436,7 +458,13 @@ test.describe('Render budgets', { tag: ['@render'] }, () => {
       'one inner Field render per field on mount: 0 is an unprobed build, 60 is development'
     ).toBe(30)
 
-    const alive = pick(counters, ['schema', 'wrapper', 'prepare', 'guard'])
+    const alive = pick(counters, [
+      'schema',
+      'wrapper',
+      'prepare',
+      'guard',
+      'description',
+    ])
     expect(
       Object.values(alive).every((count) => count > 0),
       `every counter that fires on mount has to be alive: ${JSON.stringify(alive)}`

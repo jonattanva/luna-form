@@ -61,6 +61,26 @@ test.describe('Emptying a field from the value prop', { tag: ['@e2e'] }, () => {
     await expect(name).toHaveValue('')
   })
 
+  // The page of a form nobody has sent yet may hold nothing of it, and still
+  // have a button of its own to clear it.
+  test('should empty a field once the value names it with nothing in it', async ({
+    page,
+  }) => {
+    const form = JSON.parse(formWith(`{}`))
+    await inject(page, JSON.stringify({ ...form, host: { holdEcho: true } }))
+    await page.goto('/reactive')
+
+    const name = page.getByTestId('name')
+    await name.fill('John Doe')
+    await expect(name).toHaveValue('John Doe')
+
+    await page.evaluate(() => {
+      ;(window as Host).__lunaWrite?.({ name: undefined })
+    })
+
+    await expect(name).toHaveValue('')
+  })
+
   test('should leave a field the value never mentions alone', async ({
     page,
   }) => {

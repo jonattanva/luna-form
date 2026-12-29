@@ -6,12 +6,6 @@ import { DatePickerInput } from './components/ui/wrapper/date-picker'
 import { DayOfWeekWrapper } from './components/ui/wrapper/day-of-week'
 import { Expression } from './components/ui/wrapper/expression'
 import { Input } from './components/ui/input'
-import {
-  NativeCheckbox,
-  NativeChips,
-  NativeRadio,
-  NativeSelect,
-} from './components/ui/wrapper/native'
 import { Radio } from './components/ui/wrapper/radio'
 import { Resource } from './components/ui/wrapper/resource'
 import { PlanSelect, Select } from './components/ui/wrapper/select'
@@ -54,12 +48,6 @@ export default defineConfig({
     defineCustomInput('input/resource', Resource),
     defineCustomInput('input/date', DatePickerInput),
     defineCustomInput('select/timezone', ComboboxWithGroup),
-
-    // The browser's own, for a form that can be used before its code arrives.
-    defineCustomInput('checkbox/native', NativeCheckbox),
-    defineCustomInput('chips/native', NativeChips),
-    defineCustomInput('radio/native', NativeRadio),
-    defineCustomInput('select/native', NativeSelect),
 
     // A type of the editor's own, written by an agent as a whole number.
     defineCustomInput('rating', Input, {

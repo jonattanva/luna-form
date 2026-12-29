@@ -1,8 +1,8 @@
 import { InputGroup } from '../../component/input-group'
 import { renderIfExists } from '../../lib/render-If-exists'
 import {
+  isAnswered,
   isObject,
-  isUnanswered,
   prepareDefaultValue,
   prepareInputProps,
   resolveSource,
@@ -37,7 +37,7 @@ export function Input(
     {
       data: source,
       translations: props.localization?.translations,
-      value: isUnanswered(props.field, own) ? undefined : props.value,
+      value: isAnswered(props.field, own) ? props.value : undefined,
     }
   )
 

@@ -112,9 +112,9 @@ empty.
 What you keep decides what the form opens with the next time: a field left empty
 stays that way if you hand `''` for it, and
 [takes its default](../fields/input.md#when-the-default-comes-back) if you hand
-nothing. Every blank reaches `onValueChange` as `''`. What the form submits
-leaves some of them out, such as those of a number or a date, so a host that
-keeps only that has no blank to hand back for them.
+nothing. A text somebody deletes reaches `onValueChange` as `''`. What the form
+submits leaves some blanks out, such as those of a number or a date, so a host
+that keeps only that has none to hand back for them.
 
 A **failed** submit is the opposite: nothing is cleared or reset, so what the
 user entered stays on screen next to the errors — typed text, ticked boxes and

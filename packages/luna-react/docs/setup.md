@@ -207,15 +207,6 @@ server renders the form: each field, the rows of a list with their headers, and
 a description with `{value}`. A field the host has nothing for, `undefined` or
 `null`, shows its `defaultValue`. One it hands as an empty text is empty.
 
-A form a server renders can be filled in before its code arrives. Once it does,
-the form takes what each control was left with as that person's change: it holds
-it, reports it with `source: 'user'` and runs the field's change events. What the
-browser puts back by itself, as Firefox does on a reload, counts too. A
-`textarea` rendered with text in it is the exception: React puts that text back.
-A form sent by then is sent when its code arrives, and one that
-[fails](forms/submit.md#the-form-starts-over-on-a-successful-submit) keeps what
-was entered, as any other does.
-
 A control of your own is drawn with its value on the server too, so what it
 writes from it has to read the same there and in the browser, whose language and
 time zone can be others.
@@ -228,12 +219,12 @@ whose store answers a task later can hand back `a` after the user has typed
 `ab`, and the form does not take that `a` as the host's word, or the `b` would
 be lost and every later letter typed into the shortened text.
 
-Each field remembers, in order, the values it reported that the host has not
-handed back yet, and reads what the host hands it against them:
+The form remembers, in order, what it reported of each field that the host has
+not handed back yet, and reads what the host hands it against that:
 
-- **The latest one it reported**: the host has caught up. Nothing changes.
-- **An older one it reported, not handed back yet**: a late echo. It is passed
-  over, along with every report before it.
+- **The latest report**: the host has caught up. Nothing changes.
+- **An older one, not handed back yet**: a late echo. It is passed over, along
+  with every report before it.
 - **Anything else**: the host's own value — one written by code, a reset, or an
   undo to a value the field held before the host last caught up. The field
   takes it, as it always has.
@@ -247,23 +238,25 @@ only `''` says somebody emptied it. See
 
 So an undo works once the host has handed back the field's latest value. One
 sent before that, to a value still waiting to be handed back, reads as a late
-echo. What is remembered of a field is what it reports itself, what another
-field's [`value` action](events/change.md) writes into it, and what its list
-reports, which names every field of every row each time one is added or removed.
+echo. What is remembered of a field is every report of it: its own, one a
+[`value` action](events/change.md) of another field makes, and the ones of its
+list, which says what every field of every row holds each time one is added or
+removed.
+
+A [`list`](fields/list.md#when-the-host-puts-rows-back) reads how many rows the
+host hands it by the same rule, together with what the fields in them hold: one
+row removed and one added leave as many. A number of rows it never reported is
+the host's own, and the list shows that many. Not so when the last of them is
+there only for a field the host was told of: a list shows blank rows its host has
+not got, and one that keeps lists whole makes them as somebody fills them in.
 
 A host that passes no `onValueChange` is told of nothing, so it has nothing to
-catch up with: what it hands is always its own.
+catch up with: what it hands is its own, unless it is what it had handed before.
 
-A [`list`](fields/list.md#when-the-host-puts-rows-back) reads the rows the host
-hands it by the same rule. It remembers the rows it had each time one was added
-or removed, and tells which of those the host is handing back by how many there
-are and by what they hold: one removed and one added leave as many. While two of
-them fit, the rows they disagree about keep what they show. A number of rows it
-never reported is the host's own, and the list shows that many.
-
-Removing a row reports the list and then each name under it, all at once. A host
-that hands those back one at a time still has the old values under the names it
-has not reached, and a row shows them until it does.
+Removing a row reports, in this order, each name no row is left for, with no
+value; the list; and each name under it that has another row's value now. A host
+that keeps each report by its path, as lodash's `set` does, ends with the rows
+there are and no blank one.
 
 ### `Form` from `react-luna-form/server`
 

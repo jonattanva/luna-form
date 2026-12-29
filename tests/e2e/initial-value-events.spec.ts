@@ -363,6 +363,56 @@ test.describe('Initial value events', { tag: ['@e2e'] }, () => {
 
     await expect(page.locator('input[name="holiday_note"]')).toBeVisible()
   })
+
+  // What the rule writes comes from the option the held value stands for, and
+  // there is none to read until the options arrive.
+  test('waits for the options of a source to run what a held choice brings', async ({
+    page,
+  }) => {
+    let serve = () => {}
+    const isServed = new Promise<void>((resolve) => {
+      serve = resolve
+    })
+    await page.route('**/api/held-cities*', async (route) => {
+      await isServed
+      await route.fulfill({
+        json: [{ country: 'Colombia', label: 'Bogota', value: 'bogota' }],
+      })
+    })
+    await inject(
+      page,
+      JSON.stringify({
+        sections: [
+          {
+            fields: [
+              {
+                event: {
+                  change: [
+                    { action: 'value', value: { country: '{country}' } },
+                  ],
+                },
+                label: 'City',
+                name: 'city',
+                source: { url: '/api/held-cities' },
+                type: 'select',
+              },
+              { label: 'Country', name: 'country', type: 'input/text' },
+            ],
+          },
+        ],
+        value: { city: 'bogota' },
+      })
+    )
+
+    const request = page.waitForRequest('**/api/held-cities*')
+    await page.goto('')
+    await request
+    const country = page.locator('input[name="country"]')
+    await expect(country).toBeVisible()
+    serve()
+
+    await expect(country).toHaveValue('Colombia')
+  })
 })
 
 // The value a host passes can change after mount -- an undo, a record swapped
@@ -760,6 +810,31 @@ test.describe('Value events as a form opens', { tag: ['@e2e'] }, () => {
       await expect(control(page, 'toys.1.name')).toHaveValue('stick')
     })
 
+    test(`write in the rows another one gives, with ${title}`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        [
+          text('title', {
+            pets: [{ kind: '{value}' }, { kind: 'cat', note: 'Eats' }],
+          }),
+          // It has written in the blank row too, before there were others.
+          list('pets', [
+            {
+              ...text('kind', { 'pets/note': '{value}!' }),
+              defaultValue: 'bird',
+            },
+            text('note'),
+          ]),
+        ],
+        { host, route, value: { title: 'dog' } }
+      )
+
+      await expect(control(page, 'pets.0.note')).toHaveValue('dog!')
+      await expect(control(page, 'pets.1.note')).toHaveValue('cat!')
+    })
+
     test(`write the rows anew for a rule in one of them, with ${title}`, async ({
       page,
     }) => {
@@ -829,19 +904,27 @@ test.describe('Value events as a form opens', { tag: ['@e2e'] }, () => {
 
   // A saved choice runs its rules once its options are there, and by then
   // somebody may have changed what they would write.
-  for (const { by, change } of [
+  const edit = async (page: Page) => {
+    await control(page, 'slug').fill('mine')
+    await control(page, 'code').fill('')
+    await control(page, 'pets.0.kind').fill('mine')
+    await page.getByRole('button', { name: 'Add a part' }).click()
+    await page.getByRole('button', { name: 'Remove toys item 2' }).click()
+  }
+
+  for (const { change, host, title } of [
+    { change: edit, title: 'a person changes' },
     {
-      by: 'a person',
-      change: async (page: Page) => {
-        await control(page, 'slug').fill('mine')
-        await control(page, 'code').fill('')
-        await control(page, 'pets.0.kind').fill('mine')
-        await page.getByRole('button', { name: 'Add a part' }).click()
-        await page.getByRole('button', { name: 'Remove toys item 2' }).click()
-      },
+      change: edit,
+      host: { blank: 'missing' },
+      title: 'a person changes in a host that drops what is empty',
     },
     {
-      by: 'an agent',
+      change: edit,
+      host: { listens: false },
+      title: 'a person changes in a host that hears of none',
+    },
+    {
       change: (page: Page) =>
         fill(page, {
           code: '',
@@ -850,11 +933,10 @@ test.describe('Value events as a form opens', { tag: ['@e2e'] }, () => {
           slug: 'mine',
           toys: [{ name: 'ball' }],
         }),
+      title: 'an agent changes',
     },
   ]) {
-    test(`leave what ${by} changes while the options load`, async ({
-      page,
-    }) => {
+    test(`leave what ${title} while the options load`, async ({ page }) => {
       const load = await holdOptions(page)
       await open(
         page,
@@ -878,7 +960,7 @@ test.describe('Value events as a form opens', { tag: ['@e2e'] }, () => {
           list('toys', [text('name')]),
           text('last'),
         ],
-        { value: { country: 'co', title: 'Ana' } }
+        { host, value: { code: 'saved', country: 'co', title: 'Ana' } }
       )
       await expect(control(page, 'toys.1.name')).toHaveValue('bone')
       await change(page)
@@ -893,6 +975,46 @@ test.describe('Value events as a form opens', { tag: ['@e2e'] }, () => {
       await expect(control(page, 'toys.0.name')).toHaveValue('ball')
       await expect(control(page, 'parts.0.key')).toHaveValue('')
       await expect(control(page, 'parts.1.key')).toHaveValue('')
+    })
+  }
+
+  // A rule of the row writes in the one somebody adds, and the list is still
+  // somebody's.
+  for (const { add, by } of [
+    {
+      add: (page: Page) =>
+        page.getByRole('button', { name: 'Add item' }).click(),
+      by: 'a person',
+    },
+    {
+      add: (page: Page) => fill(page, { parts: [{}] }),
+      by: 'an agent',
+    },
+  ]) {
+    test(`leave a list ${by} adds a row to while the options load`, async ({
+      page,
+    }) => {
+      const load = await holdOptions(page)
+      const size = text('size', { 'parts/key': '{value}!' })
+      await open(
+        page,
+        [
+          country({ last: '{label}', parts: [{ key: '{label}' }] }),
+          {
+            ...list('parts', [{ ...size, defaultValue: 'small' }, text('key')]),
+            advanced: { length: { min: 0 } },
+          },
+          text('last'),
+        ],
+        { value: { country: 'co' } }
+      )
+      await add(page)
+      await expect(control(page, 'parts.0.key')).toHaveValue('small!')
+
+      load()
+
+      await expect(control(page, 'last')).toHaveValue('Colombia')
+      await expect(control(page, 'parts.0.key')).toHaveValue('small!')
     })
   }
 
@@ -982,6 +1104,30 @@ test.describe('Value events as a form opens', { tag: ['@e2e'] }, () => {
     await expect(kinds(page)).toHaveValue('dog')
   })
 
+  test('leave what the host hands over what another one wrote', async ({
+    page,
+  }) => {
+    const load = await holdOptions(page)
+    await open(
+      page,
+      [
+        country({ last: '{label}', slug: '{label}' }),
+        text('title', { slug: '{value}!' }),
+        text('slug'),
+        text('last'),
+      ],
+      { value: { country: 'co', title: 'Ana' } }
+    )
+    await expect(control(page, 'slug')).toHaveValue('Ana!')
+    await write(page, { slug: 'saved' })
+    await expect(control(page, 'slug')).toHaveValue('saved')
+
+    load()
+
+    await expect(control(page, 'last')).toHaveValue('Colombia')
+    await expect(control(page, 'slug')).toHaveValue('saved')
+  })
+
   test('leave what the form sends as the host saved it', async ({ page }) => {
     const value = { code: '', slug: 'saved', title: 'Ana' }
     await open(
@@ -1046,33 +1192,6 @@ test.describe('Value events as a form opens', { tag: ['@e2e'] }, () => {
       await expect(kinds(page)).toHaveValue('Bea')
     })
   }
-
-  // The host keeps the rows whole, so it has one by the time the second rule
-  // runs: the one the list shows for want of any, which its own rule wrote in.
-  test('leave a list the host saved with no row once a rule writes in its own', async ({
-    page,
-  }) => {
-    await open(
-      page,
-      [
-        text('title', { code: '{value}' }),
-        text('code', { last: '{value}', pets: [{ kind: '{value}' }] }),
-        list('pets', [
-          {
-            ...text('kind', { 'pets/note': '{value}!' }),
-            defaultValue: 'bird',
-          },
-          text('note'),
-        ]),
-        text('last'),
-      ],
-      { host: { nested: true }, value: { pets: [], title: 'Ana' } }
-    )
-
-    await expect(control(page, 'last')).toHaveValue('Ana')
-    await expect(control(page, 'pets.0.note')).toHaveValue('bird!')
-    await expect(kinds(page)).toHaveValue('bird')
-  })
 
   for (const { title, value } of [
     {
@@ -1155,6 +1274,34 @@ test.describe('Value events as a form opens', { tag: ['@e2e'] }, () => {
     )
 
     await expect(page.getByRole('combobox')).toHaveText('No')
+  })
+
+  // A row a rule gives says nothing of the fields it comes without, and the
+  // host may say they are empty.
+  test('leave empty what the host saves empty in a row another one gave', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      [
+        text('title', { pets: [{}] }),
+        {
+          ...list('pets', [
+            text('kind', { 'pets/note': '{value}!', 'pets/last': '{value}' }),
+            text('note'),
+            text('last'),
+          ]),
+          advanced: { length: { min: 0 } },
+        },
+      ],
+      { host: { nested: true }, value: { title: 'Ana' } }
+    )
+    await expect(control(page, 'pets.0.note')).toHaveValue('')
+
+    await write(page, { pets: [{ kind: 'dog', note: '' }] })
+
+    await expect(control(page, 'pets.0.last')).toHaveValue('dog')
+    await expect(control(page, 'pets.0.note')).toHaveValue('')
   })
 
   test('leave a row the host puts back as it was', async ({ page }) => {

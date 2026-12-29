@@ -1,4 +1,4 @@
-import { hasOwn, holdValue, isValidValue, type Field } from '@luna-form/core'
+import { hasOwn, isValidValue, type Field } from '@luna-form/core'
 import { deepEqual } from 'fast-equals'
 import { useSetAtom, useStore } from 'jotai'
 import { use, useCallback, useEffect, useRef } from 'react'
@@ -45,8 +45,7 @@ export function useReplayedChangeEvents(
     data: Parameters<InputStrategies['buildInitialSelected']>[1]
     entity: InputCore['entity']
     getField: InputCoreProps['getField']
-    hostFound: Value['hostFound']
-    hostValue: Value['hostValue']
+    hostWord: Value['hostWord']
     isInitialReady: InputStrategies['isInitialReady']
     takeHostChange: Value['takeHostChange']
   }>
@@ -58,8 +57,7 @@ export function useReplayedChangeEvents(
     data,
     entity,
     getField,
-    hostFound,
-    hostValue,
+    hostWord,
     isInitialReady,
     takeHostChange,
   } = options
@@ -118,13 +116,13 @@ export function useReplayedChangeEvents(
       const handed = found ? hostValue : undefined
       openedRef.current ??= { value: handed }
 
-      // What the host hands the field, held the way the field holds it so the
-      // events fired at mount see the same shape as the ones fired once the
-      // user has typed. Without it, what the field holds by now: its default,
-      // or what a rule wrote in it before it came on screen.
+      // What the field holds by now: what the host handed it, its default, or
+      // what a rule wrote in it before it came on screen. Nothing, once a rule
+      // has hidden it.
       const values = store.get(valueAtom)
-      const held = hasOwn(values, field.name) ? values[field.name] : undefined
-      const opening = isValidValue(handed) ? holdValue(field, handed) : held
+      const opening = hasOwn(values, field.name)
+        ? values[field.name]
+        : undefined
       if (!isValidValue(opening)) {
         return
       }
@@ -167,8 +165,7 @@ export function useReplayedChangeEvents(
     entity,
     field,
     getField,
-    hostFound,
-    hostValue,
+    hostWord,
     isInitialReady,
     readHostEntry,
     store,
@@ -188,7 +185,7 @@ export function useReplayedChangeEvents(
       isValidValue(change.value)
         ? buildInitialSelected(change.value, data, entity)
         : null,
-      { name: translateListPath(field.name), source: 'host' }
+      { name: translateListPath(field.name), source: change.source }
     )
   }, [
     applyStateEventsRef,
@@ -199,8 +196,7 @@ export function useReplayedChangeEvents(
     translateListPath,
     // `useValue` takes a new default the way it takes the host's value.
     field.defaultValue,
-    hostFound,
-    hostValue,
+    hostWord,
     takeHostChange,
   ])
 

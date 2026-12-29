@@ -246,6 +246,49 @@ test.describe(
   }
 )
 
+// Kept through a hide of its own, and gone with the list its row was in: a host
+// that keeps each report under its own name has to hear of that one too.
+test.describe(
+  'A nested list put away when the list around it is hidden',
+  { tag: ['@e2e'] },
+  () => {
+    test('comes back without the rows it had', async ({ page }) => {
+      const { sections } = JSON.parse(definition(true))
+      const change = [
+        {
+          action: 'state',
+          target: 'field',
+          state: { hidden: true },
+          when: 'off',
+        },
+      ]
+      sections[0].fields.push({
+        label: 'Mode',
+        name: 'mode',
+        type: 'input/text',
+        event: { change },
+      })
+      await inject(page, JSON.stringify({ sections }))
+      await page.goto('/reactive')
+      await chip(page, 'Group').click()
+      await addInner(page).click()
+      await labels(page).nth(0).fill('Name')
+      await expect(labels(page).nth(0)).toHaveValue('Name')
+      await chip(page, 'Text').click()
+      await expect(shownLabels(page)).toHaveCount(0)
+
+      const mode = page.locator('input[name="mode"]')
+      await mode.fill('off')
+      await expect(chip(page, 'Group')).toHaveCount(0)
+      await mode.fill('on')
+      await chip(page, 'Group').click()
+
+      await expect(addInner(page)).toBeVisible()
+      await expect(labels(page)).toHaveCount(0)
+    })
+  }
+)
+
 // What the form sends, read off the request to the action: the page shows the
 // last answer until the new one renders.
 async function submitted(page: Page): Promise<unknown> {
