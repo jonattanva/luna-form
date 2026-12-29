@@ -1008,6 +1008,22 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(label).toHaveValue('ab')
   })
 
+  // The page of a form nobody has sent yet may hold nothing of it, and still
+  // have a button of its own to clear it.
+  test('empties a field a host that hears of no change names with nothing in it', async ({
+    page,
+  }) => {
+    const label = page.locator('input[name="label"]')
+    const field = { label: 'Label', name: 'label', type: 'input/text' }
+    await open(page, form([field], { listens: false }))
+    await label.fill('ab')
+    await expect(label).toHaveValue('ab')
+
+    await write(page, { label: undefined })
+
+    await expect(label).toHaveValue('')
+  })
+
   test('keeps what was typed in a field the host left out when it answers a row added before', async ({
     page,
   }) => {
