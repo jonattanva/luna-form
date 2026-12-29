@@ -12,13 +12,6 @@
   description has its `{value}` from the start too, unless it writes a date,
   which waits for the browser and its time zone. See
   [docs/setup.md](docs/setup.md#rendering).
-- **What a `value` rule writes as the form opens stays.** The host was told of
-  it, and the field went back to the value the form had opened with, on screen and
-  in what the form sent, unless the host handed the report straight back. A form
-  handed what somebody saved shows now what the rule writes: give the rule
-  `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
-  the rule writes is no longer reported. See
-  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
 - **The header of a row shows what the row holds now.** It went on showing the
   text the form opened with after a rule had hidden the field or the host had
   taken the value away, and in a list with a `max`, a row added could show the
@@ -154,6 +147,15 @@
   an agent assigns to a list. A `checkbox`, a `checkbox/switch` and a Yes/No,
   which have no empty state, still take their default. See
   [docs/fields/input.md](docs/fields/input.md#when-the-default-comes-back).
+- **A `value` rule leaves what somebody answered as the form opens.** It wrote
+  over what the host had saved each time, so a value a person had corrected was
+  replaced, and a list lost its rows to the ones the rule gives. It now fills in
+  only what has no answer, whether the host hands its data from the start or
+  later, and leaves what a person or an agent changed while the options of a
+  select were loading. **A value a rule worked out and the host saved is not
+  worked out again on opening.** Changing the source writes it anew, as before.
+  See
+  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
 - **Removing a row reports the names no row is left for before the list.** They
   went after it, so a host that keeps each report by its path, as lodash's `set`
   does, built the row again, blank, and the list showed it. See

@@ -597,7 +597,6 @@ test.describe('Hidden target clearing', { tag: ['@e2e'] }, () => {
             },
           ],
           value: {
-            brand: 'Other',
             hides: 'x',
             origin: 'Peru',
             price: '10',

@@ -353,15 +353,16 @@ export function useFieldList(
       const entries = rowEntries(field, hostName, previous, next)
       const report = ({ name, value }: Pick<ValueChange, 'name' | 'value'>) =>
         onValueChangeRef.current?.({ ...origin, name, value })
+      const teller = { by: origin.source, isHeard }
 
       for (const entry of entries.filter((entry) => entry.isGone)) {
-        tellHost(store, [entry], { isHeard })
+        tellHost(store, [entry], teller)
         report(entry)
       }
 
       const list = { field, name: hostName, value: next.rows }
       const left = entries.filter((entry) => !entry.isGone)
-      tellHost(store, [list, ...left], { isHeard })
+      tellHost(store, [list, ...left], teller)
       report(list)
       left.filter(isReported).forEach(report)
     },
@@ -680,7 +681,7 @@ export function useFieldList(
       ({ field, name, value }) =>
         !isEchoOf(field, value, readHostValue(store, name).value)
     )
-    tellHost(store, outdated, { isHeard })
+    tellHost(store, outdated, { by: 'host', isHeard })
   })
 
   useEffect(() => {
