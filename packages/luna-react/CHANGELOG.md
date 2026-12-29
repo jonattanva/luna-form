@@ -12,6 +12,12 @@
   description has its `{value}` from the start too, unless it writes a date,
   which waits for the browser and its time zone. See
   [docs/setup.md](docs/setup.md#rendering).
+- **A form a server renders keeps what is done in it before its code arrives.**
+  The text stayed on screen, but the form never learned of it: the field was
+  blank again as soon as it showed an error. The same happened to what the
+  browser puts back when somebody returns to the page. The form now takes what
+  each control was left with as that person's change. See
+  [docs/setup.md](docs/setup.md#rendering).
 - **The header of a row shows what the row holds now.** It went on showing the
   text the form opened with after a rule had hidden the field or the host had
   taken the value away, and in a list with a `max`, a row added could show the

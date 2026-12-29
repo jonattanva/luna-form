@@ -130,7 +130,17 @@ function writeNested(
 
 export function ReactiveFormPreview() {
   const { code, read } = useDefinition()
+  return <ReactiveForm code={code} read={read} />
+}
 
+/**
+ * The host the tests drive, on the definition it is handed. `read` is false
+ * while there is none to draw yet: see `useDefinition`.
+ */
+export function ReactiveForm({
+  code,
+  read,
+}: Readonly<{ code: string; read: boolean }>) {
   const [result, setResult] = useState<{
     message: string
     form: Record<string, unknown>
