@@ -57,9 +57,9 @@ export function Form({
 
   // The client form submits through `onSubmit`, which dispatches the action
   // itself so that React resets nothing after a failed submit. See
-  // `useFormState`. `action` stays in the markup all the same: a form submitted
-  // before hydration then throws, instead of navigating to its own URL with
-  // every field in the query string.
+  // `useFormState`. `action` stays in the markup all the same: React keeps a
+  // form sent before its code arrives and sends it then, instead of the browser
+  // navigating to its own URL with every field in the query string.
   return (
     <div className="h-full w-full">
       <form

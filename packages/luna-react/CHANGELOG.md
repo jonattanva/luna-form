@@ -12,6 +12,18 @@
   description has its `{value}` from the start too, unless it writes a date,
   which waits for the browser and its time zone. See
   [docs/setup.md](docs/setup.md#rendering).
+- **A form a server renders keeps what is done in it before its code arrives.**
+  The text stayed on screen, but the form never learned of it: the field was
+  blank again as soon as it showed an error, and a form sent that early came
+  back empty when it failed. The same happened to what the browser puts back
+  when somebody returns to the page. The form now takes what each control was
+  left with as that person's change, and a failed submit clears nothing there
+  either. See [docs/setup.md](docs/setup.md#rendering).
+- **A key pressed as a field appears is not lost.** For a moment a field was on
+  screen without hearing its own value, and of several keys pressed in it only
+  the last one stayed: in a form that had just opened, and in a field or a row a
+  rule shows. It took keys faster than a person's, as those of an automated test
+  are.
 - **The header of a row shows what the row holds now.** It went on showing the
   text the form opened with after a rule had hidden the field or the host had
   taken the value away, and in a list with a `max`, a row added could show the

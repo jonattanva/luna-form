@@ -9,6 +9,7 @@ import { collectSourceTargets, prepare } from '@luna-form/core'
 import { useFormState, type FormState } from '../hook/use-form-action'
 import { useCallback, useEffect, useMemo, type RefObject } from 'react'
 import { hostValueAtom } from '../lib/host-value-store'
+import { useEarlyChanges } from '../hook/use-early-changes'
 import { useLatest } from '../hook/use-latest'
 import { useSchema } from '../hook/use-schema'
 import { useSetAtom } from 'jotai'
@@ -88,6 +89,7 @@ export function FormContent<
   const onSuccess = props.onSuccess
   const [action, state, isPending, onSubmit] = useFormState(
     getSchema,
+    formRef,
     props.action,
     {
       onReset: props.onReset,
@@ -196,6 +198,8 @@ export function FormContent<
   useEffect(() => {
     setHostValue(props.value ?? null)
   }, [setHostValue, props.value])
+
+  useEarlyChanges(formRef, getSchema)
 
   return (
     <>

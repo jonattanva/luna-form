@@ -14,7 +14,7 @@ import {
 import { action } from '@/app/action'
 import { useDefinition } from '@/lib/store'
 import { convertCodeToForm } from '@/lib/convert-code'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
 
 declare global {
   interface Window {
@@ -130,7 +130,17 @@ function writeNested(
 
 export function ReactiveFormPreview() {
   const { code, read } = useDefinition()
+  return <ReactiveForm code={code} read={read} />
+}
 
+/**
+ * The host the tests drive, on the definition it is handed. `read` is false
+ * while there is none to draw yet: see `useDefinition`.
+ */
+export function ReactiveForm({
+  code,
+  read,
+}: Readonly<{ code: string; read: boolean }>) {
   const [result, setResult] = useState<{
     message: string
     form: Record<string, unknown>
@@ -197,13 +207,21 @@ export function ReactiveFormPreview() {
   // for the item selected: `host.items` holds each item's values by its id,
   // and opening one hands the form its values in place of the ones it had,
   // and names it to the agent as the item the form edits. `host.remount`
-  // draws the form anew for each item instead, as a host keying it does.
+  // draws the form anew for each item instead, as a host keying it does, and
+  // `host.transition` opens it in a transition, as a router does a page.
   const items = isRecord(host?.items) ? host.items : {}
   const [opened, setOpened] = useState<string>()
   function handleOpen(id: string) {
     const item = items[id]
-    setOpened(id)
-    setValues(isRecord(item) ? item : {})
+    const open = () => {
+      setOpened(id)
+      setValues(isRecord(item) ? item : {})
+    }
+    if (host?.transition === true) {
+      startTransition(open)
+    } else {
+      open()
+    }
   }
 
   // A title set through `window.__lunaRetitle`, over the injected one.
