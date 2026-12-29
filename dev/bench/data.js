@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798588041450,
+  "lastUpdate": 1798588080711,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "1ae9971acfc4e39193c70cb716e0b324fce6909b",
-          "message": "Merge pull request #138 from jonattanva/claude/fixed-options\n\nfeat(schema): hold a field to the options its definition writes",
-          "timestamp": "2026-11-03T15:18:23-05:00",
-          "tree_id": "c0fd7f71fdfc2cf5abb2ba00a9c6e51a123c0686",
-          "url": "https://github.com/jonattanva/luna-form/commit/1ae9971acfc4e39193c70cb716e0b324fce6909b"
-        },
-        "date": 1793737205452,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 77.4,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 21.3,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "6a02621cfaab50a0ca42bc4d5e25c11f2b47c46c",
           "message": "Merge pull request #140 from jonattanva/claude/max-params\n\nchore(lint): hold the library's functions to four parameters",
           "timestamp": "2026-11-03T15:18:36-05:00",
@@ -9051,6 +9017,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 40.5,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "be8f78f2c8723b4f81eee83260dfb43f730520f0",
+          "message": "Merge pull request #239 from jonattanva/claude/typed-before-ready\n\nfix(react): keep what is done in a form as it opens",
+          "timestamp": "2026-12-29T18:46:19-05:00",
+          "tree_id": "b5ebfbda76312d835a4cccb0fe39d608fd9a0f2b",
+          "url": "https://github.com/jonattanva/luna-form/commit/be8f78f2c8723b4f81eee83260dfb43f730520f0"
+        },
+        "date": 1798588080459,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 91.1,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 19.9,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 67.7,
             "unit": "ms"
           }
         ]
