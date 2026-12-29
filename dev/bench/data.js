@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798524329466,
+  "lastUpdate": 1798524391615,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "256a8a39830a2eab0bd54d1b54c3ee6a7527b878",
-          "message": "Merge pull request #136 from jonattanva/claude/yes-no-default\n\nfix(schema): read an empty Yes/No as its default answer",
-          "timestamp": "2026-10-31T00:27:43-05:00",
-          "tree_id": "584e4f0efe62bbf1f68078fcfd67c7f7780e0c17",
-          "url": "https://github.com/jonattanva/luna-form/commit/256a8a39830a2eab0bd54d1b54c3ee6a7527b878"
-        },
-        "date": 1793424533751,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 62.5,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 22.7,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "73a9c9b26cf0a7d46d9d61c4340c0a8708a10fb4",
           "message": "Merge pull request #137 from jonattanva/claude/keepvalue-nested-list-rows-b28513\n\nfix(list): give a kept nested list its rows back when it is shown again",
           "timestamp": "2026-11-03T15:14:19-05:00",
@@ -9041,6 +9007,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 63.6,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "67c91cf2b6c80aad97ec4eedd2ae03b7d5d497e3",
+          "message": "Merge pull request #237 from jonattanva/claude/host-value-first-render\n\nfix(react): show the host's value from the first render",
+          "timestamp": "2026-12-29T01:04:21-05:00",
+          "tree_id": "0a08a16f04551dbcf239a5be65af405231c0e2ed",
+          "url": "https://github.com/jonattanva/luna-form/commit/67c91cf2b6c80aad97ec4eedd2ae03b7d5d497e3"
+        },
+        "date": 1798524391579,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 48.6,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 17.1,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 41,
             "unit": "ms"
           }
         ]
