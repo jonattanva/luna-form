@@ -6,6 +6,7 @@ import {
   getListLeaves,
   hasOwn,
   holdValue,
+  isAnswered,
   isEmptied,
   isList,
   isValidValue,
@@ -80,7 +81,7 @@ type SurvivorValues = Readonly<{
 // it starts from its default, as in a row added by hand, or stays as it was
 // when somebody emptied it (`held`).
 function assignedValue(leaf: Field | List, given: unknown, held: unknown) {
-  if (isList(leaf) || isValidValue(given)) {
+  if (isList(leaf) || isAnswered(leaf, given)) {
     return given
   }
   if (isEmptied(held)) {
@@ -157,6 +158,7 @@ export function useFieldList(
   // `handleRemove` keep their identity while still reporting to whoever is
   // listening now.
   const onValueChangeRef = useLatest(onValueChange)
+  const isHeard = !!onValueChange
 
   // A row's leaves, columns walked through, computed once per field. Kept as
   // the definitions rather than only the names because assigning has to tell a
@@ -351,19 +353,20 @@ export function useFieldList(
       const entries = rowEntries(field, hostName, previous, next)
       const report = ({ name, value }: Pick<ValueChange, 'name' | 'value'>) =>
         onValueChangeRef.current?.({ ...origin, name, value })
+      const teller = { by: origin.source, isHeard }
 
       for (const entry of entries.filter((entry) => entry.isGone)) {
-        tellHost(store, [entry])
+        tellHost(store, [entry], teller)
         report(entry)
       }
 
       const list = { field, name: hostName, value: next.rows }
       const left = entries.filter((entry) => !entry.isGone)
-      tellHost(store, [list, ...left])
+      tellHost(store, [list, ...left], teller)
       report(list)
       left.filter(isReported).forEach(report)
     },
-    [field, onValueChangeRef, store, translatePathRef]
+    [field, isHeard, onValueChangeRef, store, translatePathRef]
   )
 
   const addItem = useCallback(() => {
@@ -678,7 +681,7 @@ export function useFieldList(
       ({ field, name, value }) =>
         !isEchoOf(field, value, readHostValue(store, name).value)
     )
-    tellHost(store, outdated)
+    tellHost(store, outdated, { by: 'host', isHeard })
   })
 
   useEffect(() => {

@@ -12,13 +12,6 @@
   description has its `{value}` from the start too, unless it writes a date,
   which waits for the browser and its time zone. See
   [docs/setup.md](docs/setup.md#rendering).
-- **What a `value` rule writes as the form opens stays.** The host was told of
-  it, and the field went back to the value the form had opened with, on screen and
-  in what the form sent, unless the host handed the report straight back. A form
-  handed what somebody saved shows now what the rule writes: give the rule
-  `onlyIfTargetEmpty` to keep the saved value. A target that already holds what
-  the rule writes is no longer reported. See
-  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
 - **The header of a row shows what the row holds now.** It went on showing the
   text the form opened with after a rule had hidden the field or the host had
   taken the value away, and in a list with a `max`, a row added could show the
@@ -99,13 +92,20 @@
   the list had reported. After removing a row and adding another, the new one
   could take what had been typed in the one removed. What a list reports of its
   rows is now remembered for every field in them, and the rows the host hands
-  back are told apart by what they hold, not only by how many there are. See
+  back are told apart by what they hold, not only by how many there are. A row
+  the host only makes to hold what was typed in a blank one does not take away
+  those added since, nor what was typed next to it. See
   [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
 - **What a rule writes does not go back while the host catches up.** With a host
   that answers late, a field a `value` rule wrote showed again each value the
   host handed back in turn, and letters typed over it meanwhile were lost. What
   a rule writes in a field is now remembered as what the field reports itself
   is. See [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
+- **A host that passes no `onValueChange` can change the rows of a list.** After
+  a rule, an agent or a person had changed them, as many rows as the form had
+  opened with were taken for a late answer: an empty list did not empty it, and
+  a single row came in over the first one and left the rest. See
+  [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
 - **A field a rule hid comes back without what it held, whatever the host is
   doing.** Shown again before the host had answered, or in a form whose host
   hands nothing back, it had the value the rule had taken, and sent it. A list
@@ -138,6 +138,24 @@
 
 ### Changed
 
+- **A field the host holds as an empty text opens empty.** It took its
+  `defaultValue`, so what a person had deleted and saved came back each time the
+  form was opened. An empty text is now what somebody left there; `undefined`,
+  `null` and a missing key still ask for the default. **A host that starts or
+  resets a field with `''` no longer gets its default:** leave the key out, or
+  hand `undefined` or `null`. The same goes for `''` in a row a `value` rule or
+  an agent assigns to a list. A `checkbox`, a `checkbox/switch` and a Yes/No,
+  which have no empty state, still take their default. See
+  [docs/fields/input.md](docs/fields/input.md#when-the-default-comes-back).
+- **A `value` rule leaves what somebody answered as the form opens.** It wrote
+  over what the host had saved each time, so a value a person had corrected was
+  replaced, and a list lost its rows to the ones the rule gives. It now fills in
+  only what has no answer, whether the host hands its data from the start or
+  later, and leaves what a person or an agent changed while the options of a
+  select were loading. **A value a rule worked out and the host saved is not
+  worked out again on opening.** Changing the source writes it anew, as before.
+  See
+  [docs/events/change.md](docs/events/change.md#when-a-change-event-runs-at-mount).
 - **Removing a row reports the names no row is left for before the list.** They
   went after it, so a host that keeps each report by its path, as lodash's `set`
   does, built the row again, blank, and the list showed it. See

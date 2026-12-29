@@ -5,16 +5,21 @@ import {
   getHostValue,
   hostEntryAtom,
   hostValueAtom,
+  readGiven,
   readHostEntry,
   readHostValue,
   tellHost,
 } from '@/packages/luna-react/src/client/lib/host-value-store'
 
 const KIND: Field = { label: 'Kind', name: 'kind', type: 'input/text' }
+const DAYS: Field = { label: 'Days', name: 'days', type: 'chips' }
 const PETS: List = { fields: [KIND], name: 'pets', type: 'list' }
 
 const DOG = { kind: 'dog' }
 const CAT = { kind: 'cat' }
+
+// Who tells the host, which listens.
+const PERSON = { by: 'user', isHeard: true } as const
 
 type Store = ReturnType<typeof createStore>
 type Pets = Array<{ kind?: string }>
@@ -54,8 +59,8 @@ describe('host value store', () => {
     store.set(hostValueAtom, { kind: 'dog' })
     const said = listen(store, ['kind'])
 
-    tellHost(store, [{ field: KIND, name: 'kind', value: 'c' }])
-    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'c' }], PERSON)
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }], PERSON)
     said.length = 0
     store.set(hostValueAtom, { kind: 'c' })
     store.set(hostValueAtom, { kind: 'cat' })
@@ -68,8 +73,8 @@ describe('host value store', () => {
   test('reads what the host was last told until it says something else', () => {
     const store = createStore()
     store.set(hostValueAtom, { kind: 'dog' })
-    tellHost(store, [{ field: KIND, name: 'kind', value: 'c' }])
-    tellHost(store, [{ field: KIND, name: 'kind', value: undefined }])
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'c' }], PERSON)
+    tellHost(store, [{ field: KIND, name: 'kind', value: undefined }], PERSON)
     expect(readHostValue(store, 'kind')).toMatchObject({ value: undefined })
 
     store.set(hostValueAtom, { kind: 'c' })
@@ -83,7 +88,7 @@ describe('host value store', () => {
   test('says to a new reader what the host was told, and that it was', () => {
     const store = createStore()
     store.set(hostValueAtom, { kind: 'dog' })
-    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }], PERSON)
 
     expect(store.get(hostEntryAtom(store, 'kind'))).toEqual({
       isTold: true,
@@ -96,10 +101,10 @@ describe('host value store', () => {
   test('says what the host was last told to who had read what it was told before', () => {
     const store = createStore()
     const shown = atom((get) => getHostValue(get, store, 'kind').value)
-    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }], PERSON)
     expect(store.get(shown)).toBe('cat')
 
-    tellHost(store, [{ field: KIND, name: 'kind', value: undefined }])
+    tellHost(store, [{ field: KIND, name: 'kind', value: undefined }], PERSON)
     expect(store.get(shown)).toBeUndefined()
   })
 
@@ -109,7 +114,7 @@ describe('host value store', () => {
     const store = createStore()
     store.set(hostValueAtom, { kind: 'dog' })
     const said = listen(store, ['kind'])
-    tellHost(store, [{ field: KIND, name: 'kind', value: '' }])
+    tellHost(store, [{ field: KIND, name: 'kind', value: '' }], PERSON)
     said.length = 0
     store.set(hostValueAtom, { kind: null })
     expect(said).toEqual([])
@@ -117,6 +122,110 @@ describe('host value store', () => {
     store.set(hostValueAtom, {})
     expect(said).toHaveLength(1)
     expect(readHostValue(store, 'kind').found).toBe(false)
+  })
+
+  // It answers nothing, so a value the form went through is its own word. What
+  // it held it can write anew each time it renders the form.
+  test('says all that a host which hears of no change hands, but what it held', () => {
+    const store = createStore()
+    const days = { field: DAYS, name: 'days' }
+    const unheard = { by: 'user', isHeard: false } as const
+    store.set(hostValueAtom, { days: ['mon'] })
+    const said = listen(store, ['days'])
+    tellHost(store, [{ ...days, value: ['tue'] }], unheard)
+    tellHost(store, [{ ...days, value: ['wed'] }], unheard)
+    expect(readHostValue(store, 'days').value).toEqual(['wed'])
+
+    said.length = 0
+    store.set(hostValueAtom, { days: ['mon'] })
+    expect(said).toEqual([])
+
+    store.set(hostValueAtom, { days: ['tue'] })
+    expect(said).toEqual([['days', { value: ['tue'] }]])
+  })
+
+  test('says that a host which hears of no change has no rows', () => {
+    const store = createStore()
+    store.set(hostValueAtom, {})
+    const said = listen(store, ['pets'])
+    tellHost(store, [{ field: PETS, name: 'pets', value: [DOG, CAT] }], {
+      by: 'event',
+      isHeard: false,
+    })
+    said.length = 0
+
+    store.set(hostValueAtom, { pets: [] })
+    expect(said).toEqual([['pets', { value: [] }]])
+  })
+
+  test('knows who gave what the host holds until it holds something else', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { kind: 'dog' })
+    expect(readGiven(store, 'kind')).toEqual({ by: 'host', value: 'dog' })
+
+    const rule = { by: 'event', isHeard: true } as const
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }], rule)
+    expect(readGiven(store, 'kind')).toMatchObject({ by: 'event' })
+    store.set(hostValueAtom, { kind: 'cat' })
+    expect(readGiven(store, 'kind')).toMatchObject({ by: 'event' })
+
+    store.set(hostValueAtom, { kind: 'cow' })
+    expect(readGiven(store, 'kind')).toEqual({ by: 'host', value: 'cow' })
+  })
+
+  test('knows what somebody emptied for an empty text, however the host stores it', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { kind: 'dog' })
+    tellHost(store, [{ field: KIND, name: 'kind', value: '' }], PERSON)
+
+    store.set(hostValueAtom, {})
+    expect(readHostValue(store, 'kind').value).toBeUndefined()
+    expect(readGiven(store, 'kind')).toMatchObject({ by: 'user', value: '' })
+  })
+
+  // A row a rule gives comes with fields it says nothing of.
+  test("takes for the host's what it holds in a field nobody gave a value", () => {
+    const store = createStore()
+    const rule = { by: 'event', isHeard: true } as const
+    const row = { field: KIND, name: 'pets.0.kind', value: undefined }
+    tellHost(store, [{ field: PETS, name: 'pets', value: [{}] }, row], rule)
+    store.set(hostValueAtom, { pets: [{}] })
+
+    store.set(hostValueAtom, { pets: [{ kind: '' }] })
+    expect(readGiven(store, 'pets.0.kind')).toEqual({ by: 'host', value: '' })
+  })
+
+  // A host that keeps lists whole and names every field makes the row of the
+  // first field it is told of, and names the rest of it on the way.
+  test('says nothing of a field the host only names as it makes its row', () => {
+    const store = createStore()
+    const NOTE: Field = { label: 'Note', name: 'note', type: 'input/text' }
+    store.set(hostValueAtom, {})
+    const said = listen(store, ['pets.0.note'])
+    for (const [field, value] of [
+      [KIND, 'dog'],
+      [NOTE, 'Sleeps'],
+    ] as const) {
+      tellHost(store, [{ field, name: `pets.0.${field.name}`, value }], PERSON)
+    }
+    said.length = 0
+
+    store.set(hostValueAtom, { pets: [{ kind: 'dog', note: undefined }] })
+    expect(said).toEqual([])
+  })
+
+  // One that keeps every name apart may have the field and no row.
+  test('says nothing of a field the host goes on having without its row', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { 'pets.0.kind': 'dog' })
+    const said = listen(store, ['pets.0.kind'])
+    const typed = { field: KIND, name: 'pets.0.kind', value: 'cat' }
+    tellHost(store, [typed], PERSON)
+    said.length = 0
+
+    store.set(hostValueAtom, { 'pets.0.kind': 'dog', title: 'Ana' })
+    store.set(hostValueAtom, { 'pets.0.kind': 'cat', title: 'Ana' })
+    expect(said).toEqual([])
   })
 
   // Taking a row out and adding one leaves as many: the answers look the same
@@ -190,20 +299,28 @@ describe('host value store', () => {
 // What a list tells the host once its first row is removed: the last position
 // has no row, and every other has the one that was below it.
 function tellRemoval(store: Store, pets: Pets) {
-  tellHost(store, [{ ...kindAt(pets, pets.length), isMoved: true }])
-  tellHost(store, [
-    { field: PETS, name: 'pets', value: pets },
-    ...pets.map((_, at) => ({ ...kindAt(pets, at), isMoved: true })),
-  ])
+  tellHost(store, [{ ...kindAt(pets, pets.length), isMoved: true }], PERSON)
+  tellHost(
+    store,
+    [
+      { field: PETS, name: 'pets', value: pets },
+      ...pets.map((_, at) => ({ ...kindAt(pets, at), isMoved: true })),
+    ],
+    PERSON
+  )
 }
 
 // The same once a row is added after the others.
 function tellAddition(store: Store, pets: Pets) {
   const last = pets.length - 1
-  tellHost(store, [
-    { field: PETS, name: 'pets', value: pets },
-    ...pets.map((_, at) => ({ ...kindAt(pets, at), isMoved: at === last })),
-  ])
+  tellHost(
+    store,
+    [
+      { field: PETS, name: 'pets', value: pets },
+      ...pets.map((_, at) => ({ ...kindAt(pets, at), isMoved: at === last })),
+    ],
+    PERSON
+  )
 }
 
 function kindAt(pets: Pets, at: number) {

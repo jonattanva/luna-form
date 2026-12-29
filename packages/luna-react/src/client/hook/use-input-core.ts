@@ -1,8 +1,13 @@
 import { fieldStateAtom } from '../lib/state-store'
 import { ListPathContext } from '../context/list-path-context'
-import { readHostValue, repeatHost, tellHost } from '../lib/host-value-store'
-import { rowsOf } from '../lib/compose-list-value'
-import { isUnder, omitKey, omitUnder } from '../lib/store-helper'
+import {
+  readGiven,
+  readHostValue,
+  repeatHost,
+  tellHost,
+} from '../lib/host-value-store'
+import { composeListValue, rowEntries, rowsOf } from '../lib/compose-list-value'
+import { isUnder, omitKey, omitUnder, ownEntry } from '../lib/store-helper'
 import { inputErrorAtom } from '../lib/error-store'
 import {
   heldListRowsAtom,
@@ -34,6 +39,7 @@ import {
   handleValueEvent,
   renderOptions,
   holdValue,
+  isAnswered,
   isClickable,
   isDateRange,
   isEmpty,
@@ -158,6 +164,7 @@ export function useInputCore(
   const getHandles = use(FieldHandlesContext)
 
   const { setValue, value, setSource } = deps
+  const isHeard = !!props.onValueChange
 
   const valueRef = useLatest(value)
   const translations = props.localization?.translations
@@ -237,7 +244,7 @@ export function useInputCore(
     value: unknown,
     cause: ValueCause
   ) {
-    tellHost(store, [{ field, name, value }])
+    tellHost(store, [{ field, name, value }], { by: 'event', isHeard })
     props.onValueChange?.({
       cause,
       name,
@@ -367,11 +374,50 @@ export function useInputCore(
     return isList(field) ? rowsOf(value).length > 0 : isValidValue(value)
   }
 
-  // Whether the host's record holds a key, empty included. A key named as
-  // `undefined` says nothing about it: that is how `withDeclaredFields` names a
-  // field the host never stored, and a record read back from JSON leaves it out.
-  function carries(key: string): boolean {
-    return readHostValue(store, translateListPath(key)).value !== undefined
+  // Whether somebody has answered a field: the host, a person or an agent. What a
+  // rule wrote is nobody's answer.
+  //
+  // `isNullAnswer` takes a `null` for one too. A key named as `undefined` never
+  // is: that is how `withDeclaredFields` names a field the host never stored,
+  // and a record read back from JSON leaves it out.
+  function isFieldAnswered(target: string, isNullAnswer: boolean): boolean {
+    const { by, value } = readGiven(store, translateListPath(target))
+    const isRuled = by === 'event'
+    if (isNullAnswer) {
+      return value !== undefined && !isRuled
+    }
+    return isAnswered(props.getField(target), value) && !isRuled
+  }
+
+  // The same of a list, which is answered whole: once something in it is, or its
+  // rows are, or when the host has rows for it that no rule has written in, none
+  // of them included.
+  function isListAnswered(target: string, list: MountedList): boolean {
+    const path = translateListPath(target)
+    const held = readHostValue(store, path).value
+    const shown = composeListValue({ name: target, path }, list, {
+      mounted: store.get(mountedListsAtom),
+      values: store.get(valueAtom),
+    })
+    const given = [
+      { field: list.field, name: path },
+      ...rowEntries(
+        list.field,
+        path,
+        { items: [], rows: rowsOf(held) },
+        { items: [...list.items], rows: shown }
+      ),
+    ].map(({ field, name }) => ({ field, ...readGiven(store, name) }))
+
+    const isRuled = given.some(({ by }) => by === 'event')
+    const isSaved = isRows(held) && !isRuled
+    const hasAnswer = given.some(({ by, field, value }) => {
+      if (isList(field)) {
+        return by === 'agent' || by === 'user'
+      }
+      return isAnswered(field, value) && by !== 'event'
+    })
+    return isSaved || hasAnswer
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field
@@ -535,16 +581,18 @@ export function useInputCore(
       // be one nobody has touched, and go back to its default.
       const held = newValue ?? ''
       setValue(held)
-      if (props.onValueChange) {
-        const name = translateListPath(props.field.name)
-        tellHost(store, [{ field: props.field, name, value: held }])
-        props.onValueChange({
-          name,
-          source,
-          type: props.field.type,
-          value: newValue,
-        })
-      }
+
+      const name = translateListPath(props.field.name)
+      tellHost(store, [{ field: props.field, name, value: held }], {
+        by: source,
+        isHeard,
+      })
+      props.onValueChange?.({
+        name,
+        source,
+        type: props.field.type,
+        value: newValue,
+      })
     }
   )
 
@@ -594,6 +642,12 @@ export function useInputCore(
           values,
           (target, candidate, options) => {
             const newTarget = resolveTarget(target, props.field.name)
+            const list = ownEntry(store.get(mountedListsAtom), newTarget)
+
+            // The form opening, or the host handing data, is nobody's change:
+            // what somebody answered stands, and the rule fills in the rest.
+            const isReplay =
+              chain.cause.source === 'mount' || chain.cause.source === 'host'
 
             // A list is written by handing its rows over, not by setting a value.
             // It holds nothing under its own name -- its values are flat keys of
@@ -607,7 +661,10 @@ export function useInputCore(
             // way -- a candidate that is not a list's worth of rows is a
             // definition pointing a list at the wrong shape, and there is no
             // sensible second place to put it.
-            if (store.get(mountedListsAtom)[newTarget]) {
+            if (list) {
+              if (isReplay && isListAnswered(newTarget, list)) {
+                return
+              }
               if (isRows(candidate)) {
                 setPendingListRows((previous) => ({
                   ...previous,
@@ -618,6 +675,12 @@ export function useInputCore(
                   },
                 }))
               }
+              return
+            }
+
+            // A rule for empty targets takes a `null` for one somebody emptied.
+            const isNullAnswer = options.onlyIfTargetEmpty
+            if (isReplay && isFieldAnswered(newTarget, isNullAnswer)) {
               return
             }
 
@@ -648,15 +711,6 @@ export function useInputCore(
               if (!Object.is(applied, current)) {
                 return
               }
-            }
-
-            // A run the form opening or the host set off takes the host's
-            // record as the last word: a target it holds empty was emptied by
-            // someone, and is not filled in again. One it never held is.
-            const fromRecord =
-              chain.cause.source === 'mount' || chain.cause.source === 'host'
-            if (options.onlyIfTargetEmpty && fromRecord && carries(newTarget)) {
-              return
             }
 
             // Equal, not identical: a range is an array, held anew each time.

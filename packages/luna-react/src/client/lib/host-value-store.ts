@@ -5,9 +5,12 @@ import {
   addReport,
   findAnswered,
   hear,
+  isEchoOf,
+  withoutMadeRows,
   type Report,
   type Told,
 } from './late-echo'
+import type { ValueSource } from '../../type'
 
 /**
  * The value the host holds, as one entry rather than as a record every field
@@ -75,10 +78,15 @@ type Node = {
   parent?: Node
 }
 
+/** Who gave a value the host holds, and what they gave. */
+type Given = Readonly<{ by: ValueSource | 'host'; value: unknown }>
+
 type Entries = {
   // The entries whose name is a dotted path, by that name: a key of the record
   // that is literally the path wins over the walk. See `resolveEntry`.
   flat: Map<string, Node>
+  // Who gave what the host was last told of each name. See `readGiven`.
+  given: Map<string, Given & Pick<Report, 'field'>>
   // The record as the entries were last brought up to date with it.
   held: unknown
   root: Node
@@ -101,6 +109,26 @@ function readRecord(store: Store, name: string): unknown {
   return entry.found ? entry.value : MISSING
 }
 
+// What the host holds for `name` as it is told of it. A field in a row it has not
+// got holds nothing, and a host that names it on making the row says no more.
+function readHeld(store: Store, name: string): HostEntry {
+  const entry = readHostEntry(readRecord(store, name))
+  if (entry.found || hasRowOf(store, name)) {
+    return entry
+  }
+  return { found: true, value: undefined }
+}
+
+// Whether the host has the row a field is in. A field in none has nothing to
+// wait for.
+function hasRowOf(store: Store, name: string): boolean {
+  const end = name.lastIndexOf('.')
+  if (end !== -1) {
+    return readRecord(store, name.slice(0, end)) !== MISSING
+  }
+  return true
+}
+
 /**
  * What the host holds for `name`, or will once it has answered what it was told
  * of it.
@@ -119,6 +147,21 @@ export function getHostValue(
 }
 
 /**
+ * Who gave what the host holds for `name`, or will once it has answered, and
+ * what they gave, however the host stores it: a text somebody emptied is still
+ * an empty text when the host drops the key. The host itself, when nobody else
+ * is known to have given it.
+ */
+export function readGiven(store: Store, name: string): Given {
+  const { value } = readHostValue(store, name)
+  const given = entriesOf(store).given.get(name)
+  if (given && isEchoOf(given.field, given.value, value)) {
+    return given
+  }
+  return { by: 'host', value }
+}
+
+/**
  * Notes what one report tells the host, each field by the name its record has it
  * under: a row's by its position. A list's report tells it of every field in its
  * rows. What the host hands for those names from then on is its answer, until it
@@ -127,18 +170,33 @@ export function getHostValue(
  * The one place that tells an answer from the host's own word. The entry of each
  * name says what the host was told, and goes on saying it through the answers,
  * until the host has a word of its own. See `hear`.
+ *
+ * `by` is who gave the values, and `isHeard` whether the host listens. One that
+ * does not is told all the same, for the form to go by, and answers nothing.
  */
 export function tellHost(
   store: Store,
-  reports: ReadonlyArray<Report & Readonly<{ name: string }>>
+  reports: ReadonlyArray<Report & Readonly<{ name: string }>>,
+  { by, isHeard }: Readonly<{ by: Given['by']; isHeard: boolean }>
 ) {
   const entries = entriesOf(store)
-  const { told } = entries
+  const { given, told } = entries
   const order = ++entries.reportCount
 
   for (const { name, ...report } of reports) {
-    const handed = readHostEntry(readRecord(store, name))
-    told.set(name, addReport(told.get(name), report, { handed, order }))
+    const { field, value } = report
+    const handed = readHeld(store, name)
+    told.set(
+      name,
+      addReport(told.get(name), report, { handed, isHeard, order })
+    )
+    // A field a row comes without was given by nobody: what the host holds there
+    // from then on is its own.
+    if (value !== undefined) {
+      given.set(name, { by, field, value })
+    } else {
+      given.delete(name)
+    }
     updateEntry(store, name, say(readWord(entries, store, name)))
   }
 }
@@ -233,6 +291,7 @@ function entriesOf(store: Store): Entries {
 
   const entries: Entries = {
     flat: new Map(),
+    given: new Map(),
     held: store.get(hostValue),
     root: { children: new Map(), name: '' },
     told: new Map(),
@@ -290,11 +349,9 @@ function hearAnswers(
 ): Set<string> {
   const answers = new Set<string>()
   for (const names of groupByList(told)) {
-    const reports = [...names].map(([name, told]) => ({
-      handed: read(name),
-      name,
-      told,
-    }))
+    const reports = withoutMadeRows(
+      [...names].map(([name, told]) => ({ handed: read(name), name, told }))
+    )
     const since = findAnswered(reports)
 
     for (const report of reports) {

@@ -204,8 +204,8 @@ A report with `source: 'event'` also carries the `cause` that set it off: see
 
 What `value` holds is on screen from the first render, and in the HTML when a
 server renders the form: each field, the rows of a list with their headers, and
-a description with `{value}`. A field the host has nothing for shows its
-`defaultValue`.
+a description with `{value}`. A field the host has nothing for, `undefined` or
+`null`, shows its `defaultValue`. One it hands as an empty text is empty.
 
 A control of your own is drawn with its value on the server too, so what it
 writes from it has to read the same there and in the browser, whose language and
@@ -232,7 +232,8 @@ not handed back yet, and reads what the host hands it against that:
 A field somebody emptied is reported as `''`, and a host may store that as
 `null` or drop the key: any of the three is the echo of that report. Handed back
 late, it takes away nothing typed since. Once the host has caught up, the field
-stays empty even when it declares a `defaultValue`. See
+stays empty even when it declares a `defaultValue`. The next time the form opens
+only `''` says somebody emptied it. See
 [When the default comes back](fields/input.md#when-the-default-comes-back).
 
 So an undo works once the host has handed back the field's latest value. One
@@ -245,7 +246,12 @@ removed.
 A [`list`](fields/list.md#when-the-host-puts-rows-back) reads how many rows the
 host hands it by the same rule, together with what the fields in them hold: one
 row removed and one added leave as many. A number of rows it never reported is
-the host's own, and the list shows that many.
+the host's own, and the list shows that many. Not so when the last of them is
+there only for a field the host was told of: a list shows blank rows its host has
+not got, and one that keeps lists whole makes them as somebody fills them in.
+
+A host that passes no `onValueChange` is told of nothing, so it has nothing to
+catch up with: what it hands is its own, unless it is what it had handed before.
 
 Removing a row reports, in this order, each name no row is left for, with no
 value; the list; and each name under it that has another row's value now. A host

@@ -2,6 +2,7 @@ import { deepEqual } from 'fast-equals'
 import {
   hasOwn,
   holdValue,
+  isAnswered,
   isEmptied,
   isValidValue,
   type Field,
@@ -59,17 +60,19 @@ function takeFromHost(
   handed: HostEntry,
   {
     defaultValue,
+    field,
     held,
     isNews,
     seen,
   }: Readonly<{
     defaultValue: unknown
+    field: Field
     held: unknown
     isNews: boolean
     seen: Nullable<Look>
   }>
 ): Nullable<{ value: unknown }> {
-  if (isValidValue(handed.value)) {
+  if (isAnswered(field, handed.value)) {
     return isNews ? { value: handed.value } : null
   }
 
@@ -93,11 +96,10 @@ function takeFromHost(
   // leaves untouched fields -- and any `defaultValue` -- exactly where they
   // were.
   //
-  // Without this a field could be filled from the outside but never cleared from
-  // the outside, because neither `undefined`, `null` nor `''` is a value worth
-  // re-feeding by the measure above. `withDeclaredFields` is how a caller says
-  // it on purpose. A field somebody emptied is empty already, however the host
-  // stores that.
+  // Without this a host that stores a blank as `null`, or as no value, could fill
+  // a field and never clear it. `withDeclaredFields` is how a caller says it on
+  // purpose. A field somebody emptied is empty already, however the host stores
+  // that.
   return handed.found && !isEmptied(held) ? { value: handed.value } : null
 }
 
@@ -160,6 +162,7 @@ export function useValue(field: Field) {
 
         const taken = takeFromHost(getHostValue(get, store, path), {
           defaultValue: holdValue(field, field.defaultValue),
+          field,
           held,
           isNews: true,
           seen: null,
@@ -231,6 +234,7 @@ export function useValue(field: Field) {
     const isNews = word !== seen?.word && !isMoved && !isCorrected
     const taken = takeFromHost(readEntry(), {
       defaultValue,
+      field,
       held,
       isNews,
       seen,
