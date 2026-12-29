@@ -9,9 +9,10 @@ import { use, useCallback, useMemo } from 'react'
 import { useAtomValue, useStore } from 'jotai'
 
 /**
- * What the host last said of a field of its own accord, and the name its record
- * has the field under. Renders the field when it says something else, and only
- * then: what it hands back of what it was told is no news. See `tellHost`.
+ * What the host last said of a field, or was last told of it, and the name its
+ * record has the field under. Renders the field when that is something else, and
+ * only then: what the host hands back of what it was told is no news. See
+ * `tellHost`.
  *
  * A leaf inside a list is named after its row's stable id, while the record is
  * positional, and the two part company the moment a non-tail row is removed.

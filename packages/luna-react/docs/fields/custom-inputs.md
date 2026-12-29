@@ -157,7 +157,11 @@ does nothing. Emit a sentinel value your own code recognises, and translate it
 back where you read the form.
 
 This applies only to select-family fields. Text fields pass an empty string
-through unchanged.
+through unchanged, and so does a control registered under a type of its own.
+The one exception is the empty change such a control makes from its own effects
+as it takes in the value it is given, the one it opens with included, which
+nobody chose. A control of any type can report the value itself from there: that
+is no change either.
 
 ## Change events are debounced on text fields
 

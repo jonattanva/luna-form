@@ -45,7 +45,7 @@ If list items render into structural wrappers (e.g., when they contain multiple 
 **`PreviewItem` Definition:**
 Previews can map seamlessly pointing out the desired child `name` simply as strings format, or strictly defined mapping condition rules optionally:
 
-- **`field`** _(string)_: The child layout field name.
+- **`field`** _(string)_: The child layout field name. It can also be a name none of the fields has, for what the host keeps in the row beside them, such as a code or the title of a section edited elsewhere: the header shows what the host holds for it, and follows it when it changes.
 - **`label`** _(string)_: Provides contextual prefix naming before mapping the preview value statically.
 - **`scope`** _(`"parent"`)_: Reads `field` from the row that holds this list rather than from the row being previewed, one level up. A nested list's rows can then name the outer row they belong to, such as the section a question sits in. In a top-level list there is no row above, and the entry is left out of the preview.
 - **`when`** _(string | string[] | Condition)_: Standard complex logical operators dictating runtime evaluation rules. When an **array** is provided, it performs an **OR match** against the field's current value.

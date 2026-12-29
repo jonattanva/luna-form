@@ -81,9 +81,30 @@ const chain = (value?: Record<string, string>) => ({
 })
 
 // A row whose `kind` writes its `detail`, and starts out as `auto`: a row that
-// appears runs the rule at once. Rows come from a preset that only acts, or
-// from a person adding one.
-const rows = {
+// appears runs the rule at once.
+const ROWS = [{ kind: 'hide', detail: 'D' }, { kind: 'second' }]
+const ITEMS = {
+  label: 'Items',
+  name: 'items',
+  type: 'list',
+  fields: [
+    {
+      label: 'Kind',
+      name: 'kind',
+      type: 'input/text',
+      defaultValue: 'auto',
+      event: {
+        change: [
+          { action: 'value', value: { 'items/detail': '{value} detail' } },
+        ],
+      },
+    },
+    { label: 'Detail', name: 'detail', type: 'input/text' },
+  ],
+}
+
+// Rows come from a preset that only acts, or from a person adding one.
+const preset = (list: typeof ITEMS, rows: object[]) => ({
   sections: [
     {
       fields: [
@@ -92,41 +113,23 @@ const rows = {
           name: 'preset',
           type: 'select',
           advanced: { transient: true },
-          source: [
-            {
-              label: 'One',
-              value: 'one',
-              rows: [{ kind: 'hide', detail: 'D' }, { kind: 'second' }],
-            },
-          ],
-          event: { change: [{ action: 'value', value: { items: '{rows}' } }] },
+          source: [{ label: 'One', value: 'one', rows }],
+          event: {
+            change: [{ action: 'value', value: { [list.name]: '{rows}' } }],
+          },
         },
-        {
-          label: 'Items',
-          name: 'items',
-          type: 'list',
-          fields: [
-            {
-              label: 'Kind',
-              name: 'kind',
-              type: 'input/text',
-              defaultValue: 'auto',
-              event: {
-                change: [
-                  {
-                    action: 'value',
-                    value: { 'items/detail': '{value} detail' },
-                  },
-                ],
-              },
-            },
-            { label: 'Detail', name: 'detail', type: 'input/text' },
-          ],
-        },
+        list,
       ],
     },
   ],
-}
+})
+const rows = preset(ITEMS, ROWS)
+
+// The same rows, in a list of the only row of another.
+const nested = preset(
+  { label: 'Groups', name: 'groups', type: 'list', fields: [ITEMS] },
+  [{ items: ROWS }]
+)
 
 // `mode` holding `advanced` shows `extra`, hidden until then, which starts out
 // as `auto` and writes it into `note`: a field that appears runs its rule at
@@ -285,6 +288,25 @@ test.describe('What set off a change an event made', { tag: ['@e2e'] }, () => {
     )
     await expect
       .poll(() => causeOf(read, 'items.1.detail'))
+      .toEqual({ name: 'preset', source: 'user' })
+  })
+
+  // The list inside is told of its rows before it takes them, and what it is
+  // told is not the host putting them there.
+  test('names the field a person picked for rows a rule assigned to a list in a row', async ({
+    page,
+  }) => {
+    const read = captureReports(page)
+    await open(page, nested)
+
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: 'One', exact: true }).click()
+
+    await expect(
+      page.locator('input[name="groups.0.items.1.detail"]')
+    ).toHaveValue('second detail')
+    await expect
+      .poll(() => causeOf(read, 'groups.0.items.1.detail'))
       .toEqual({ name: 'preset', source: 'user' })
   })
 

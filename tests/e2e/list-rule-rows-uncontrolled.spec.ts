@@ -191,6 +191,35 @@ test.describe('Rows a value rule assigns', { tag: ['@e2e'] }, () => {
     })
   }
 
+  // What the row that was there held goes with it, whatever the host was told of
+  // it by then and whether or not it has answered.
+  for (const [where, route, host] of [
+    ['the form holds them itself', '/', undefined],
+    ['the host feeds them back', '/reactive', { nested: true }],
+    [
+      'the host is yet to answer',
+      '/reactive',
+      { holdEcho: true, nested: true },
+    ],
+  ] as const) {
+    test(`leave blank a key they do not carry, when ${where}`, async ({
+      page,
+    }) => {
+      await pickPreset(page, route, {
+        fields: [{ ...KIND, defaultValue: undefined }, DETAIL],
+        host,
+      })
+      const kind = page.locator('input[name="items.0.kind"]')
+      await kind.fill('typed')
+
+      await pick(page, 'One row')
+      await expect(page.locator('input[name="items.0.detail"]')).toHaveValue(
+        'Alone'
+      )
+      await expect(kind).toHaveValue('')
+    })
+  }
+
   // Keeping a value through a hide is for the row it belongs to: the one a rule
   // puts in its place starts from what the rule gives it.
   test('leave blank a field put away in the row that was there', async ({

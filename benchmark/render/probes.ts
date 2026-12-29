@@ -201,7 +201,16 @@ const PROBES: Probe[] = [
     file: `${LIB}/client/lib/host-value-store.ts`,
     anchor:
       '  set((held) => (Object.is(held.value, word.value) ? held : word))',
+    legacy: true,
     replacement: `  set((held) => {\n    if (Object.is(held.value, word.value)) {\n      return held\n    }\n    ${bump('hostEntry')}\n    return word\n  })`,
+  },
+  // An entry also says what the form tells the host, which is no write of the
+  // host's.
+  {
+    name: 'hostEntry (said)',
+    file: `${LIB}/client/lib/host-value-store.ts`,
+    anchor: '    return isSaid ? held : word',
+    replacement: `    if (!isSaid && !word.isTold) {\n      ${bump('hostEntry')}\n    }\n    return isSaid ? held : word`,
   },
   // A field's entry in the record of values worked out again after a write of
   // it: once every reader derived it from the whole record, now only the ones
@@ -250,6 +259,13 @@ const PROBES: Probe[] = [
     anchor:
       '  const isCollapsible = props.isMultiField || props.collapsed != null',
     replacement: `  ${bump('rowItem')}\n  const isCollapsible = props.isMultiField || props.collapsed != null`,
+  },
+  // A field's description. Every field renders one, with or without a text.
+  {
+    name: 'description',
+    file: `${LIB}/client/component/field-description.tsx`,
+    anchor: '  const text = state?.description ?? props.field.description',
+    replacement: `  ${bump('description')}\n  const text = state?.description ?? props.field.description`,
   },
   // A row rescanning the whole value record for its own keys, where the scan
   // ran inside the hook's own `useMemo`.

@@ -88,11 +88,10 @@ export function SlotBase(props: SlotBaseProps) {
  *
  * The callback is what a row is memoized on, so it holds still across a
  * keystroke: it closes over the form's steady props and not over the value the
- * host holds. A row is handed the value to start from by its list -- the one
- * the list was mounted with -- and every keystroke after that reaches the row
- * through the store. Closing over the live value instead rebuilt the callback
- * whenever the host handed its value back, which a controlled host does on
- * every keystroke, and every row of every list rendered again with it.
+ * host holds. Closing over that one rebuilt the callback whenever the host
+ * handed its value back, which a controlled host does on every keystroke, and
+ * every row of every list rendered again with it. A server hands each row the
+ * value, which is all it has to read it from; in the browser it is in the store.
  */
 function SlotListField(props: SlotBaseProps & Readonly<{ field: List }>) {
   const {

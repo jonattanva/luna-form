@@ -1,4 +1,4 @@
-import { hasOwn } from '@luna-form/core'
+import { hasOwn, type List } from '@luna-form/core'
 import { createAtomStore } from './store-helper'
 import type { RuleChain, ValueOrigin } from '../../type'
 
@@ -40,37 +40,25 @@ export const pendingListRowsAtom = pendingRows.atom
 export const pendingListRowsEntryAtom = pendingRows.entry
 
 /**
- * What a list on screen is holding: the stable ids of its live rows, in the
- * order they are shown, and the name of every leaf a row owns.
+ * A list's rows, by their stable ids and in the order they are shown.
+ *
+ * With its definition, because there is nowhere else to ask for it: the schema
+ * registry `getField` answers from is filled by `onRegister` on the input path,
+ * and a container never goes through it.
+ */
+export type HeldList = Readonly<{
+  field: List
+  items: readonly number[]
+}>
+
+/**
+ * What a list on screen is holding: its rows and the name of every leaf a row
+ * owns.
  *
  * Enough to read the list back out of the flat value atom, which is the whole
  * reason it is published. See `composeListValue`.
  */
-export type MountedList = {
-  items: readonly number[]
-  leafNames: readonly string[]
-  /**
-   * The list's own `hidden`, as its definition declares it.
-   *
-   * Here rather than looked up, because there is nowhere to look it up: the
-   * schema registry `getField` answers from is filled by `onRegister` on the
-   * input path, and a container never goes through it. That gap is what let a
-   * list keep its values through a hide -- the branch that clears a target
-   * reverting to its static hidden asked only that registry, found nothing,
-   * and skipped the list, while an explicit `hidden: true` cleared it. Same
-   * declaration, two outcomes. See `tests/e2e/hidden-clear.spec.ts`.
-   *
-   * A list that is not on screen has no entry, and that is the right answer
-   * rather than a gap: the only target worth clearing is one that was showing.
-   */
-  hidden?: boolean
-  /**
-   * The list's own `advanced.keepValue`, published for the same reason as
-   * `hidden` and flattened on the way in: this registry answers about a list
-   * that is on screen, not about the JSON that declared it.
-   */
-  keepValue?: boolean
-}
+export type MountedList = HeldList & Readonly<{ leafNames: readonly string[] }>
 
 /**
  * The lists currently on screen, by name.
@@ -117,7 +105,7 @@ export const mountedListsAtom = mountedLists.atom
  * the way out it would come too late -- that clear runs before the unmount, and
  * the ids would be left standing over values that are gone.
  */
-const heldRows = createAtomStore<readonly number[]>()
+const heldRows = createAtomStore<HeldList>()
 
 export const heldListRowsAtom = heldRows.atom
 
@@ -130,7 +118,7 @@ export const heldListRowsAtom = heldRows.atom
 // counts: `toString.1` is in no list, whatever the record inherits.
 export function translateRows(
   name: string,
-  mounted: Readonly<Record<string, MountedList>>,
+  lists: Readonly<Record<string, Pick<HeldList, 'items'>>>,
   to: 'id' | 'position'
 ): string | undefined {
   const segments = name.split('.')
@@ -143,7 +131,7 @@ export function translateRows(
       ? `${translated}.${segments[index]}`
       : segments[index]
 
-    const list = hasOwn(mounted, key) ? mounted[key] : undefined
+    const list = hasOwn(lists, key) ? lists[key] : undefined
     const row = segments[index + 1]
     if (!list || row === undefined) {
       continue

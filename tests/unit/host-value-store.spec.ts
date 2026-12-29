@@ -1,11 +1,10 @@
-import { createStore } from 'jotai'
+import { atom, createStore } from 'jotai'
 import { describe, expect, test } from 'vitest'
 import type { Field, List } from '@/packages/luna-core/src/type'
 import {
-  forgetLists,
+  getHostValue,
   hostEntryAtom,
   hostValueAtom,
-  NO_WORD,
   readHostEntry,
   readHostValue,
   tellHost,
@@ -57,15 +56,13 @@ describe('host value store', () => {
 
     tellHost(store, [{ field: KIND, name: 'kind', value: 'c' }])
     tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+    said.length = 0
     store.set(hostValueAtom, { kind: 'c' })
     store.set(hostValueAtom, { kind: 'cat' })
-    expect(said).toEqual([['kind', NO_WORD]])
+    expect(said).toEqual([])
 
     store.set(hostValueAtom, { kind: 'dog' })
-    expect(said).toEqual([
-      ['kind', NO_WORD],
-      ['kind', { value: 'dog' }],
-    ])
+    expect(said).toEqual([['kind', { value: 'dog' }]])
   })
 
   test('reads what the host was last told until it says something else', () => {
@@ -83,29 +80,27 @@ describe('host value store', () => {
   })
 
   // What a reader that comes on screen meanwhile is given.
-  test('has nothing to say to a new reader of what the host was told', () => {
+  test('says to a new reader what the host was told, and that it was', () => {
     const store = createStore()
     store.set(hostValueAtom, { kind: 'dog' })
     tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
 
-    expect(store.get(hostEntryAtom(store, 'kind'))).toBe(NO_WORD)
+    expect(store.get(hostEntryAtom(store, 'kind'))).toEqual({
+      isTold: true,
+      value: 'cat',
+    })
   })
 
-  // A list a rule takes off the screen starts over when it is shown again.
-  test('reads what the host holds of a list once it is forgotten, and of no other name', () => {
+  // A field and what its host is told of it are written one after the other, and
+  // what shows the field can be worked out in between.
+  test('says what the host was last told to who had read what it was told before', () => {
     const store = createStore()
-    store.set(hostValueAtom, { pets: [{ kind: 'dog' }], petshop: 'old' })
-    tellHost(store, [
-      { field: PETS, name: 'pets', value: [] },
-      { ...kindAt([], 0), isMoved: true },
-      { field: KIND, name: 'petshop', value: 'new' },
-    ])
+    const shown = atom((get) => getHostValue(get, store, 'kind').value)
+    tellHost(store, [{ field: KIND, name: 'kind', value: 'cat' }])
+    expect(store.get(shown)).toBe('cat')
 
-    forgetLists(store, ['pets'])
-
-    expect(readHostValue(store, 'pets').value).toEqual([{ kind: 'dog' }])
-    expect(readHostValue(store, 'pets.0.kind').value).toBe('dog')
-    expect(readHostValue(store, 'petshop').value).toBe('new')
+    tellHost(store, [{ field: KIND, name: 'kind', value: undefined }])
+    expect(store.get(shown)).toBeUndefined()
   })
 
   // An emptied field stays empty however the host stores that, until the host
@@ -115,17 +110,18 @@ describe('host value store', () => {
     store.set(hostValueAtom, { kind: 'dog' })
     const said = listen(store, ['kind'])
     tellHost(store, [{ field: KIND, name: 'kind', value: '' }])
+    said.length = 0
     store.set(hostValueAtom, { kind: null })
-    expect(said).toEqual([['kind', NO_WORD]])
+    expect(said).toEqual([])
 
     store.set(hostValueAtom, {})
-    expect(said).toHaveLength(2)
+    expect(said).toHaveLength(1)
     expect(readHostValue(store, 'kind').found).toBe(false)
   })
 
   // Taking a row out and adding one leaves as many: the answers look the same
   // in the list, and not in what its rows hold.
-  test('says nothing while the host answers rows removed and added, one by one', () => {
+  test('says which rows the host has once it has answered them all, one by one', () => {
     const store = createStore()
     store.set(hostValueAtom, { pets: [DOG, CAT] })
     const said = listen(store, ['pets', 'pets.0.kind', 'pets.1.kind'])
@@ -135,10 +131,13 @@ describe('host value store', () => {
     tellAddition(store, [{}, {}])
     said.length = 0
 
-    for (const pets of [[CAT], [CAT, {}], [{}], [{}, {}]]) {
+    for (const pets of [[CAT], [CAT, {}], [{}]]) {
       store.set(hostValueAtom, { pets: pets.map((row) => ({ ...row })) })
       expect(said).toEqual([])
     }
+
+    store.set(hostValueAtom, { pets: [{}, {}] })
+    expect(said).toEqual([['pets', { value: [{}, {}] }]])
 
     store.set(hostValueAtom, { pets: [CAT, {}] })
     expect(said).toContainEqual(['pets.0.kind', { value: 'cat' }])
@@ -152,7 +151,7 @@ describe('host value store', () => {
     tellAddition(store, [CAT, {}])
     said.length = 0
     store.set(hostValueAtom, { pets: [{ ...CAT }, {}] })
-    expect(said).toEqual([])
+    expect(said).toEqual([['pets', { value: [CAT, {}] }]])
 
     store.set(hostValueAtom, { pets: [{ ...CAT }] })
     expect(said).toContainEqual(['pets', { value: [CAT] }])
@@ -160,7 +159,7 @@ describe('host value store', () => {
 
   // The list is answered before the name in its row, which still holds what the
   // row that is gone had.
-  test('says nothing while a host that keeps every name apart answers a removal', () => {
+  test('says nothing of a row while a host that keeps every name apart answers a removal', () => {
     const store = createStore()
     const [before, after] = [[DOG, CAT], [CAT]]
     const names = { 'pets.0.kind': 'dog', 'pets.1.kind': 'cat' }
@@ -173,7 +172,7 @@ describe('host value store', () => {
     store.set(hostValueAtom, { ...gone, pets: before })
     store.set(hostValueAtom, { ...gone, pets: after })
     store.set(hostValueAtom, { ...gone, 'pets.0.kind': 'cat', pets: after })
-    expect(said).toEqual([])
+    expect(said).toEqual([['pets', { value: after }]])
   })
 
   // A list that takes its rows from the host has the last word on what they

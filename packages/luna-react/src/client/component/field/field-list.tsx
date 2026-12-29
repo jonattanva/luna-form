@@ -6,18 +6,20 @@ import {
   translate,
   translateBuiltIn,
 } from '@luna-form/core'
-import { ListPathContext } from '../../context/list-path-context'
+import {
+  ListPathContext,
+  ReadHandedContext,
+} from '../../context/list-path-context'
 import { Button } from '../../../component/button'
 import { twMerge } from 'tailwind-merge'
 import { useFieldList } from '../../hook/use-field-list'
 import type { ListProps } from '../../../component/field/field-list'
 
-// A controlled host hands its whole record back on every keystroke, and the list
-// is handed it too. The list reads `value` only as it mounts, and its rows
-// follow the store, so a new record is no reason to draw it again. A list that
-// mounts again, shown by a rule, is handed the record as it is then.
+// A controlled host hands its whole record back on every keystroke, and none of
+// it reaches the list as a prop: the rows follow the store, so a new record is
+// no reason to draw the list again.
 export const FieldList = memo(function FieldList(props: ListProps) {
-  const { field, localization, onValueChange, value, children } = props
+  const { field, localization, onValueChange, children } = props
   const translations = localization?.translations
 
   const [
@@ -28,8 +30,8 @@ export const FieldList = memo(function FieldList(props: ListProps) {
     canRemove,
     max,
     translatePath,
-    initialValue,
-  ] = useFieldList(field, value, onValueChange)
+    readHanded,
+  ] = useFieldList(field, onValueChange)
 
   const label = translate(getLabel(field), translations)
 
@@ -51,25 +53,26 @@ export const FieldList = memo(function FieldList(props: ListProps) {
   return (
     <ListPathContext.Provider value={translatePath}>
       <div className="flex w-full flex-col gap-4">
-        {items.map((key, index) => (
-          <FieldListPreviewItem
-            canRemove={canRemove}
-            field={field}
-            index={index}
-            isMultiField={isMultiField}
-            itemKey={key}
-            key={key}
-            label={label}
-            localization={localization}
-            onRemove={handleRemove}
-            previewBadge={previewBadge}
-            previewLabel={previewLabel}
-            previewTags={previewTags}
-            value={initialValue}
-          >
-            {children}
-          </FieldListPreviewItem>
-        ))}
+        <ReadHandedContext value={readHanded}>
+          {items.map((key, index) => (
+            <FieldListPreviewItem
+              canRemove={canRemove}
+              field={field}
+              index={index}
+              isMultiField={isMultiField}
+              itemKey={key}
+              key={key}
+              label={label}
+              localization={localization}
+              onRemove={handleRemove}
+              previewBadge={previewBadge}
+              previewLabel={previewLabel}
+              previewTags={previewTags}
+            >
+              {children}
+            </FieldListPreviewItem>
+          ))}
+        </ReadHandedContext>
         {/* A fixed list keeps its rows, so there is nothing to add. */}
         {field.advanced?.fixed !== true && (
           <Button
@@ -105,12 +108,4 @@ export const FieldList = memo(function FieldList(props: ListProps) {
       </div>
     </ListPathContext.Provider>
   )
-}, sameButValue)
-
-function sameButValue(previous: ListProps, next: ListProps) {
-  const keys = new Set([...Object.keys(previous), ...Object.keys(next)])
-  keys.delete('value')
-  return [...keys].every((key) =>
-    Object.is(previous[key as keyof ListProps], next[key as keyof ListProps])
-  )
-}
+})
