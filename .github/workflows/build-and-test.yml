@@ -68,7 +68,7 @@ jobs:
           # The total of every file guards against a dependency bundled by
           # mistake, which adds hundreds of kB (date-fns took it to 342 kB).
           # Peer dependencies are external, so the total is the library's
-          # own code over cjs and esm, every entry: 452.3 kB, the agent
+          # own code over cjs and esm, every entry: 450.0 kB, the agent
           # tools included, which cjs carries inline because it does not
           # split.
           #

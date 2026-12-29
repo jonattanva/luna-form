@@ -56,7 +56,7 @@ Previews can map seamlessly pointing out the desired child `name` simply as stri
 
 A `list` can be the target of a `value` change event. Aim one at the list's own name and give it an array of objects, and the list becomes exactly those rows — one object per row, each key matching a field name inside it.
 
-It assigns rather than adds: the rows you send are the rows that remain, `advanced.length` still bounds the result, and rows that survive are matched by position so they are not remounted. As a form opens, a list the host saved, or one somebody has changed by then, [keeps the rows it has](../events/change.md#when-a-change-event-runs-at-mount).
+It assigns rather than adds: the rows you send are the rows that remain, `advanced.length` still bounds the result, and rows that survive are matched by position so they are not remounted.
 
 A row's key can name a nested `list` instead of a field, in which case its value is that list's rows and the whole tree is assigned in one event. The full rules and worked examples are in [Targeting a list](../events/change.md#targeting-a-list) and [Rows that hold rows](../events/change.md#rows-that-hold-rows).
 
@@ -68,7 +68,9 @@ The rows below a removed one move up, and so do the names their fields are repor
 
 ## When the host puts rows back
 
-A host that passes the form's `value` can change how many rows a list holds: an undo that takes back a row added, or puts back one removed. The list takes the host's rows the way a `value` event assigns them, matched by position, and does not report them back through `onValueChange`, since the host already holds them. What each row holds its fields follow on their own, so a list only redraws when the number of rows changes. A field somebody emptied stays empty in a row that was there before, and starts from its `defaultValue` in one that comes back with nothing for it.
+A host that passes the form's `value` can change how many rows a list holds: an undo that takes back a row added, or puts back one removed. The list takes the host's rows and does not report them back through `onValueChange`, since the host already holds them. Rows it had before, as an undo hands back, are those rows again: each keeps its caret, its errors and what somebody emptied in it. Any others take the place of the ones at their position, as in a `value` event. What each row holds its fields follow on their own, so a list only redraws when the number of rows changes. A field somebody emptied stays empty in a row that was there before, and starts from its `defaultValue` in one that comes back with nothing for it.
+
+A host that keeps each report under its own name, as `{ ...values, [name]: value }` does, has a row's field in two places: in the list, and under `items.0.key`. Writing the list alone is enough to change how many rows there are, and each field shows what its row holds. With as many rows as before, a field that has been reported follows its own name, so write that too.
 
 The number of rows is read against the echo rule fields use, in [A host that hands values back late](../setup.md#a-host-that-hands-values-back-late): a count the list reported and the host has not handed back yet is the host catching up, and does not take away a row just added.
 

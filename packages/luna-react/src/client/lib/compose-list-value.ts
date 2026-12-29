@@ -1,9 +1,21 @@
-import { isObject, isRows, isValidValue } from '@luna-form/core'
-import type { HostPath } from '../context/list-path-context'
+import {
+  getListLeaves,
+  isList,
+  isRows,
+  type Field,
+  type List,
+} from '@luna-form/core'
 import type { MountedList } from './list-store'
 
 /** A list's rows as a consumer is given them, in order. */
 export type ListRows = Array<Record<string, unknown>>
+
+type RowsShape = Pick<MountedList, 'items' | 'leafNames'>
+
+/** The rows in what a list holds, none when it holds something else. */
+export function rowsOf(value: unknown): ListRows {
+  return isRows(value) ? value : []
+}
 
 // Every key a list owns in the flat value atom: its name, the row's stable id,
 // the leaf's name. Built in seeding, reading, removing and assigning, which is
@@ -35,16 +47,16 @@ export type ValueSources = {
    * it once is also no less correct -- this traversal is synchronous, so there
    * is no point at which the registry could change underneath it.
    */
-  mounted: Record<string, MountedList>
+  mounted: Record<string, RowsShape>
 
   /** The flat value atom, keyed by stable id. */
   values: Record<string, unknown>
 
   /**
-   * What the host holds for a leaf, under the path of the list it is in. Left
-   * out, a blank is `undefined` whatever the host has there.
+   * What the host holds, by the name its record uses: a row's position. Left
+   * out by who asks only for what is on screen.
    */
-  readHost?: (hostPath: HostPath, name: string) => unknown
+  readHost?: (path: string) => unknown
 }
 
 /**
@@ -59,37 +71,28 @@ export type ValueSources = {
  *    document was loaded with, seeded once at mount, and the list has been
  *    edited since.
  * 2. The atom, keyed by stable id. Where edited and seeded leaves live, and
- *    where a nested list that is put away -- its effects torn down, so unable
- *    to answer for itself -- left its rows as it went.
- * 3. What the host holds, and only a blank, which goes back as the host wrote
- *    it. The list puts every other value in the atom as it mounts, so one that
- *    is not there has been taken out since, by a rule that hid its field or by
- *    the host.
+ *    where a nested list that is currently collapsed -- unmounted, so unable
+ *    to answer for itself -- is still readable as its seeded value.
+ * 3. The host. A leaf the atom has nothing for has never been on screen, or a
+ *    rule took it out since: the host was told, or it was the form opening and
+ *    the host still has it. Either way the host holds what it is worth.
  *
  * Returning `undefined` is an answer and not a failure: a leaf nobody has
  * filled in is worth `undefined`, and `composeListValue` writes it down.
  *
  * @param key - The leaf's full path, `<list>.<stableId>.<leaf>`.
+ * @param path - The same by position, as the host's record has it.
  */
-function readLeaf(
-  key: string,
-  hostPath: HostPath,
-  sources: ValueSources
-): unknown {
+function readLeaf(key: string, path: string, sources: ValueSources): unknown {
   const { mounted, readHost, values } = sources
 
   const nested = mounted[key]
   if (nested) {
-    return composeListValue(key, nested, sources)
+    return composeListValue({ name: key, path }, nested, sources)
   }
 
   const stored = values[key]
-  if (stored !== undefined) {
-    return stored
-  }
-
-  const handed = readHost?.(hostPath, key)
-  return isValidValue(handed) ? undefined : handed
+  return stored !== undefined ? stored : readHost?.(path)
 }
 
 /**
@@ -102,21 +105,22 @@ function readLeaf(
  * comparing, and a row that spelled out only the leaves it had would compare
  * unequal to an identical row already stored.
  *
- * @param listName - The list's name, already carrying its ancestors' stable
- *   ids (`rules.0.rule`), which is what makes the keys unambiguous.
+ * @param list - The list's `name`, already carrying its ancestors' stable ids
+ *   (`rules.0.rule`), which is what makes the keys unambiguous, and its `path`,
+ *   which is the same by position.
  */
 export function composeListValue(
-  listName: string,
-  { hostPath, items, leafNames }: MountedList,
+  list: Readonly<{ name: string; path: string }>,
+  { items, leafNames }: RowsShape,
   sources: ValueSources
 ): ListRows {
-  return items.map((stableId) => {
+  return items.map((stableId, at) => {
     const item: Record<string, unknown> = {}
 
     for (const name of leafNames) {
       item[name] = readLeaf(
-        itemKey(listName, stableId, name),
-        hostPath,
+        itemKey(list.name, stableId, name),
+        itemKey(list.path, at, name),
         sources
       )
     }
@@ -125,61 +129,26 @@ export function composeListValue(
   })
 }
 
-/**
- * What the rows of a list say each field in them holds, by the name the store
- * keeps the field under, down through the lists on screen inside them.
- */
-export function rowEntries(
-  listName: string,
-  { items, leafNames }: Omit<MountedList, 'hostPath'>,
-  rows: ListRows,
-  mounted: Record<string, MountedList>
-): Array<[name: string, value: unknown]> {
-  return items.flatMap((stableId, at) =>
-    leafNames.flatMap((leafName) => {
-      const name = itemKey(listName, stableId, leafName)
-      const value = rows[at]?.[leafName]
-      return mounted[name]
-        ? rowEntries(name, mounted[name], isRows(value) ? value : [], mounted)
-        : [[name, value] satisfies [string, unknown]]
-    })
-  )
-}
+/** A list's rows by their stable ids, in order, and what each holds. */
+export type Rows = Readonly<{
+  items: number[]
+  rows: ListRows
+}>
 
-// A row's values under the names they have inside the row, a list inside it
-// spelled out down to its own leaves: `checks`, `checks.0.v`. The same names
-// the leaves use when they report, less the list's own prefix.
-function flattenRow(
-  row: Record<string, unknown> | undefined,
-  prefix = ''
-): Record<string, unknown> {
-  const flat: Record<string, unknown> = {}
-  if (!row) {
-    return flat
-  }
-
-  for (const [key, value] of Object.entries(row)) {
-    const name = `${prefix}${key}`
-    flat[name] = value
-
-    if (Array.isArray(value)) {
-      value.forEach((item, index) => {
-        if (isObject(item)) {
-          Object.assign(
-            flat,
-            flattenRow(item as Record<string, unknown>, `${name}.${index}.`)
-          )
-        }
-      })
-    }
-  }
-
-  return flat
-}
+/** A name the host's record has a field of a row under, and what it holds. */
+export type RowEntry = Readonly<{
+  field: Field | List
+  // No row is left at that position.
+  isGone: boolean
+  // Another row is at that position now.
+  isMoved: boolean
+  name: string
+  value: unknown
+}>
 
 /**
- * Every positional name a change to a list's rows can have left out of date,
- * each with what it holds now.
+ * Every name the host's record can have a field of these rows under, down
+ * through the lists inside them, with what it holds after a change.
  *
  * A consumer that keeps each report in one record -- the way the docs suggest
  * keeping values -- holds a row's leaves there twice: inside the list's array,
@@ -190,32 +159,44 @@ function flattenRow(
  * the rows used to hold, and `resolveEntry` tries a flat name before the path
  * into the array: the next row to read one of them gets a row that is gone.
  *
- * So every name from `from` to the end of the longer of the two lists comes
- * back, with what its position holds now, or `undefined` where no row is left
- * -- whether or not that differs from before, because what the consumer holds
- * is not necessarily what the list last said.
- *
- * @param base - The list's positional name, as the consumer addresses it.
- * @param from - The first position the change can have touched.
+ * @param path - The list's positional name, as the consumer addresses it.
  */
-export function positionalEntries(
-  base: string,
-  from: number,
-  previous: ListRows,
-  next: ListRows
-): Array<{ name: string; value: unknown }> {
-  const entries: Array<{ name: string; value: unknown }> = []
-  const length = Math.max(previous.length, next.length)
+export function rowEntries(
+  list: List,
+  path: string,
+  previous: Rows,
+  next: Rows
+): RowEntry[] {
+  const leaves = getListLeaves(list.fields)
+  const length = Math.max(previous.rows.length, next.rows.length)
 
-  for (let position = from; position < length; position++) {
-    const before = flattenRow(previous[position])
-    const after = flattenRow(next[position])
-    const names = new Set([...Object.keys(before), ...Object.keys(after)])
-
-    for (const name of names) {
-      entries.push({ name: `${base}.${position}.${name}`, value: after[name] })
-    }
-  }
-
-  return entries
+  return Array.from({ length }, (_, at) => at).flatMap((at) =>
+    leaves.flatMap((field): RowEntry[] => {
+      const name = itemKey(path, at, field.name)
+      const before = rowsOf(previous.rows[at]?.[field.name])
+      const value = next.rows[at]?.[field.name]
+      const entry = {
+        field,
+        isGone: at >= next.rows.length,
+        isMoved: previous.items[at] !== next.items[at],
+        name,
+        value,
+      }
+      if (isList(field)) {
+        // The rows of a list inside a row have no ids here: they moved if the
+        // row did.
+        const inner = rowEntries(
+          field,
+          name,
+          {
+            items: before.map((_, at) => (entry.isMoved ? -1 : at)),
+            rows: before,
+          },
+          { items: rowsOf(value).map((_, at) => at), rows: rowsOf(value) }
+        )
+        return [entry, ...inner]
+      }
+      return [entry]
+    })
+  )
 }

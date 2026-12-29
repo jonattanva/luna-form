@@ -61,6 +61,26 @@ test.describe('Emptying a field from the value prop', { tag: ['@e2e'] }, () => {
     await expect(name).toHaveValue('')
   })
 
+  // The page of a form nobody has sent yet may hold nothing of it, and still
+  // have a button of its own to clear it.
+  test('should empty a field once the value names it with nothing in it', async ({
+    page,
+  }) => {
+    const form = JSON.parse(formWith(`{}`))
+    await inject(page, JSON.stringify({ ...form, host: { holdEcho: true } }))
+    await page.goto('/reactive')
+
+    const name = page.getByTestId('name')
+    await name.fill('John Doe')
+    await expect(name).toHaveValue('John Doe')
+
+    await page.evaluate(() => {
+      ;(window as Host).__lunaWrite?.({ name: undefined })
+    })
+
+    await expect(name).toHaveValue('')
+  })
+
   test('should leave a field the value never mentions alone', async ({
     page,
   }) => {
@@ -79,77 +99,26 @@ test.describe('Emptying a field from the value prop', { tag: ['@e2e'] }, () => {
     await expect(name).toHaveValue('John Doe')
   })
 
-  // A default is where a field nobody answered starts. An empty text was left
-  // there by somebody, so the field opens the way they left it and goes back to
-  // it; `null` and a key that is not there are no answer.
-  for (const { opens, title, value } of [
-    { opens: '', title: 'an empty text', value: `{ "name": "" }` },
-    { opens: 'Anonymous', title: 'null', value: `{ "name": null }` },
-    { opens: 'Anonymous', title: 'nothing', value: `{}` },
-  ]) {
-    test(`should open a field with a default as ${JSON.stringify(opens)} when the host holds ${title}`, async ({
-      page,
-    }) => {
-      await inject(
-        page,
-        formWith(value, `,\n            "defaultValue": "Anonymous"`)
-      )
-      await page.goto('/reactive')
-
-      const name = page.getByTestId('name')
-      await expect(name).toHaveValue(opens)
-
-      await name.fill('John Doe')
-      await expect(name).toHaveValue('John Doe')
-
-      await page.getByRole('button', { name: 'Reset values' }).click()
-
-      await expect(name).toHaveValue(opens)
-    })
-  }
-
-  // A checkbox and a Yes/No have only a yes and a no to show, and no way to be
-  // left empty: handed an empty text, they start from their default.
-  test('should leave a field of any type empty but one with only a yes and a no', async ({
+  // Emptying a field that declares a default is a return to that default, which
+  // is what remounting the form has always done.
+  test('should return a field with a default to its default', async ({
     page,
   }) => {
-    const source = [
-      { label: 'One', value: 'one' },
-      { label: 'Two', value: 'two' },
-    ]
-    const fields = [
-      { defaultValue: 5, name: 'number', type: 'input/number' },
-      { defaultValue: '2026-10-05', name: 'date', type: 'input/date' },
-      { defaultValue: 'guest', name: 'area', type: 'textarea' },
-      { defaultValue: 'one', name: 'radio', source, type: 'radio' },
-      { defaultValue: 'one', name: 'select', source, type: 'select' },
-      { defaultValue: ['one'], name: 'chips', source, type: 'chips' },
-      { defaultValue: true, name: 'check', type: 'checkbox' },
-      { defaultValue: 'true', name: 'active', type: 'select/active' },
-    ].map((field) => ({ ...field, label: field.name }))
-    const value = Object.fromEntries(fields.map(({ name }) => [name, '']))
-    await inject(page, JSON.stringify({ sections: [{ fields }], value }))
-    await page.goto('/')
-
-    await expect(page.locator('input[name="number"]')).toHaveValue('')
-    await expect(page.locator('input[name="date"]')).toHaveValue('')
-    await expect(page.locator('textarea[name="area"]')).toHaveValue('')
-    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
-    await expect(page.getByRole('combobox', { name: 'select' })).toHaveText('')
-    await expect(page.getByRole('checkbox')).toBeChecked()
-    await expect(page.getByRole('combobox', { name: 'active' })).toHaveText(
-      'Yes'
+    await inject(
+      page,
+      formWith(`{ "name": "" }`, `,\n            "defaultValue": "Anonymous"`)
     )
+    await page.goto('/reactive')
 
-    await page.getByRole('button', { name: 'Submit' }).click()
+    const name = page.getByTestId('name')
+    await expect(name).toHaveValue('Anonymous')
 
-    await expect(page.locator('pre code')).toContainText(
-      JSON.stringify(
-        { area: '', select: '', chips: [], check: true, active: true },
-        null,
-        2
-      )
-    )
+    await name.fill('John Doe')
+    await expect(name).toHaveValue('John Doe')
+
+    await page.getByRole('button', { name: 'Reset values' }).click()
+
+    await expect(name).toHaveValue('Anonymous')
   })
 })
 

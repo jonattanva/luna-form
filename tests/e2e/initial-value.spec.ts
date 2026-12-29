@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { inject } from './support/inject'
+import { captureValueChanges, lastEventFor } from './support/value-changes'
 
 declare global {
   interface Window {
@@ -586,9 +587,6 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
   // What the host holds is what the field shows from the start. Blank until an
   // effect ran, it was a field on screen that a person could type in and see
   // overwritten.
-  //
-  // No date among them: with one, the form has drawn itself again by the time
-  // the page hears of it, and what it showed first is never recorded.
   for (const route of ['/', '/reactive']) {
     test(`shows the value it is given and nothing before it, in ${route}`, async ({
       page,
@@ -615,6 +613,13 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
                 text('blank'),
                 text('told', { description: 'Hello {value}' }),
                 {
+                  label: 'Day',
+                  name: 'day',
+                  type: 'input/date',
+                  advanced: { format: 'dd/MM/yyyy' },
+                  description: 'On {value}',
+                },
+                {
                   label: 'Pets',
                   name: 'pets',
                   type: 'list',
@@ -625,6 +630,7 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
             },
           ],
           value: {
+            day: '05/10/2026',
             emptied: '',
             given: 'Ana',
             over: 'Bea',
@@ -635,6 +641,8 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
       )
       await recordShown(page, {
         blank: 'input[name="blank"]',
+        day: 'input[name="day"]',
+        dayTold: '[data-field-name="day"] p',
         default: 'input[name="default"]',
         defaultTold: '[data-field-name="default"] p',
         emptied: 'input[name="emptied"]',
@@ -653,9 +661,11 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
       )
       expect(await page.evaluate(() => window.__lunaShown)).toEqual({
         blank: [''],
+        day: ['05/10/2026'],
+        dayTold: ['On 2026-10-05'],
         default: ['guest'],
         defaultTold: ['Bye guest'],
-        emptied: [''],
+        emptied: ['guest'],
         given: ['Ana'],
         header: ['dog'],
         note: ['Sleeps'],
@@ -664,6 +674,134 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
       })
     })
   }
+
+  // One rule hides the field and another shows it, whichever runs first: it never
+  // left the screen, and what it opened with is still there. Taken out of the
+  // form by the first rule, it was on screen blank and was sent blank.
+  for (const isFirst of [true, false]) {
+    const arrange = (rules: object[], fields: object[]) =>
+      isFirst ? [...rules, ...fields] : [...fields, ...rules]
+
+    test(`keeps what one rule hides and another shows, both run ${isFirst ? 'before' : 'after'} it`, async ({
+      page,
+    }) => {
+      const events = captureValueChanges(page)
+      const text = (name: string, rest: object = {}) => ({
+        label: name,
+        name,
+        type: 'input/text',
+        ...rest,
+      })
+      const decide = (hidden: boolean, target: string[]) => ({
+        event: {
+          change: [{ action: 'state', target, state: { hidden }, when: 'x' }],
+        },
+      })
+      await inject(
+        page,
+        JSON.stringify({
+          sections: [
+            {
+              fields: [
+                ...arrange(
+                  [
+                    text('hides', decide(true, ['size', 'color'])),
+                    text('shows', decide(false, ['size', 'color'])),
+                  ],
+                  [text('size'), text('color', { defaultValue: 'red' })]
+                ),
+                {
+                  label: 'Pets',
+                  name: 'pets',
+                  type: 'list',
+                  fields: arrange(
+                    [
+                      text('hides', decide(true, ['pets/kind'])),
+                      text('shows', decide(false, ['pets/kind'])),
+                    ],
+                    [text('kind')]
+                  ),
+                },
+                text('last'),
+              ],
+            },
+          ],
+          value: {
+            hides: 'x',
+            pets: [{ hides: 'x', kind: 'dog', shows: 'x' }],
+            shows: 'x',
+            size: 'XL',
+          },
+        })
+      )
+      await recordShown(page, {
+        color: 'input[name="color"]',
+        kind: 'input[name="pets.0.kind"]',
+        size: 'input[name="size"]',
+      })
+      await page.goto('/reactive')
+
+      // The first thing the host hears of is the first thing a person does.
+      await page.locator('input[name="last"]').fill('x')
+      await expect.poll(() => events.map(({ name }) => name)).toEqual(['last'])
+      expect(await page.evaluate(() => window.__lunaShown)).toEqual({
+        color: ['red'],
+        kind: ['dog'],
+        size: ['XL'],
+      })
+
+      await page.getByRole('button', { name: 'Submit' }).click()
+      await expect(page.locator('pre code')).toContainText('"size": "XL"')
+      await expect(page.locator('pre code')).toContainText('"color": "red"')
+      await expect(page.locator('pre code')).toContainText('"kind": "dog"')
+    })
+  }
+
+  // A blank the host hands is a blank from the start. Taken for no value at all,
+  // what asks for something other than a blank showed for a moment.
+  test('reads a blank as one in the header of a row before anything runs', async ({
+    page,
+  }) => {
+    const noted = { field: 'note', operator: 'neq', value: '' }
+    await inject(
+      page,
+      JSON.stringify({
+        sections: [
+          {
+            fields: [
+              {
+                label: 'Pets',
+                name: 'pets',
+                type: 'list',
+                advanced: {
+                  collapsed: true,
+                  preview: { badge: { label: 'Noted', when: noted } },
+                },
+                fields: [
+                  { label: 'Kind', name: 'kind', type: 'input/text' },
+                  { label: 'Note', name: 'note', type: 'input/text' },
+                ],
+              },
+            ],
+          },
+        ],
+        value: {
+          pets: [
+            { kind: 'dog', note: '' },
+            { kind: 'cat', note: 'Eats' },
+          ],
+        },
+      })
+    )
+    await recordShown(page, { dog: '[data-slot="list-item-card"]' })
+    await page.goto('/')
+
+    const cards = page.locator('[data-slot="list-item-card"]')
+    await expect(cards.nth(1).getByText('Noted')).toBeVisible()
+    await expect(page.locator('input[name="pets.0.kind"]')).toHaveValue('dog')
+    const { dog } = await page.evaluate(() => window.__lunaShown ?? {})
+    expect(dog.filter((text) => text.includes('Noted'))).toEqual([])
+  })
 
   // Handed its value once it is on the page, a control takes it for a change and
   // tells the page: a radio or a checkbox clicks itself, and a menu that was
@@ -774,6 +912,58 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
     ['a host that never answers', '/', {}],
     ['a host that has yet to answer', '/reactive', { holdEcho: true }],
   ] as const) {
+    test(`shows what a rule writes over it on opening, with ${title}`, async ({
+      page,
+    }) => {
+      const events = captureValueChanges(page)
+      const copy = (target: string) => ({
+        event: {
+          change: [{ action: 'value', value: { [target]: '{value}!' } }],
+        },
+      })
+      const text = (name: string, rest: object = {}) => ({
+        label: name,
+        name,
+        type: 'input/text',
+        ...rest,
+      })
+      await inject(
+        page,
+        JSON.stringify({
+          host,
+          sections: [
+            {
+              fields: [
+                text('title', copy('slug')),
+                text('slug'),
+                {
+                  label: 'Pets',
+                  name: 'pets',
+                  type: 'list',
+                  fields: [text('kind', copy('pets/note')), text('note')],
+                },
+              ],
+            },
+          ],
+          value: {
+            pets: [{ kind: 'dog', note: 'Sleeps' }],
+            slug: 'saved',
+            title: 'Ana',
+          },
+        })
+      )
+      await page.goto(route)
+
+      await expect(page.locator('input[name="slug"]')).toHaveValue('Ana!')
+      await expect(page.locator('input[name="pets.0.note"]')).toHaveValue(
+        'dog!'
+      )
+      await expect.poll(() => lastEventFor(events, 'slug')?.value).toBe('Ana!')
+      await expect
+        .poll(() => lastEventFor(events, 'pets.0.note')?.value)
+        .toBe('dog!')
+    })
+
     test(`shows nothing once a rule leaves it with no value, with ${title}`, async ({
       page,
     }) => {
@@ -812,4 +1002,70 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
       await expect(page.getByText('Lives at /', { exact: true })).toBeVisible()
     })
   }
+
+  test('says nothing of what a rule writes on opening when the host has it', async ({
+    page,
+  }) => {
+    const events = captureValueChanges(page)
+    await inject(
+      page,
+      JSON.stringify({
+        sections: [
+          {
+            fields: [
+              {
+                label: 'Title',
+                name: 'title',
+                type: 'input/text',
+                event: {
+                  change: [{ action: 'value', value: { slug: '{value}!' } }],
+                },
+              },
+              { label: 'Slug', name: 'slug', type: 'input/text' },
+              { label: 'Last', name: 'last', type: 'input/text' },
+            ],
+          },
+        ],
+        value: { slug: 'Ana!', title: 'Ana' },
+      })
+    )
+    await page.goto('/reactive')
+    await expect(page.locator('input[name="slug"]')).toHaveValue('Ana!')
+
+    // The first thing the host hears of is the first thing a person does.
+    await page.locator('input[name="last"]').fill('x')
+    await expect.poll(() => events.map(({ name }) => name)).toEqual(['last'])
+  })
+
+  test('sends what a rule writes over it on opening', async ({ page }) => {
+    await inject(
+      page,
+      JSON.stringify({
+        sections: [
+          {
+            fields: [
+              {
+                label: 'Title',
+                name: 'title',
+                type: 'input/text',
+                event: {
+                  change: [{ action: 'value', value: { slug: '{value}!' } }],
+                },
+              },
+              { label: 'Slug', name: 'slug', type: 'input/text' },
+            ],
+          },
+        ],
+        value: { slug: 'saved', title: 'Ana' },
+      })
+    )
+    await page.goto('/')
+    await expect(page.locator('input[name="title"]')).toHaveValue('Ana')
+
+    await page.getByRole('button', { name: 'Submit' }).click()
+
+    await expect(page.locator('pre code')).toContainText(
+      JSON.stringify({ title: 'Ana', slug: 'Ana!' }, null, 2)
+    )
+  })
 })

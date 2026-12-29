@@ -98,19 +98,15 @@ test.describe('Server entry', { tag: ['@e2e'] }, () => {
     expect(input('name')).toMatch(/^<input(?![^>]*\sdisabled="")/)
   })
 
-  // The server draws the form as it opens: a field the host passes empty is
-  // empty, and one it passes no value for is on its default.
-  test('should render the default of a field only without a value from the host', async ({
+  // The server draws the form as it opens, and a field opens on its default
+  // when the host hands it nothing, an empty text included.
+  test('should render the default of a field the host passes empty', async ({
     request,
   }) => {
     const html = await (await request.get('/server')).text()
-    const valueOf = (name: string) =>
-      html
-        .match(new RegExp(`<input[^>]*\\sname="${name}"[^>]*>`))?.[0]
-        .match(/\svalue="([^"]*)"/)?.[1]
+    const nickname = html.match(/<input[^>]*\sname="nickname"[^>]*>/)?.[0]
 
-    expect(valueOf('alias')).toBe('guest')
-    expect(valueOf('nickname')).toBe('')
+    expect(nickname).toContain('value="guest"')
   })
 
   // A disabled select fetches nothing, so the object the host passes stands
@@ -197,7 +193,7 @@ test.describe('Server entry', { tag: ['@e2e'] }, () => {
     expect(values).toEqual([
       ['given', 'Ana'],
       ['default', 'guest'],
-      ['emptied', ''],
+      ['emptied', 'guest'],
       ['since', '2026-10-06T02:30:00Z'],
       ['day', '2026-10-05'],
       ['pets.0.kind', 'dog'],

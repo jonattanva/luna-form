@@ -32,16 +32,9 @@ const sections = [
         description: 'Issued as {value}.',
       },
       {
-        // The host passes it empty below, and it stays empty.
+        // The host passes it empty below, which is no value to start from.
         label: 'Nickname',
         name: 'nickname',
-        type: 'input/text',
-        defaultValue: 'guest',
-      },
-      {
-        // The host passes `null` below, which is no value to start from.
-        label: 'Alias',
-        name: 'alias',
         type: 'input/text',
         defaultValue: 'guest',
       },
@@ -82,7 +75,6 @@ const context = {
 }
 
 const value = {
-  alias: null,
   code: 'LF-0042',
   country: { label: 'Colombia', value: 'co' },
   nickname: '',

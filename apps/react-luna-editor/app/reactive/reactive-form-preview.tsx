@@ -69,10 +69,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // What the page keeps of a report, by `host.blank`. `undefined` is no key.
 function storedAs(blank: unknown, value: unknown): unknown {
   const isBlank = value === '' || (Array.isArray(value) && value.length === 0)
-  if (!blank || !isBlank) {
-    return value
+  if (blank && isBlank) {
+    return blank === 'null' ? null : undefined
   }
-  return blank === 'null' ? null : undefined
+  return value
 }
 
 function childOf(container: Container, key: string): unknown {
@@ -377,7 +377,7 @@ export function ReactiveFormPreview() {
           agent={offered === false ? undefined : agent}
           onSuccess={handleSuccess}
           onValueChange={
-            host?.listens === false ? undefined : handleValueChange
+            host?.listens !== false ? handleValueChange : undefined
           }
         >
           {({ isPending }) => (

@@ -49,10 +49,8 @@ export function InputBase(
   } = props.strategies
 
   const {
-    hostFound,
-    hostValue,
+    hostWord,
     isTakingValue,
-    noteReported,
     setValue,
     shouldSkipOnChange,
     shownAtom,
@@ -71,13 +69,12 @@ export function InputBase(
     applyStateEventsRef,
     commonProps,
     entity,
-    hasClickable,
     onBlur,
     onValueChangeRef,
     setTimeoutRef,
     validated,
     valueRef,
-  } = useInputCore(props, { noteReported, setValue, value, setSource })
+  } = useInputCore(props, { setValue, value, setSource })
 
   const { getField } = props
   const store = useStore()
@@ -116,8 +113,7 @@ export function InputBase(
     data,
     entity,
     getField,
-    hostFound,
-    hostValue,
+    hostWord,
     isInitialReady,
     takeHostChange,
   })
@@ -142,7 +138,6 @@ export function InputBase(
         shouldSkipChange({
           field: props.field,
           shouldSkipOnChange: apply ? isNoEcho : shouldSkipOnChange,
-          hasClickable,
           inputValue,
           isTakingValue,
           valueRef,
@@ -215,7 +210,6 @@ export function InputBase(
       dispatchChange,
       entity,
       getValue,
-      hasClickable,
       isTakingValue,
       locked,
       markReplayed,
@@ -293,7 +287,6 @@ export function InputBase(
       change,
       fetching,
       locked,
-      noteReported,
       options: () => options && flattenOptions(options),
       runRules: (value, chain) => {
         if (isValue(value)) {

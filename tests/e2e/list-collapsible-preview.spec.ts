@@ -1,15 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { inject } from './support/inject'
 
+type Host = Window & {
+  __lunaEcho?: () => number
+  __lunaWrite?: (values: Record<string, unknown>) => void
+}
+
 // The host writing values of its own, by code: an undo, a record swapped.
 async function write(page: Page, values: Record<string, unknown>) {
   await page.evaluate(
-    (written) =>
-      (
-        window as Window & {
-          __lunaWrite?: (values: Record<string, unknown>) => void
-        }
-      ).__lunaWrite?.(written),
+    (written) => (window as Host).__lunaWrite?.(written),
     values
   )
 }
@@ -308,6 +308,70 @@ test.describe('List Collapsible - Header of a row', { tag: ['@e2e'] }, () => {
     await expect(cards(page).getByText('Sleeps')).toHaveCount(0)
   })
 
+  // Out of the form and out of the host: what the row opened with is no more.
+  test('shows nothing of a field that comes back blank', async ({ page }) => {
+    await inject(
+      page,
+      pets(
+        { preview: { label: 'kind', tags: ['note'] } },
+        [{ kind: 'cat', note: 'Sleeps' }],
+        { nested: true }
+      )
+    )
+    await page.goto('/reactive')
+    const kind = page.locator('input[name="pets.0.kind"]')
+    const note = page.locator('input[name="pets.0.note"]')
+    await expect(note).toHaveValue('Sleeps')
+    await kind.fill('dog')
+    await expect(note).toHaveCount(0)
+    await kind.fill('cat')
+    await expect(note).toHaveValue('')
+    await page.getByRole('button', { name: 'Collapse cat (Pets 1)' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Expand cat (Pets 1)' })
+    ).toBeVisible()
+    await expect(cards(page).getByText('Sleeps')).toHaveCount(0)
+
+    // Every row is reported with the one added, and this one holds no note.
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(page.locator('input[name="pets.1.kind"]')).toBeVisible()
+    await expect(cards(page).getByText('Sleeps')).toHaveCount(0)
+  })
+
+  // The host is not told of it, and goes on holding what the form let go. Put
+  // away and shown again, the list has nothing new to take from there.
+  test('leaves out what a rule hides as the form opens', async ({ page }) => {
+    const { sections, value } = JSON.parse(
+      pets(
+        {
+          collapsed: true,
+          keepValue: true,
+          preview: { label: 'kind', tags: ['note'] },
+        },
+        [
+          { kind: 'dog', note: 'Sleeps' },
+          { kind: 'cat', note: 'Eats' },
+        ]
+      )
+    )
+    const change = [
+      { action: 'state', target: 'pets', state: { hidden: true }, when: 'off' },
+    ]
+    sections[0].fields.push(text('mode', { event: { change } }))
+    await inject(page, JSON.stringify({ sections, value }))
+    await page.goto('/reactive')
+    await expect(cards(page).getByText('Eats')).toBeVisible()
+    await expect(cards(page).getByText('Sleeps')).toHaveCount(0)
+
+    const mode = page.locator('input[name="mode"]')
+    await mode.fill('off')
+    await expect(cards(page).first()).toBeHidden()
+    await mode.fill('on')
+
+    await expect(cards(page).getByText('Eats')).toBeVisible()
+    await expect(cards(page).getByText('Sleeps')).toHaveCount(0)
+  })
+
   test('drops what the host took away', async ({ page }) => {
     await inject(
       page,
@@ -398,9 +462,9 @@ test.describe('List Collapsible - Header of a row', { tag: ['@e2e'] }, () => {
 
   // A row can carry what no field of the list holds, such as the title of the
   // section its questions are in. It is the host's to change.
-  const survey = (titles: string[]) =>
+  const survey = (titles: string[], host: object = {}) =>
     JSON.stringify({
-      host: { nested: true },
+      host: { nested: true, ...host },
       sections: [
         {
           fields: [
@@ -464,6 +528,44 @@ test.describe('List Collapsible - Header of a row', { tag: ['@e2e'] }, () => {
 
     await page.getByRole('button', { name: 'Remove Section item 1' }).click()
     await expect(tags(page)).toHaveText(['C1·Your request'])
+
+    await write(page, { section: [titled('Anything else')] })
+    await expect(tags(page)).toHaveText(['C1·Anything else'])
+  })
+
+  // The rows are the ones the host was told, and it says more of them: its
+  // answer counts for that.
+  test('shows what the host puts in a row as it answers that it was added', async ({
+    page,
+  }) => {
+    await inject(page, survey(['About you'], { holdEcho: true }))
+    await page.goto('/reactive')
+    await expect(tags(page)).toHaveText('C1·About you')
+    await page.getByRole('button', { name: 'Add section' }).click()
+    await expect(page.locator('input[name="section.1.note"]')).toBeVisible()
+
+    await write(page, { section: ['You', 'Your request'].map(titled) })
+
+    await expect(tags(page)).toHaveText(['C1·You', 'C1·Your request'])
+  })
+
+  // Until it answers, the host has the row that is gone where the next one is.
+  test('shows nothing of a row that is gone while the host is yet to answer', async ({
+    page,
+  }) => {
+    const titles = ['About you', 'Your request']
+    await inject(page, survey(titles, { holdEcho: true }))
+    await page.goto('/reactive')
+    await expect(tags(page)).toHaveText(['C1·About you', 'C1·Your request'])
+    await page.getByRole('button', { name: 'Remove Section item 1' }).click()
+
+    let isBehind = true
+    while (isBehind) {
+      await expect(tags(page)).toHaveText(['C1·Your request'])
+      isBehind = await page.evaluate(
+        () => ((window as Host).__lunaEcho?.() ?? 0) > 0
+      )
+    }
 
     await write(page, { section: [titled('Anything else')] })
     await expect(tags(page)).toHaveText(['C1·Anything else'])

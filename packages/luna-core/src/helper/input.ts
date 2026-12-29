@@ -329,26 +329,23 @@ export function resolveSource(
   return buildOptions(field, value)
 }
 
-// Whether a field has no answer, which is when its default stands in for one.
-// An empty text is an answer: it is what somebody left there. Not for a checkbox
-// or a Yes/No, whose only answers are yes and no.
-export function isUnanswered(field: Field | undefined, value: unknown) {
-  if (value !== '') {
-    return value === undefined || value === null
+// An empty text is an answer: it is what somebody left there. Not in a Yes/No,
+// which sends its default for one and shows the one it sends.
+function isAnswered(field: Field, value?: Value) {
+  if (value === '') {
+    return !isSelectActive(field)
   }
-
-  return field !== undefined && (isCheckbox(field) || isSelectActive(field))
+  return value !== undefined
 }
 
-// What a control shows for what its field holds.
 export function getInputValue<K>(field: Field, value?: Nullable<K>) {
   const newValue =
     isObject(value) && field.name in value ? value[field.name] : value
 
   const currentValue = getCurrentValue(newValue, field.advanced?.entity)
-  const effectiveValue = isUnanswered(field, currentValue)
-    ? field.defaultValue
-    : currentValue
+  const effectiveValue = isAnswered(field, currentValue)
+    ? currentValue
+    : field.defaultValue
 
   if (isTime(field) && isValidValue(effectiveValue)) {
     return getTimeValue(field, effectiveValue)
