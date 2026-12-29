@@ -5,6 +5,7 @@ import {
   addReport,
   findAnswered,
   hear,
+  withoutMadeRows,
   type Report,
   type Told,
 } from './late-echo'
@@ -101,6 +102,22 @@ function readRecord(store: Store, name: string): unknown {
   return entry.found ? entry.value : MISSING
 }
 
+// What the host holds for `name` as it is told of it. A field in a row it has not
+// got holds nothing, and a host that names it on making the row says no more.
+function readHeld(store: Store, name: string): HostEntry {
+  const entry = readHostEntry(readRecord(store, name))
+  return entry.found || hasRowOf(store, name)
+    ? entry
+    : { found: true, value: undefined }
+}
+
+// Whether the host has the row a field is in. A field in none has nothing to
+// wait for.
+function hasRowOf(store: Store, name: string): boolean {
+  const end = name.lastIndexOf('.')
+  return end === -1 || readRecord(store, name.slice(0, end)) !== MISSING
+}
+
 /**
  * What the host holds for `name`, or will once it has answered what it was told
  * of it.
@@ -137,7 +154,7 @@ export function tellHost(
   const order = ++entries.reportCount
 
   for (const { name, ...report } of reports) {
-    const handed = readHostEntry(readRecord(store, name))
+    const handed = readHeld(store, name)
     told.set(name, addReport(told.get(name), report, { handed, order }))
     updateEntry(store, name, say(readWord(entries, store, name)))
   }
@@ -290,11 +307,9 @@ function hearAnswers(
 ): Set<string> {
   const answers = new Set<string>()
   for (const names of groupByList(told)) {
-    const reports = [...names].map(([name, told]) => ({
-      handed: read(name),
-      name,
-      told,
-    }))
+    const reports = withoutMadeRows(
+      [...names].map(([name, told]) => ({ handed: read(name), name, told }))
+    )
     const since = findAnswered(reports)
 
     for (const report of reports) {

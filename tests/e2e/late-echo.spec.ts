@@ -871,6 +871,109 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     })
   }
 
+  // A list shows blank rows the host has not got, and one that keeps lists whole
+  // makes them once it is told of a field in them, with those above it. That is
+  // no word on how many rows there are by now.
+  for (const min of [1, 3]) {
+    test(`keeps what was typed in a row added to ${min} the host had none of`, async ({
+      page,
+    }) => {
+      const list = { ...ROWS, advanced: { length: { min } } }
+      await open(page, form([list], { nested: true }))
+      const last = rowKeys(page).nth(min - 1)
+      await last.pressSequentially('ab')
+      await addRow(page, 'c')
+
+      await echoAll(page, async () => {
+        await expect(rowKeys(page)).toHaveCount(min + 1)
+        await expect(last).toHaveValue('ab')
+        await expect(rowKeys(page).last()).toHaveValue('c')
+      })
+    })
+  }
+
+  // Nor does it say, by naming the rest of the row, that nothing was typed there.
+  test('keeps what was typed in a second field of a row the host had none of', async ({
+    page,
+  }) => {
+    const note = { label: 'Note', name: 'note', type: 'input/text' }
+    const list = { ...ROWS, advanced: {}, fields: [...ROWS.fields, note] }
+    await open(page, form([list], SHAPED))
+    const second = page.locator('input[name="items.0.note"]')
+    await rowKeys(page).fill('a')
+    await second.fill('b')
+
+    await echoAll(page, () => expect(second).toHaveValue('b'))
+    await expect(rowKeys(page)).toHaveValue('a')
+  })
+
+  // Once it has answered for a row and what was typed in it, the list is its own.
+  test('takes the rows away when a host that caught up at once has none', async ({
+    page,
+  }) => {
+    await open(page, form([ROWS], { nested: true }))
+    await addRow(page, 'c')
+    await echoTogether(page)
+
+    await write(page, { items: [] })
+
+    await expect(rowKeys(page)).toHaveCount(0)
+  })
+
+  // One told of the third row alone has the two above it with nothing in them:
+  // three rows, and as many once it is told of the second.
+  test('keeps a row added while the host fills in one it had nothing in', async ({
+    page,
+  }) => {
+    const list = { ...ROWS, advanced: { length: { min: 3 } } }
+    await open(page, form([list], { nested: true }))
+    await rowKeys(page).nth(2).fill('a')
+    await echoAll(page)
+    await rowKeys(page).nth(1).fill('b')
+    await addRow(page, 'c')
+
+    await echoAll(page, async () => {
+      await expect(rowKeys(page)).toHaveCount(4)
+      await expect(rowKeys(page).last()).toHaveValue('c')
+    })
+  })
+
+  // One that keeps every name apart may have a field and no row for it.
+  test('keeps what was typed in a field the host has without its row', async ({
+    page,
+  }) => {
+    const list = { ...ROWS, advanced: { length: { min: 1 } } }
+    await open(page, form([list]))
+    await write(page, { 'items.0.key': 'a' })
+    await expect(rowKeys(page)).toHaveValue('a')
+    await rowKeys(page).fill('b')
+    await rowKeys(page).fill('bc')
+    await write(page, {})
+
+    await echoAll(page, () => expect(rowKeys(page)).toHaveValue('bc'))
+  })
+
+  // Rows come and go while it is still at the first ones, some of them made by
+  // itself. What it hands is read from where it is by then.
+  test('keeps what was typed again after rows were added and removed', async ({
+    page,
+  }) => {
+    const list = { ...ROWS, advanced: { length: { min: 2 } } }
+    await open(page, form([list], { nested: true }))
+    await rowKeys(page).nth(1).fill('b')
+    await rowKeys(page).nth(0).fill('a')
+    await addRow(page, 'c')
+    await page.getByRole('button', { name: 'Remove Items item 3' }).click()
+    await addRow(page, 'd')
+    await echo(page)
+    await addRow(page, 'e')
+    await echo(page)
+    await rowKeys(page).first().fill('z')
+
+    await echoAll(page, () => expect(rowKeys(page).first()).toHaveValue('z'))
+    await expect(rowKeys(page)).toHaveCount(4)
+  })
+
   test('keeps what was typed in a field the host left out when it answers a row added before', async ({
     page,
   }) => {

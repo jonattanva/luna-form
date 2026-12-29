@@ -7,6 +7,7 @@ import {
   hear,
   isEchoOf,
   isSameRows,
+  withoutMadeRows,
   type Told,
 } from '@/packages/luna-react/src/client/lib/late-echo'
 
@@ -121,6 +122,41 @@ describe('late echo', () => {
     expect(isEchoOf(PETS, rows, [{ kind: 'dog', id: 7 }, {}])).toBe(true)
     expect(isEchoOf(PETS, rows, [{ kind: 'dog' }])).toBe(false)
     expect(isEchoOf(PETS, [], undefined)).toBe(true)
+    expect(isEchoOf(PETS, rows, [undefined, { kind: 'cat' }])).toBe(true)
+  })
+
+  // A list shows blank rows its host has not got, and one that keeps lists whole
+  // makes them as it answers what somebody typed in them. The rows it hands by
+  // itself hold something else.
+  test('leaves out the rows a host only makes to answer for a field', () => {
+    const list = tellSince(3, PETS, undefined, [[{}, {}, { kind: 'dog' }, {}]])
+    const third = tellSince(1, KIND, undefined, ['d', 'dog'])
+    const fourth = tellSince(4, KIND, undefined, ['cat'])
+    const read = (rows: unknown[]) =>
+      withoutMadeRows([
+        { handed: named(rows), name: 'pets', told: list },
+        { handed: kindAt(rows, 2), name: 'pets.2.kind', told: third },
+        { handed: kindAt(rows, 3), name: 'pets.3.kind', told: fourth },
+      ])[0].handed.value
+
+    expect(read([undefined, undefined, { kind: 'd' }])).toBeUndefined()
+    expect(read([{}, {}, { kind: 'dog' }])).toBeUndefined()
+    expect(read([{}, {}, { kind: 'cow' }])).toHaveLength(3)
+    expect(read([{}, {}])).toHaveLength(2)
+    expect(read([{}, {}, {}, { kind: 'cat' }])).toHaveLength(4)
+  })
+
+  test('goes on from where the host is by the time it is told of more', () => {
+    const one = named([{ kind: 'dog' }])
+    const told = addReport(
+      tell(PETS, undefined, [[{}, {}, {}]]),
+      { field: PETS, value: [{}, {}, {}, {}] },
+      { handed: one, order: 2 }
+    )
+
+    expect(hear(told, one)).toEqual(told)
+    expect(hear(told, UNNAMED)).toBeUndefined()
+    expect(awaited(hear(told, named([{}, {}, {}])))).toHaveLength(1)
   })
 
   // One row removed and one added: as many as there were, and only what they
@@ -168,18 +204,34 @@ function named(value: unknown) {
   return { found: true, value }
 }
 
+// What the host hands of a field in the row at a position.
+function kindAt(rows: unknown[], at: number) {
+  const row = rows[at] as { kind?: string } | undefined
+  return row && 'kind' in row ? named(row.kind) : UNNAMED
+}
+
 // What the host was told, one report after another, while it went on holding
 // `held`.
 function tell(field: Field | List, held: unknown, values: unknown[]): Told {
-  const [first, ...rest] = values
-  return rest.reduce<Told>(
-    (told, value, at) =>
-      addReport(told, { field, value }, { handed: named(held), order: at + 2 }),
+  return tellSince(1, field, held, values)
+}
+
+// The same, the first of them after others.
+function tellSince(
+  order: number,
+  field: Field | List,
+  held: unknown,
+  [first, ...rest]: unknown[]
+): Told {
+  const add = (told: Told | undefined, value: unknown, at: number) =>
     addReport(
-      undefined,
-      { field, value: first },
-      { handed: named(held), order: 1 }
+      told,
+      { field, value },
+      { handed: named(held), order: order + at }
     )
+  return rest.reduce<Told>(
+    (told, value, at) => add(told, value, at + 1),
+    add(undefined, first, 0)
   )
 }
 

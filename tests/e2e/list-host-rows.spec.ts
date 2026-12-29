@@ -406,6 +406,26 @@ test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
     await expect(labels.nth(2)).toHaveValue('C')
   })
 
+  // They are not there to hold what somebody typed in a row long gone.
+  test('come on screen after a row added to a list the host emptied', async ({
+    page,
+  }) => {
+    const labels = page.locator('form input[name$=".label"]')
+    const rows = [{ label: 'A' }, { label: 'B' }, { label: 'C' }]
+    await open(page, form([LABEL], rows, { nested: false }))
+    await labels.nth(2).fill('c')
+    await write(page, [])
+    await expect(labels).toHaveCount(0)
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await expect(labels).toHaveCount(1)
+
+    await write(page, [{ label: 'D' }, { label: 'E' }])
+
+    await expect(labels).toHaveCount(2)
+    await expect(labels.nth(0)).toHaveValue('D')
+    await expect(labels.nth(1)).toHaveValue('E')
+  })
+
   // A name the host leaves out is one it says nothing about.
   test('stay as they are when the host leaves the list out', async ({
     page,

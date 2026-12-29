@@ -119,6 +119,39 @@ describe('host value store', () => {
     expect(readHostValue(store, 'kind').found).toBe(false)
   })
 
+  // A host that keeps lists whole and names every field makes the row of the
+  // first field it is told of, and names the rest of it on the way.
+  test('says nothing of a field the host only names as it makes its row', () => {
+    const store = createStore()
+    const NOTE: Field = { label: 'Note', name: 'note', type: 'input/text' }
+    store.set(hostValueAtom, {})
+    const said = listen(store, ['pets.0.note'])
+    for (const [field, value] of [
+      [KIND, 'dog'],
+      [NOTE, 'Sleeps'],
+    ] as const) {
+      tellHost(store, [{ field, name: `pets.0.${field.name}`, value }])
+    }
+    said.length = 0
+
+    store.set(hostValueAtom, { pets: [{ kind: 'dog', note: undefined }] })
+    expect(said).toEqual([])
+  })
+
+  // One that keeps every name apart may have the field and no row.
+  test('says nothing of a field the host goes on having without its row', () => {
+    const store = createStore()
+    store.set(hostValueAtom, { 'pets.0.kind': 'dog' })
+    const said = listen(store, ['pets.0.kind'])
+    const typed = { field: KIND, name: 'pets.0.kind', value: 'cat' }
+    tellHost(store, [typed])
+    said.length = 0
+
+    store.set(hostValueAtom, { 'pets.0.kind': 'dog', title: 'Ana' })
+    store.set(hostValueAtom, { 'pets.0.kind': 'cat', title: 'Ana' })
+    expect(said).toEqual([])
+  })
+
   // Taking a row out and adding one leaves as many: the answers look the same
   // in the list, and not in what its rows hold.
   test('says which rows the host has once it has answered them all, one by one', () => {

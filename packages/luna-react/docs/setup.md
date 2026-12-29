@@ -245,7 +245,9 @@ removed.
 A [`list`](fields/list.md#when-the-host-puts-rows-back) reads how many rows the
 host hands it by the same rule, together with what the fields in them hold: one
 row removed and one added leave as many. A number of rows it never reported is
-the host's own, and the list shows that many.
+the host's own, and the list shows that many. Not so when the last of them is
+there only for a field the host was told of: a list shows blank rows its host has
+not got, and one that keeps lists whole makes them as somebody fills them in.
 
 Removing a row reports, in this order, each name no row is left for, with no
 value; the list; and each name under it that has another row's value now. A host

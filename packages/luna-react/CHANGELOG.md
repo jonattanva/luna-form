@@ -99,7 +99,9 @@
   the list had reported. After removing a row and adding another, the new one
   could take what had been typed in the one removed. What a list reports of its
   rows is now remembered for every field in them, and the rows the host hands
-  back are told apart by what they hold, not only by how many there are. See
+  back are told apart by what they hold, not only by how many there are. A row
+  the host only makes to hold what was typed in a blank one does not take away
+  those added since, nor what was typed next to it. See
   [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
 - **What a rule writes does not go back while the host catches up.** With a host
   that answers late, a field a `value` rule wrote showed again each value the

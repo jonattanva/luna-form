@@ -40,6 +40,13 @@ export type Told = Readonly<{
   known: readonly Known[]
 }>
 
+/** What the host hands for a name, and what it was told of it. */
+export type Handed = Readonly<{
+  handed: HostEntry
+  name: string
+  told: Told
+}>
+
 /** Something the host is told: what a field holds from now on. */
 export type Report = Readonly<{
   field: Field | List
@@ -56,11 +63,17 @@ export type Report = Readonly<{
  */
 export function isEchoOf(field: Field | List, told: unknown, handed: unknown) {
   if (isList(field)) {
-    return rowsOf(told).length === rowsOf(handed).length
+    return countRows(told) === countRows(handed)
   }
   const [value, other] = [told, handed].map((held) => holdValue(field, held))
   const isBlank = isEmpty(value) || isEmptied(value)
   return isBlank ? isEmpty(other) || isEmptied(other) : deepEqual(value, other)
+}
+
+// A host told of the third row first has the two above it too, with nothing in
+// them.
+function countRows(value: unknown): number {
+  return Array.isArray(value) ? value.length : 0
 }
 
 /**
@@ -104,11 +117,11 @@ export function addReport(
   { handed, order }: Readonly<{ handed: HostEntry; order: number }>
 ): Told {
   const isExact = !isMoved && !isList(field)
-  const known = told?.known ?? []
-  const isHeld = known.length > 0 && isAt(field, known[0], handed)
+  const [had, ...since] = told?.known ?? []
+  const isHeld = had !== undefined && isAt(field, had, handed)
   const next = [
-    ...(isHeld ? [] : [{ ...handed, isExact, order: 0 }]),
-    ...known,
+    isHeld ? had : { ...handed, isExact, order: 0 },
+    ...since,
     { found: true, isExact: false, order, value },
   ]
   if (next.length > MAX_TOLD) {
@@ -143,13 +156,48 @@ function findPlace(
 }
 
 /**
+ * The same, with each list as the host had it when all that is new in it are
+ * rows the host has only made to hold what it was told of a field.
+ *
+ * A list shows blank rows its host has not got, and one that keeps lists whole
+ * makes a row as it is told of a field in it. That says nothing of how many rows
+ * the list has by now.
+ */
+export function withoutMadeRows(reports: readonly Handed[]): Handed[] {
+  return reports.map((report) =>
+    hasMadeRows(report, reports)
+      ? { ...report, handed: report.told.known[0] }
+      : report
+  )
+}
+
+// Whether the last row the host hands is there for a field it was told of after
+// what it had of the list and before the next thing it was told of the list.
+function hasMadeRows(
+  { handed, name, told: { field, known } }: Handed,
+  reports: readonly Handed[]
+): boolean {
+  const [had, next] = known
+  const count = countRows(handed.value)
+  const isLonger = isList(field) && count > countRows(had.value)
+  const row = `${name}.${count - 1}.`
+  const inRow = isLonger
+    ? reports.filter(({ name }) => name.startsWith(row))
+    : []
+  return inRow.some(({ handed, told }) => {
+    const order = told.known[findPlace(told, handed, 0)]?.order ?? 0
+    return order > had.order && order < next.order
+  })
+}
+
+/**
  * How far the host has answered, read from everything it was told of a list and
  * of the fields in its rows, in order. One of them can be handed the same at
  * several points, as a list is after a row is removed and another added; the
  * rest say which it is.
  */
 export function findAnswered(
-  reports: ReadonlyArray<Readonly<{ handed: HostEntry; told: Told }>>
+  reports: ReadonlyArray<Pick<Handed, 'handed' | 'told'>>
 ): number {
   let since = 0
   for (;;) {
