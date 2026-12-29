@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798575059282,
+  "lastUpdate": 1798575095512,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "73a9c9b26cf0a7d46d9d61c4340c0a8708a10fb4",
-          "message": "Merge pull request #137 from jonattanva/claude/keepvalue-nested-list-rows-b28513\n\nfix(list): give a kept nested list its rows back when it is shown again",
-          "timestamp": "2026-11-03T15:14:19-05:00",
-          "tree_id": "3f4e9a971702590ced306a535f512c29f276fa5c",
-          "url": "https://github.com/jonattanva/luna-form/commit/73a9c9b26cf0a7d46d9d61c4340c0a8708a10fb4"
-        },
-        "date": 1793737014474,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 63.8,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 26.5,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "1ae9971acfc4e39193c70cb716e0b324fce6909b",
           "message": "Merge pull request #138 from jonattanva/claude/fixed-options\n\nfeat(schema): hold a field to the options its definition writes",
           "timestamp": "2026-11-03T15:18:23-05:00",
@@ -9046,6 +9012,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 41,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9402625e4158f5580ac44f41d24e9e970629e25b",
+          "message": "Merge pull request #238 from jonattanva/claude/open-as-saved\n\nfix(react): open a form the way it was saved",
+          "timestamp": "2026-12-29T15:10:12-05:00",
+          "tree_id": "79a9d9580877ca87c91fb8cb666b38e7c7b1046e",
+          "url": "https://github.com/jonattanva/luna-form/commit/9402625e4158f5580ac44f41d24e9e970629e25b"
+        },
+        "date": 1798575095396,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 46.8,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 12.1,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 40.5,
             "unit": "ms"
           }
         ]
