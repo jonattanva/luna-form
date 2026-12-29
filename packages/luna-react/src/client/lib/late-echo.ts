@@ -195,14 +195,15 @@ function hasMadeRows(
   const [had, next] = known
   const count = countRows(handed.value)
   const isLonger = isList(field) && count > countRows(had.value)
-  const row = `${name}.${count - 1}.`
-  const inRow = isLonger
-    ? reports.filter(({ name }) => name.startsWith(row))
-    : []
-  return inRow.some(({ handed, told }) => {
-    const order = told.known[findPlace(told, handed, 0)]?.order ?? 0
-    return order > had.order && order < next.order
-  })
+  if (isLonger) {
+    const lastRow = `${name}.${count - 1}.`
+    const inLastRow = reports.filter(({ name }) => name.startsWith(lastRow))
+    return inLastRow.some(({ handed, told }) => {
+      const order = told.known[findPlace(told, handed, 0)]?.order ?? 0
+      return order > had.order && order < next.order
+    })
+  }
+  return false
 }
 
 /**

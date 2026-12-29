@@ -382,10 +382,11 @@ export function useInputCore(
   // and a record read back from JSON leaves it out.
   function isFieldAnswered(target: string, isNullAnswer: boolean): boolean {
     const { by, value } = readGiven(store, translateListPath(target))
-    const isGiven = isNullAnswer
-      ? value !== undefined
-      : isAnswered(props.getField(target), value)
-    return isGiven && by !== 'event'
+    const isRuled = by === 'event'
+    if (isNullAnswer) {
+      return value !== undefined && !isRuled
+    }
+    return isAnswered(props.getField(target), value) && !isRuled
   }
 
   // The same of a list, which is answered whole: once something in it is, or its
@@ -409,14 +410,14 @@ export function useInputCore(
     ].map(({ field, name }) => ({ field, ...readGiven(store, name) }))
 
     const isRuled = given.some(({ by }) => by === 'event')
-    return (
-      (isRows(held) && !isRuled) ||
-      given.some(({ by, field, value }) =>
-        isList(field)
-          ? by === 'agent' || by === 'user'
-          : isAnswered(field, value) && by !== 'event'
-      )
-    )
+    const isSaved = isRows(held) && !isRuled
+    const hasAnswer = given.some(({ by, field, value }) => {
+      if (isList(field)) {
+        return by === 'agent' || by === 'user'
+      }
+      return isAnswered(field, value) && by !== 'event'
+    })
+    return isSaved || hasAnswer
   }
 
   // What one `state` rule decided, applied to its targets. `from` is the field

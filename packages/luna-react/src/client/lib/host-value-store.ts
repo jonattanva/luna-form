@@ -113,16 +113,20 @@ function readRecord(store: Store, name: string): unknown {
 // got holds nothing, and a host that names it on making the row says no more.
 function readHeld(store: Store, name: string): HostEntry {
   const entry = readHostEntry(readRecord(store, name))
-  return entry.found || hasRowOf(store, name)
-    ? entry
-    : { found: true, value: undefined }
+  if (entry.found || hasRowOf(store, name)) {
+    return entry
+  }
+  return { found: true, value: undefined }
 }
 
 // Whether the host has the row a field is in. A field in none has nothing to
 // wait for.
 function hasRowOf(store: Store, name: string): boolean {
   const end = name.lastIndexOf('.')
-  return end === -1 || readRecord(store, name.slice(0, end)) !== MISSING
+  if (end !== -1) {
+    return readRecord(store, name.slice(0, end)) !== MISSING
+  }
+  return true
 }
 
 /**
@@ -151,9 +155,10 @@ export function getHostValue(
 export function readGiven(store: Store, name: string): Given {
   const { value } = readHostValue(store, name)
   const given = entriesOf(store).given.get(name)
-  return given && isEchoOf(given.field, given.value, value)
-    ? given
-    : { by: 'host', value }
+  if (given && isEchoOf(given.field, given.value, value)) {
+    return given
+  }
+  return { by: 'host', value }
 }
 
 /**
@@ -187,10 +192,10 @@ export function tellHost(
     )
     // A field a row comes without was given by nobody: what the host holds there
     // from then on is its own.
-    if (value === undefined) {
-      given.delete(name)
-    } else {
+    if (value !== undefined) {
       given.set(name, { by, field, value })
+    } else {
+      given.delete(name)
     }
     updateEntry(store, name, say(readWord(entries, store, name)))
   }
