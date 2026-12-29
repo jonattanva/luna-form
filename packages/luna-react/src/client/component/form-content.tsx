@@ -89,6 +89,7 @@ export function FormContent<
   const onSuccess = props.onSuccess
   const [action, state, isPending, onSubmit] = useFormState(
     getSchema,
+    formRef,
     props.action,
     {
       onReset: props.onReset,

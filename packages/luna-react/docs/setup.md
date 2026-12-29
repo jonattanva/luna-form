@@ -212,6 +212,9 @@ the form takes what each control was left with as that person's change: it holds
 it, reports it with `source: 'user'` and runs the field's change events. What the
 browser puts back by itself, when somebody returns to the page, counts too. A
 `textarea` rendered with text in it is the exception: React puts that text back.
+A form sent by then is sent when its code arrives, and one that
+[fails](forms/submit.md#the-form-starts-over-on-a-successful-submit) keeps what
+was entered, as any other does.
 
 A control of your own is drawn with its value on the server too, so what it
 writes from it has to read the same there and in the browser, whose language and
