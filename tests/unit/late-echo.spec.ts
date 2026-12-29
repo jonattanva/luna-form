@@ -17,6 +17,9 @@ const PETS: List = { fields: [KIND], name: 'pets', type: 'list' }
 
 const UNNAMED = { found: false, value: undefined }
 
+// The first thing a host that listens is told.
+const FIRST = { isHeard: true, order: 1 }
+
 // What a field or a list makes of a value its host hands, read against what the
 // host was told of it and is yet to answer.
 describe('late echo', () => {
@@ -76,8 +79,8 @@ describe('late echo', () => {
   test('takes a copy of what another row had under the name for no news', () => {
     const report = { field: DAYS, isMoved: true, value: ['tue'] }
     const told = addReport(undefined, report, {
+      ...FIRST,
       handed: named(['mon']),
-      order: 1,
     })
 
     expect(hear(told, named(['mon']))).toEqual(told)
@@ -85,7 +88,7 @@ describe('late echo', () => {
 
   test('hears a host that starts to name a field with nothing, not one that stops', () => {
     const [starts, stops] = [UNNAMED, named(undefined)].map((handed) =>
-      addReport(undefined, { field: KIND, value: 'cat' }, { handed, order: 1 })
+      addReport(undefined, { field: KIND, value: 'cat' }, { ...FIRST, handed })
     )
 
     expect(hear(starts, named(undefined))).toBeUndefined()
@@ -151,7 +154,7 @@ describe('late echo', () => {
     const told = addReport(
       tell(PETS, undefined, [[{}, {}, {}]]),
       { field: PETS, value: [{}, {}, {}, {}] },
-      { handed: one, order: 2 }
+      { ...FIRST, handed: one, order: 2 }
     )
 
     expect(hear(told, one)).toEqual(told)
@@ -227,7 +230,7 @@ function tellSince(
     addReport(
       told,
       { field, value },
-      { handed: named(held), order: order + at }
+      { ...FIRST, handed: named(held), order: order + at }
     )
   return rest.reduce<Told>(
     (told, value, at) => add(told, value, at + 1),

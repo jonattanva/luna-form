@@ -157,6 +157,7 @@ export function useFieldList(
   // `handleRemove` keep their identity while still reporting to whoever is
   // listening now.
   const onValueChangeRef = useLatest(onValueChange)
+  const isHeard = !!onValueChange
 
   // A row's leaves, columns walked through, computed once per field. Kept as
   // the definitions rather than only the names because assigning has to tell a
@@ -353,17 +354,17 @@ export function useFieldList(
         onValueChangeRef.current?.({ ...origin, name, value })
 
       for (const entry of entries.filter((entry) => entry.isGone)) {
-        tellHost(store, [entry])
+        tellHost(store, [entry], { isHeard })
         report(entry)
       }
 
       const list = { field, name: hostName, value: next.rows }
       const left = entries.filter((entry) => !entry.isGone)
-      tellHost(store, [list, ...left])
+      tellHost(store, [list, ...left], { isHeard })
       report(list)
       left.filter(isReported).forEach(report)
     },
-    [field, onValueChangeRef, store, translatePathRef]
+    [field, isHeard, onValueChangeRef, store, translatePathRef]
   )
 
   const addItem = useCallback(() => {
@@ -678,7 +679,7 @@ export function useFieldList(
       ({ field, name, value }) =>
         !isEchoOf(field, value, readHostValue(store, name).value)
     )
-    tellHost(store, outdated)
+    tellHost(store, outdated, { isHeard })
   })
 
   useEffect(() => {

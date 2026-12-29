@@ -37,6 +37,8 @@ type Known = HostEntry &
  */
 export type Told = Readonly<{
   field: Field | List
+  // Whether the host hears what it is told. One that does not answers nothing.
+  isHeard: boolean
   known: readonly Known[]
 }>
 
@@ -114,11 +116,15 @@ export function isSameRows(
 export function addReport(
   told: Told | undefined,
   { field, isMoved = false, value }: Report,
-  { handed, order }: Readonly<{ handed: HostEntry; order: number }>
+  {
+    handed,
+    isHeard,
+    order,
+  }: Readonly<{ handed: HostEntry; isHeard: boolean; order: number }>
 ): Told {
   const isExact = !isMoved && !isList(field)
   const [had, ...since] = told?.known ?? []
-  const isHeld = had !== undefined && isAt(field, had, handed)
+  const isHeld = had !== undefined && isAt({ field, isHeard }, had, handed)
   const next = [
     isHeld ? had : { ...handed, isExact, order: 0 },
     ...since,
@@ -127,32 +133,40 @@ export function addReport(
   if (next.length > MAX_TOLD) {
     next.splice(1, 1)
   }
-  return { field, known: next }
+  return { field, isHeard, known: next }
 }
 
-function isAt(field: Field | List, known: Known, handed: HostEntry): boolean {
-  if (known.isExact) {
-    // Naming a field for the first time says something of it, if only that it
-    // holds nothing. Naming it no more does not.
-    const isNamed = handed.found && !known.found
-    return !isNamed && Object.is(known.value, handed.value)
+function isAt(
+  { field, isHeard }: Omit<Told, 'known'>,
+  known: Known,
+  handed: HostEntry
+): boolean {
+  if (isHeard && !known.isExact) {
+    return isEchoOf(field, known.value, handed.value)
   }
-  return isEchoOf(field, known.value, handed.value)
+
+  // A host that hears nothing has only what it held to hand again, and can
+  // write it anew each time it renders the form.
+  const isSame = isHeard
+    ? Object.is(known.value, handed.value)
+    : known.order === 0 && deepEqual(known.value, handed.value)
+
+  // Naming a field for the first time says something of it, if only that it
+  // holds nothing. Naming it no more does not.
+  const isNamed = handed.found && !known.found
+  return isSame && !isNamed
 }
 
 // Where the host is among what it can hand of a field: the oldest it can be,
 // and not before `since` when there is one after it. -1 when what it hands is
 // its own word.
-function findPlace(
-  { field, known }: Told,
-  handed: HostEntry,
-  since: number
-): number {
+function findPlace(told: Told, handed: HostEntry, since: number): number {
+  const { known } = told
   const at = known.findIndex((entry, at) => {
     const until = known[at + 1]?.order ?? Infinity
-    return until > since && isAt(field, entry, handed)
+    return until > since && isAt(told, entry, handed)
   })
-  return at !== -1 ? at : known.findIndex((entry) => isAt(field, entry, handed))
+  return at !== -1 ? at : known.findIndex((entry) => isAt(told, entry, handed))
 }
 
 /**
@@ -231,7 +245,5 @@ export function hear(
   since = 0
 ): Told | undefined {
   const place = findPlace(told, handed, since)
-  return place !== -1
-    ? { field: told.field, known: told.known.slice(place) }
-    : undefined
+  return place !== -1 ? { ...told, known: told.known.slice(place) } : undefined
 }

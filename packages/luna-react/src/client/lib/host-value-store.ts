@@ -144,10 +144,14 @@ export function getHostValue(
  * The one place that tells an answer from the host's own word. The entry of each
  * name says what the host was told, and goes on saying it through the answers,
  * until the host has a word of its own. See `hear`.
+ *
+ * `isHeard` is whether the host listens. One that does not is told all the same,
+ * for the form to go by, and answers nothing.
  */
 export function tellHost(
   store: Store,
-  reports: ReadonlyArray<Report & Readonly<{ name: string }>>
+  reports: ReadonlyArray<Report & Readonly<{ name: string }>>,
+  { isHeard }: Readonly<{ isHeard: boolean }>
 ) {
   const entries = entriesOf(store)
   const { told } = entries
@@ -155,7 +159,10 @@ export function tellHost(
 
   for (const { name, ...report } of reports) {
     const handed = readHeld(store, name)
-    told.set(name, addReport(told.get(name), report, { handed, order }))
+    told.set(
+      name,
+      addReport(told.get(name), report, { handed, isHeard, order })
+    )
     updateEntry(store, name, say(readWord(entries, store, name)))
   }
 }

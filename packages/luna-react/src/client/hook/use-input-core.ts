@@ -158,6 +158,7 @@ export function useInputCore(
   const getHandles = use(FieldHandlesContext)
 
   const { setValue, value, setSource } = deps
+  const isHeard = !!props.onValueChange
 
   const valueRef = useLatest(value)
   const translations = props.localization?.translations
@@ -237,7 +238,7 @@ export function useInputCore(
     value: unknown,
     cause: ValueCause
   ) {
-    tellHost(store, [{ field, name, value }])
+    tellHost(store, [{ field, name, value }], { isHeard })
     props.onValueChange?.({
       cause,
       name,
@@ -535,16 +536,15 @@ export function useInputCore(
       // be one nobody has touched, and go back to its default.
       const held = newValue ?? ''
       setValue(held)
-      if (props.onValueChange) {
-        const name = translateListPath(props.field.name)
-        tellHost(store, [{ field: props.field, name, value: held }])
-        props.onValueChange({
-          name,
-          source,
-          type: props.field.type,
-          value: newValue,
-        })
-      }
+
+      const name = translateListPath(props.field.name)
+      tellHost(store, [{ field: props.field, name, value: held }], { isHeard })
+      props.onValueChange?.({
+        name,
+        source,
+        type: props.field.type,
+        value: newValue,
+      })
     }
   )
 

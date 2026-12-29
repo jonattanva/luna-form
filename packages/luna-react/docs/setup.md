@@ -249,6 +249,9 @@ the host's own, and the list shows that many. Not so when the last of them is
 there only for a field the host was told of: a list shows blank rows its host has
 not got, and one that keeps lists whole makes them as somebody fills them in.
 
+A host that passes no `onValueChange` is told of nothing, so it has nothing to
+catch up with: what it hands is its own, unless it is what it had handed before.
+
 Removing a row reports, in this order, each name no row is left for, with no
 value; the list; and each name under it that has another row's value now. A host
 that keeps each report by its path, as lodash's `set` does, ends with the rows

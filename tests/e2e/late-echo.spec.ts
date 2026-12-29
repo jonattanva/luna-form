@@ -974,6 +974,40 @@ test.describe('Late echo of a field value', { tag: ['@e2e'] }, () => {
     await expect(rowKeys(page)).toHaveCount(4)
   })
 
+  // It has nothing to catch up with, and builds its record anew each time it
+  // renders the form, with nothing new in it.
+  test('keeps what was typed when a host that hears of no change hands what it had', async ({
+    page,
+  }) => {
+    const items = [{ key: 'a' }]
+    await open(page, form([ROWS], { listens: false }))
+    await write(page, { items })
+    await expect(rowKeys(page)).toHaveValue('a')
+    await rowKeys(page).fill('b')
+    await addRow(page, 'c')
+
+    await write(page, { items })
+
+    await expect(rowKeys(page)).toHaveCount(2)
+    await expect(rowKeys(page).first()).toHaveValue('b')
+    await expect(rowKeys(page).last()).toHaveValue('c')
+  })
+
+  // Nor is what somebody typed on the way a late answer when it hands it.
+  test('takes what a host that hears of no change hands, typed before or not', async ({
+    page,
+  }) => {
+    const label = page.locator('input[name="label"]')
+    const field = { label: 'Label', name: 'label', type: 'input/text' }
+    await open(page, form([field], { listens: false }))
+    await label.fill('ab')
+    await label.fill('abc')
+
+    await write(page, { label: 'ab' })
+
+    await expect(label).toHaveValue('ab')
+  })
+
   test('keeps what was typed in a field the host left out when it answers a row added before', async ({
     page,
   }) => {

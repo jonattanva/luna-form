@@ -108,6 +108,11 @@
   host handed back in turn, and letters typed over it meanwhile were lost. What
   a rule writes in a field is now remembered as what the field reports itself
   is. See [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
+- **A host that passes no `onValueChange` can change the rows of a list.** After
+  a rule, an agent or a person had changed them, as many rows as the form had
+  opened with were taken for a late answer: an empty list did not empty it, and
+  a single row came in over the first one and left the rest. See
+  [docs/setup.md](docs/setup.md#a-host-that-hands-values-back-late).
 - **A field a rule hid comes back without what it held, whatever the host is
   doing.** Shown again before the host had answered, or in a form whose host
   hands nothing back, it had the value the rule had taken, and sent it. A list
