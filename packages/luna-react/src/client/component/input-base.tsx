@@ -1,7 +1,7 @@
 import { FieldDescription } from './field-description'
 import { InputGroup } from '../../component/input-group'
 import { renderIfExists } from '../../lib/render-If-exists'
-import { use, useCallback, useEffect, useRef } from 'react'
+import { use, useCallback, useEffect, useReducer, useRef } from 'react'
 import { useInputCore, type InputCoreProps } from '../hook/use-input-core'
 import { ShownValueContext } from '../hook/use-resolved-value'
 import { useValue } from '../hook/use-value'
@@ -118,6 +118,10 @@ export function InputBase(
     takeHostChange,
   })
 
+  // The store draws the field too, but it is heard from an effect. React would
+  // put back a key pressed before that effect runs, and the next one lose it.
+  const [, redraw] = useReducer((draws: number) => draws + 1, 0)
+
   // A change to the field, whoever makes it: the control's `onChange`, or a
   // value an agent writes from outside (`apply` is set, see
   // `useRegisterApply`), which hands the value in the control's own shape and
@@ -164,6 +168,7 @@ export function InputBase(
       const source = apply ? 'agent' : 'user'
       keepCaret(event.target, props.field, shown)
       onValueChangeRef.current(inputValue, source, shown)
+      redraw()
       if (!apply) {
         touch(props.field.name)
       }
