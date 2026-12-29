@@ -141,20 +141,21 @@ function isAt(
   known: Known,
   handed: HostEntry
 ): boolean {
-  if (isHeard && !known.isExact) {
+  // Naming a field for the first time says something of it, if only that it
+  // holds nothing. Naming it no more does not.
+  const isNamed = handed.found && !known.found
+
+  if (isHeard && known.isExact) {
+    return Object.is(known.value, handed.value) && !isNamed
+  }
+  if (isHeard) {
     return isEchoOf(field, known.value, handed.value)
   }
 
   // A host that hears nothing has only what it held to hand again, and can
   // write it anew each time it renders the form.
-  const isSame = isHeard
-    ? Object.is(known.value, handed.value)
-    : known.order === 0 && deepEqual(known.value, handed.value)
-
-  // Naming a field for the first time says something of it, if only that it
-  // holds nothing. Naming it no more does not.
-  const isNamed = handed.found && !known.found
-  return isSame && !isNamed
+  const isHeld = known.order === 0
+  return isHeld && deepEqual(known.value, handed.value) && !isNamed
 }
 
 // Where the host is among what it can hand of a field: the oldest it can be,

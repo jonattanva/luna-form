@@ -644,18 +644,9 @@ export function useInputCore(
             const list = ownEntry(store.get(mountedListsAtom), newTarget)
 
             // The form opening, or the host handing data, is nobody's change:
-            // what somebody answered stands, and the rule fills in the rest. One
-            // for empty targets takes a `null` for a target somebody emptied.
+            // what somebody answered stands, and the rule fills in the rest.
             const isReplay =
               chain.cause.source === 'mount' || chain.cause.source === 'host'
-            const isAnswer =
-              isReplay &&
-              (list
-                ? isListAnswered(newTarget, list)
-                : isFieldAnswered(newTarget, options.onlyIfTargetEmpty))
-            if (isAnswer) {
-              return
-            }
 
             // A list is written by handing its rows over, not by setting a value.
             // It holds nothing under its own name -- its values are flat keys of
@@ -670,6 +661,9 @@ export function useInputCore(
             // definition pointing a list at the wrong shape, and there is no
             // sensible second place to put it.
             if (list) {
+              if (isReplay && isListAnswered(newTarget, list)) {
+                return
+              }
               if (isRows(candidate)) {
                 setPendingListRows((previous) => ({
                   ...previous,
@@ -680,6 +674,12 @@ export function useInputCore(
                   },
                 }))
               }
+              return
+            }
+
+            // A rule for empty targets takes a `null` for one somebody emptied.
+            const isNullAnswer = options.onlyIfTargetEmpty
+            if (isReplay && isFieldAnswered(newTarget, isNullAnswer)) {
               return
             }
 
