@@ -244,6 +244,27 @@ const BUDGETS: Budget[] = [
     },
   },
   {
+    id: 'description-row-removed',
+    title: 'removing a row leaves the descriptions in the others alone',
+    // Every row below the one removed moves up, and its fields go by another
+    // name in the host's record. A description only follows its field's value
+    // when it has a `{value}` to write it in, and none of these has.
+    counts: { description: 0 },
+    target: { description: 0 },
+    measure: async (page) => {
+      await openScenario(page, plainAndList(30), '/reactive')
+      await resetCounters(page)
+      await page
+        .getByRole('button', { name: 'Remove Items item 1', exact: true })
+        .click()
+      await page
+        .locator('input[name="items.29.a"]')
+        .waitFor({ state: 'detached' })
+      await settle(page)
+      return readCounters(page)
+    },
+  },
+  {
     id: 'REN-5',
     title: 'one state change renders only the guard it concerns',
     counts: { guard: 1 },
@@ -437,7 +458,13 @@ test.describe('Render budgets', { tag: ['@render'] }, () => {
       'one inner Field render per field on mount: 0 is an unprobed build, 60 is development'
     ).toBe(30)
 
-    const alive = pick(counters, ['schema', 'wrapper', 'prepare', 'guard'])
+    const alive = pick(counters, [
+      'schema',
+      'wrapper',
+      'prepare',
+      'guard',
+      'description',
+    ])
     expect(
       Object.values(alive).every((count) => count > 0),
       `every counter that fires on mount has to be alive: ${JSON.stringify(alive)}`

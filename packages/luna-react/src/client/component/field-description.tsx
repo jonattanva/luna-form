@@ -32,8 +32,9 @@ export const FieldDescription = memo(function FieldDescription(
   )
   const text = state?.description ?? props.field.description
 
-  const shownAtom = use(ShownValueContext)
-  const value = useAtomValue(isInterpolated(text) ? shownAtom : NO_VALUE)
+  const value = useAtomValue(
+    isInterpolated(text) ? use(ShownValueContext) : NO_VALUE
+  )
 
   // The HTML of a server and the first render over it have to say the same, or
   // React throws that HTML away. A date waits for the browser, which knows the

@@ -260,6 +260,13 @@ const PROBES: Probe[] = [
       '  const isCollapsible = props.isMultiField || props.collapsed != null',
     replacement: `  ${bump('rowItem')}\n  const isCollapsible = props.isMultiField || props.collapsed != null`,
   },
+  // A field's description. Every field renders one, with or without a text.
+  {
+    name: 'description',
+    file: `${LIB}/client/component/field-description.tsx`,
+    anchor: '  const text = state?.description ?? props.field.description',
+    replacement: `  ${bump('description')}\n  const text = state?.description ?? props.field.description`,
+  },
   // A row rescanning the whole value record for its own keys, where the scan
   // ran inside the hook's own `useMemo`.
   {
