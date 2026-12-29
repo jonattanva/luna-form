@@ -367,7 +367,7 @@ test.describe('Rows a host hands a list', { tag: ['@e2e'] }, () => {
     await field(page, 'items.0.label').fill('B')
     await expect(field(page, 'items.0.size')).toBeVisible()
     await write(page)
-    await expect(field(page, 'items.0.size')).toHaveValue('M')
+    await expect(field(page, 'items.0.size')).toHaveValue('')
   })
 
   // A host that keeps every name apart has what somebody typed in a row under

@@ -145,6 +145,15 @@
 
 ### Changed
 
+- **A field the host holds as an empty text opens empty.** It took its
+  `defaultValue`, so what a person had deleted and saved came back each time the
+  form was opened. An empty text is now what somebody left there; `undefined`,
+  `null` and a missing key still ask for the default. **A host that starts or
+  resets a field with `''` no longer gets its default:** leave the key out, or
+  hand `undefined` or `null`. The same goes for `''` in a row a `value` rule or
+  an agent assigns to a list. A `checkbox`, a `checkbox/switch` and a Yes/No,
+  which have no empty state, still take their default. See
+  [docs/fields/input.md](docs/fields/input.md#when-the-default-comes-back).
 - **Removing a row reports the names no row is left for before the list.** They
   went after it, so a host that keeps each report by its path, as lodash's `set`
   does, built the row again, blank, and the list showed it. See

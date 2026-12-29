@@ -665,7 +665,7 @@ test.describe('Form initial value (props.value)', { tag: ['@e2e'] }, () => {
         dayTold: ['On 2026-10-05'],
         default: ['guest'],
         defaultTold: ['Bye guest'],
-        emptied: ['guest'],
+        emptied: [''],
         given: ['Ana'],
         header: ['dog'],
         note: ['Sleeps'],

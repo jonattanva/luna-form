@@ -6,6 +6,7 @@ import {
   getListLeaves,
   hasOwn,
   holdValue,
+  isAnswered,
   isEmptied,
   isList,
   isValidValue,
@@ -80,7 +81,7 @@ type SurvivorValues = Readonly<{
 // it starts from its default, as in a row added by hand, or stays as it was
 // when somebody emptied it (`held`).
 function assignedValue(leaf: Field | List, given: unknown, held: unknown) {
-  if (isList(leaf) || isValidValue(given)) {
+  if (isList(leaf) || isAnswered(leaf, given)) {
     return given
   }
   if (isEmptied(held)) {

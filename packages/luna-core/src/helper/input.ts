@@ -329,13 +329,19 @@ export function resolveSource(
   return buildOptions(field, value)
 }
 
-// An empty text is an answer: it is what somebody left there. Not in a Yes/No,
-// which sends its default for one and shows the one it sends.
-function isAnswered(field: Field, value?: Value) {
+/**
+ * Whether a value is an answer, which a default no longer stands in for. An empty
+ * text is one: it is what somebody left there. Not in a checkbox or a Yes/No,
+ * whose only answers are yes and no. A field the form does not know, one a rule
+ * hides, is taken for any other.
+ */
+export function isAnswered(field: Field | undefined, value: unknown): boolean {
   if (value === '') {
-    return !isSelectActive(field)
+    const isYesOrNo =
+      field !== undefined && (isCheckbox(field) || isSelectActive(field))
+    return !isYesOrNo
   }
-  return value !== undefined
+  return value !== undefined && value !== null
 }
 
 export function getInputValue<K>(field: Field, value?: Nullable<K>) {
