@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798590004096,
+  "lastUpdate": 1798590036744,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5418,40 +5418,6 @@ window.BENCHMARK_DATA = {
             "username": "web-flow"
           },
           "distinct": true,
-          "id": "6a02621cfaab50a0ca42bc4d5e25c11f2b47c46c",
-          "message": "Merge pull request #140 from jonattanva/claude/max-params\n\nchore(lint): hold the library's functions to four parameters",
-          "timestamp": "2026-11-03T15:18:36-05:00",
-          "tree_id": "c8eee4fbf1e896a4b1bb811fd101023b470f1fcf",
-          "url": "https://github.com/jonattanva/luna-form/commit/6a02621cfaab50a0ca42bc4d5e25c11f2b47c46c"
-        },
-        "date": 1793737280084,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 38.4,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 16.9,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
           "id": "4b92dbdff68a5bf0650eb88530d7e2028f4a34c6",
           "message": "Merge pull request #141 from jonattanva/claude/held-options-to-main\n\nfix(form): check the value a field holds when its options cannot show it",
           "timestamp": "2026-11-03T15:37:23-05:00",
@@ -9056,6 +9022,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 67.7,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "879d29dd508551d6d2dde2e0b718cf704a3ee797",
+          "message": "Merge pull request #240 from jonattanva/claude/emptied-picker\n\nfix(react): report an emptied picker as any other field",
+          "timestamp": "2026-12-29T19:19:19-05:00",
+          "tree_id": "6dbba97a5224f2a7a7cacfc0f8bb069761369b87",
+          "url": "https://github.com/jonattanva/luna-form/commit/879d29dd508551d6d2dde2e0b718cf704a3ee797"
+        },
+        "date": 1798590036618,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 57.2,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 21.5,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 50.6,
             "unit": "ms"
           }
         ]
