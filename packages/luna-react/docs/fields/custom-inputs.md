@@ -158,8 +158,9 @@ real selection, so the library drops it rather than wipe a value the user
 already chose.
 
 The consequence for a custom input: emitting an empty string to clear the field
-does nothing. Emit a sentinel value your own code recognises, and translate it
-back where you read the form.
+does nothing. Emit `null` instead. The field is emptied as any other is: your
+control is handed `''` back, and the host is told `''`, which is also what the
+form sends.
 
 This applies only to select-family fields. Text fields pass an empty string
 through unchanged, and so does a control registered under a type of its own.

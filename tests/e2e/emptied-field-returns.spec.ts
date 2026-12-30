@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { captureValueChanges } from './support/value-changes'
 import { inject } from './support/inject'
 
 // What somebody took out of a field stays out: emptied by hand, taken by an
@@ -113,6 +114,39 @@ test.describe('What is taken out of a field', { tag: ['@e2e'] }, () => {
 
       const sent = page.locator('pre code').first()
       await expect(sent).toContainText('"zone": ""')
+    })
+  }
+
+  // The host opens the form the next time with what it was told of it.
+  for (const [from, defaultValue, value] of [
+    ['its default', 'America/Bogota', {}],
+    ['a value of the host', 'Europe/Madrid', { zone: 'America/Bogota' }],
+  ] as const) {
+    test(`stays out of a picker that opened on ${from} when the form opens again`, async ({
+      context,
+      page,
+    }) => {
+      const field = {
+        defaultValue,
+        label: 'Zone',
+        name: 'zone',
+        type: 'select/timezone',
+      }
+      const changes = captureValueChanges(page)
+      await open(page, '/reactive', [field], { value })
+      const zone = page.getByRole('combobox', { name: 'Zone' })
+      await expect(zone).toHaveValue('Bogota')
+
+      await zone.fill('')
+      await zone.press('Tab')
+      await expect
+        .poll(() => changes)
+        .toMatchObject([{ name: 'zone', source: 'user' }])
+
+      const next = await context.newPage()
+      const [{ value: told }] = changes
+      await open(next, '/reactive', [field], { value: { zone: told } })
+      await expect(next.getByRole('combobox', { name: 'Zone' })).toHaveValue('')
     })
   }
 
