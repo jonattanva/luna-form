@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798594894785,
+  "lastUpdate": 1798594930765,
   "repoUrl": "https://github.com/jonattanva/luna-form",
   "entries": {
     "Luna Form core benchmarks": [
@@ -5409,40 +5409,6 @@ window.BENCHMARK_DATA = {
         "commit": {
           "author": {
             "email": "jonattanva89@gmail.com",
-            "name": "Jonattan",
-            "username": "jonattanva"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "4b92dbdff68a5bf0650eb88530d7e2028f4a34c6",
-          "message": "Merge pull request #141 from jonattanva/claude/held-options-to-main\n\nfix(form): check the value a field holds when its options cannot show it",
-          "timestamp": "2026-11-03T15:37:23-05:00",
-          "tree_id": "0de11970074337d8d59282c86e262626660b607b",
-          "url": "https://github.com/jonattanva/luna-form/commit/4b92dbdff68a5bf0650eb88530d7e2028f4a34c6"
-        },
-        "date": 1793738345214,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "browser: form load time (50 fields)",
-            "value": 37.8,
-            "unit": "ms"
-          },
-          {
-            "name": "browser: interaction time (10 fields)",
-            "value": 21.1,
-            "unit": "ms"
-          }
-        ]
-      },
-      {
-        "commit": {
-          "author": {
-            "email": "jonattanva89@gmail.com",
             "name": "Jonattan Velasquez",
             "username": "jonattanva"
           },
@@ -9061,6 +9027,45 @@ window.BENCHMARK_DATA = {
           {
             "name": "browser: start over after a submit (200 fields)",
             "value": 50.6,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan Velasquez",
+            "username": "jonattanva"
+          },
+          "committer": {
+            "email": "jonattanva89@gmail.com",
+            "name": "Jonattan Velasquez",
+            "username": "jonattanva"
+          },
+          "distinct": true,
+          "id": "5766ecb3b7475da5b2cc38336aafe3f5f6f49275",
+          "message": "upgrade dependencies",
+          "timestamp": "2026-12-29T20:40:46-05:00",
+          "tree_id": "1c50653d114e1f5cb2a606de33b6f39f28103a1b",
+          "url": "https://github.com/jonattanva/luna-form/commit/5766ecb3b7475da5b2cc38336aafe3f5f6f49275"
+        },
+        "date": 1798594930639,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "browser: form load time (50 fields)",
+            "value": 53.9,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: interaction time (10 fields)",
+            "value": 21.2,
+            "unit": "ms"
+          },
+          {
+            "name": "browser: start over after a submit (200 fields)",
+            "value": 48.2,
             "unit": "ms"
           }
         ]
