@@ -238,12 +238,12 @@ not handed back yet, and reads what the host hands it against that:
   undo to a value the field held before the host last caught up. The field
   takes it, as it always has.
 
-A field somebody emptied is reported as `''`, and a host may store that as
-`null` or drop the key: any of the three is the echo of that report. Handed back
-late, it takes away nothing typed since. Once the host has caught up, the field
-stays empty even when it declares a `defaultValue`. The next time the form opens
-only `''` says somebody emptied it. See
-[When the default comes back](fields/input.md#when-the-default-comes-back).
+A field somebody emptied is reported as `''`, whatever its control says it with,
+and a host may store that as `null` or drop the key: any of the three is the
+echo of that report. Handed back late, it takes away nothing typed since. Once
+the host has caught up, the field stays empty even when it declares a
+`defaultValue`. The next time the form opens only `''` says somebody emptied it.
+See [When the default comes back](fields/input.md#when-the-default-comes-back).
 
 So an undo works once the host has handed back the field's latest value. One
 sent before that, to a value still waiting to be handed back, reads as a late

@@ -66,7 +66,11 @@
   [docs/fields/input.md](docs/fields/input.md#when-the-default-comes-back).
 - **A picker that says with `null` that nothing is picked stays empty too.** One
   on its `defaultValue` went back to it once cleared, showed it again and sent
-  it, and a `required` one was never found blank.
+  it, and a `required` one was never found blank. One holding a value of the
+  host's was not heard the first time, and sent that value. The host is now told
+  `''`, as it is of any other emptied field, and not `null`, which showed the
+  default again the next time the form opened. See
+  [docs/fields/custom-inputs.md](docs/fields/custom-inputs.md#clearing-a-value-on-a-select-family-type).
 - **A field keeps what it holds when the host has nothing new to say.** One with
   `keepValue`, shown again after a hide, went back to its `defaultValue`, or to a
   `value` the host never changed, over what had been typed. `chips` with a

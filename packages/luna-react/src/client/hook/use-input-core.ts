@@ -576,9 +576,9 @@ export function useInputCore(
         ? applyTransformToChange(shown, value, props.field.advanced?.transform)
         : value
 
-      // A picker says with `null` that nothing is picked, and the field holds
-      // the blank any other holds once it is emptied. Holding nothing, it would
-      // be one nobody has touched, and go back to its default.
+      // A picker says with `null` that nothing is picked. The field holds, and
+      // reports, the blank of any other somebody emptied: with nothing, it
+      // would be one nobody has touched, and go back to its default.
       const held = newValue ?? ''
       setValue(held)
 
@@ -591,7 +591,7 @@ export function useInputCore(
         name,
         source,
         type: props.field.type,
-        value: newValue,
+        value: held,
       })
     }
   )
